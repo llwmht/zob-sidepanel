@@ -42,6 +42,19 @@ class App : Application() {
 
     /** Bridge methods answered from [background]. Table: docs/bridge.md. */
     fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = mapOf(
+        "spotify.state" to { _ -> spotifyPlayer.state() },
+        "spotify.devices" to { _ -> spotifyPlayer.devices() },
+        "spotify.play" to { _ -> spotifyPlayer.play() },
+        "spotify.pause" to { _ -> spotifyPlayer.pause() },
+        "spotify.next" to { _ -> spotifyPlayer.next() },
+        "spotify.previous" to { _ -> spotifyPlayer.previous() },
+        "spotify.seek" to { p -> spotifyPlayer.seek(p.optLong("positionMs")) },
+        "spotify.volume" to { p -> spotifyPlayer.volume(p.optInt("percent")) },
+        "spotify.transfer" to { p ->
+            val id = p.optString("deviceId")
+            require(id.isNotEmpty()) { "deviceId missing" }
+            spotifyPlayer.transfer(id, p.optBoolean("play"))
+        },
         "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
     )
 
@@ -53,6 +66,7 @@ class App : Application() {
         return id?.takeIf { Regex("[A-Za-z0-9]{1,64}").matches(it) }
     }
 
+    private val spotifyPlayer by lazy { SpotifyPlayer(UrlConnectionHttp, spotifyAuth) }
     private val quotes = Quotes(UrlConnectionHttp, System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     override fun onCreate() {

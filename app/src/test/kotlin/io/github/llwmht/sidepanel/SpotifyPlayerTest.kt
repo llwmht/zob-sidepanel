@@ -1,0 +1,148 @@
+package io.github.llwmht.sidepanel
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class SpotifyPlayerTest {
+    private val f = AuthFixture().connect()
+    private val player = SpotifyPlayer(f.http, f.auth)
+
+    private val playing = """
+        {"device":{"id":"d1","is_active":true,"name":"Phone","type":"Smartphone","volume_percent":40,"supports_volume":true},
+         "progress_ms":61000,"is_playing":true,
+         "item":{"name":"Song","duration_ms":200000,"artists":[{"name":"A"},{"name":"B"}],
+           "album":{"name":"Alb","images":[{"url":"big","width":640},{"url":"mid","width":300},{"url":"small","width":64}]}}}
+    """.trimIndent()
+
+    @Test fun mapsPlayer() {
+        f.http.then(200, playing)
+        val s = player.state()
+        val r = f.http.requests.single()
+        assertEquals("GET", r.method)
+        assertEquals("https://api.spotify.com/v1/me/player", r.url)
+        assertEquals("Bearer at1", r.headers["Authorization"])
+        assertTrue(s.getBoolean("connected"))
+        assertTrue(s.getBoolean("playing"))
+        assertEquals(61000, s.getLong("progressMs"))
+        val t = s.getJSONObject("track")
+        assertEquals("Song", t.getString("title"))
+        assertEquals("A, B", t.getString("artists"))
+        assertEquals("Alb", t.getString("album"))
+        assertEquals("mid", t.getString("imageUrl"))
+        assertEquals(200000, t.getLong("durationMs"))
+        val d = s.getJSONObject("device")
+        assertEquals("d1", d.getString("id")); assertEquals("Phone", d.getString("name")); assertEquals("Smartphone", d.getString("type"))
+        assertEquals(40, d.getInt("volumePercent")); assertTrue(d.getBoolean("supportsVolume"))
+        assertFalse(s.has("error"))
+    }
+
+    @Test fun smallImagesFallBackToFirst() {
+        f.http.then(200, playing.replace("\"width\":640", "\"width\":150").replace("\"width\":300", "\"width\":100"))
+        assertEquals("big", player.state().getJSONObject("track").getString("imageUrl"))
+    }
+
+    @Test fun noContentIsIdle() {
+        f.http.then(204)
+        val s = player.state()
+        assertTrue(s.getBoolean("connected")); assertFalse(s.getBoolean("playing"))
+        assertTrue(s.isNull("track")); assertTrue(s.isNull("device")); assertEquals(0, s.getLong("progressMs"))
+    }
+
+    @Test fun nullItemIsIdle() {
+        f.http.then(200, JSONObject(playing).put("item", JSONObject.NULL).toString())
+        val s = player.state()
+        assertTrue(s.isNull("track"))
+        assertEquals("d1", s.getJSONObject("device").getString("id"))
+    }
+
+    @Test fun retriesOnceOn401() {
+        f.http.then(401, "{}").then(200, f.tokenReply(access = "at2")).then(200, playing)
+        assertTrue(player.state().getBoolean("playing"))
+        assertEquals("Bearer at2", f.http.requests.last().headers["Authorization"])
+
+        f.http.then(401, "{}").then(200, f.tokenReply(access = "at3")).then(401, "{}")
+        assertEquals("Spotify refused the request (401)", player.state().getString("error"))
+    }
+
+    @Test fun concurrentCallsRefreshOnce() {
+        f.clock += 3_600_000
+        val gate = CountDownLatch(1)
+        f.http.respond = { r ->
+            if (r.url.contains("accounts.spotify.com")) { gate.await(2, TimeUnit.SECONDS); HttpResult(200, f.tokenReply(access = "at2")) }
+            else HttpResult(200, playing)
+        }
+        val pool = Executors.newFixedThreadPool(2)
+        val a = pool.submit<JSONObject> { player.state() }
+        val b = pool.submit<JSONObject> { player.state() }
+        Thread.sleep(200)
+        gate.countDown()
+        assertTrue(a.get(3, TimeUnit.SECONDS).getBoolean("playing"))
+        assertTrue(b.get(3, TimeUnit.SECONDS).getBoolean("playing"))
+        pool.shutdownNow()
+        assertEquals(1, f.http.requests.count { it.body?.contains("grant_type=refresh_token") == true })
+    }
+
+    private fun playError(status: Int, body: String = "{}"): String {
+        f.http.then(status, body)
+        return assertThrows(SpotifyException::class.java) { player.play() }.message!!
+    }
+
+    @Test fun errorMapping() {
+        assertEquals("Spotify Premium is needed to control playback", playError(403))
+        assertEquals("No active device. Pick one from the list.",
+            playError(404, """{"error":{"status":404,"message":"Player command failed: No active device found","reason":"NO_ACTIVE_DEVICE"}}"""))
+        assertEquals("Spotify is busy, try again in a moment", playError(429))
+        assertEquals("Spotify error 500", playError(500))
+        f.http.queue.addLast(IOException("down"))
+        assertEquals("Offline", assertThrows(SpotifyException::class.java) { player.play() }.message)
+    }
+
+    @Test fun stateCarriesErrors() {
+        f.http.then(429)
+        val s = player.state()
+        assertTrue(s.getBoolean("connected"))
+        assertEquals("Spotify is busy, try again in a moment", s.getString("error"))
+        assertTrue(s.isNull("track"))
+    }
+
+    @Test fun requests() {
+        repeat(8) { f.http.then(204) }
+        player.play(); player.pause(); player.next(); player.previous()
+        player.seek(61000); player.volume(140); player.volume(-3); player.transfer("d1", true)
+        val r = f.http.requests
+        val base = "https://api.spotify.com/v1/me/player"
+        assertEquals(listOf(
+            "PUT $base/play", "PUT $base/pause", "POST $base/next", "POST $base/previous",
+            "PUT $base/seek?position_ms=61000", "PUT $base/volume?volume_percent=100", "PUT $base/volume?volume_percent=0", "PUT $base",
+        ), r.map { it.method + " " + it.url })
+        val body = JSONObject(r.last().body!!)
+        assertEquals("d1", body.getJSONArray("device_ids").getString(0)); assertTrue(body.getBoolean("play"))
+        assertTrue(r.all { it.headers["Authorization"] == "Bearer at1" })
+    }
+
+    @Test fun devices() {
+        f.http.then(200, """{"devices":[{"id":"d1","is_active":true,"name":"Phone","type":"Smartphone","volume_percent":40,"supports_volume":true},
+            {"id":null,"is_active":false,"name":"Restricted","type":"Speaker","volume_percent":null,"supports_volume":false}]}""")
+        val list = player.devices()
+        assertEquals("https://api.spotify.com/v1/me/player/devices", f.http.requests.single().url)
+        assertEquals(1, list.length())
+        val d = list.getJSONObject(0)
+        assertEquals("d1", d.getString("id")); assertTrue(d.getBoolean("active")); assertEquals(40, d.getInt("volumePercent"))
+    }
+
+    @Test fun notConnected() {
+        f.auth.disconnect()
+        f.http.requests.clear()
+        val s = player.state()
+        assertFalse(s.getBoolean("connected"))
+        assertTrue(f.http.requests.isEmpty())
+    }
+}
