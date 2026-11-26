@@ -1,7 +1,7 @@
 // Spotify now playing: cover, title, progress (touch to seek), controls, volume and the device playback
 // goes to. Everything goes through the app (`spotify.*`, docs/bridge.md); the widget never sees a token.
 import { fitText } from '../fit.js';
-import { formatMs, progressNow, view } from './format.js';
+import { formatMs, progressNow, view, serialized } from './format.js';
 
 const POLL_MS = 5000;
 const TICK_MS = 1000;
@@ -60,7 +60,6 @@ export function mount(cell, ctx) {
   let state = null;
   let fetchedAt = 0;
   let lastPoll = 0;
-  let busy = false;
   let lastDeviceId = null;
   let draggingVolume = false;
   let flash = null;
@@ -84,7 +83,7 @@ export function mount(cell, ctx) {
     cover.hidden = !(t && t.imageUrl);
     if (t && t.imageUrl && cover.getAttribute('src') !== t.imageUrl) cover.src = t.imageUrl;
     note.textContent = flash || (t && state.error) || '';
-    controls.hidden = v.kind === 'signin';
+    controls.hidden = v.kind === 'signin' || v.kind === 'loading';
     prev.hidden = next.hidden = !t;
     const playing = !!(state && state.playing && t);
     playPause.textContent = playing ? '⏸︎' : '▶︎';
@@ -92,7 +91,7 @@ export function mount(cell, ctx) {
     const d = state && state.device;
     volume.hidden = !(d && d.supportsVolume && typeof d.volumePercent === 'number');
     if (!volume.hidden && !draggingVolume) volume.value = String(d.volumePercent);
-    deviceLine.hidden = v.kind === 'signin';
+    deviceLine.hidden = v.kind === 'signin' || v.kind === 'loading';
     deviceLine.textContent = d ? '▸ ' + d.name : 'Choose a device';
     updateProgress();
   };
@@ -104,9 +103,8 @@ export function mount(cell, ctx) {
     times.textContent = formatMs(p) + ' / ' + formatMs(state.track.durationMs);
   };
 
-  const poll = async () => {
-    if (busy || stopped) return;
-    busy = true;
+  const poll = serialized(async () => {
+    if (stopped) return;
     lastPoll = Date.now();
     try {
       state = await ctx.bridge.call('spotify.state');
@@ -122,10 +120,8 @@ export function mount(cell, ctx) {
         return;
       }
       showError('Spotify unavailable');
-    } finally {
-      busy = false;
     }
-  };
+  });
 
   const act = async (method, params) => {
     try {
