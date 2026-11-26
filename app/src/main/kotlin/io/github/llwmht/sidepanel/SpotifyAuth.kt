@@ -48,6 +48,9 @@ class SpotifyAuth(
     private var refresh: String? = store.get(KEY_REFRESH)?.let { cipher.decrypt(it) }
     private var access: String? = null
     private var accessExpiresAt = 0L
+    /** Bumped by every sign-in and disconnect, so a refresh that started before one of them is dropped. */
+    private var generation = 0
+    private val refreshLock = Any()
 
     /** The last sign-in or refresh problem, shown in Settings and by the widget. */
     @Volatile var lastError: String? = null
@@ -92,6 +95,7 @@ class SpotifyAuth(
             return page(failed(e.message!!))
         }
         synchronized(this) {
+            generation++
             store.put(KEY_CLIENT_ID, p.clientId)
             keepTokens(reply)
             lastError = null
@@ -100,20 +104,37 @@ class SpotifyAuth(
         return page("Spotify is connected. You can go back to the panel.")
     }
 
-    /** A valid access token, refreshed first when it expires within a minute. */
-    @Synchronized fun accessToken(): String {
-        access?.let { if (now() < accessExpiresAt - EARLY_REFRESH_MS) return it }
-        val token = refresh ?: throw SpotifyException("Not connected")
-        val clientId = store.get(KEY_CLIENT_ID) ?: throw SpotifyException("Not connected")
+    /**
+     * A valid access token, refreshed first when it expires within a minute. Only one refresh runs at a time
+     * ([refreshLock]); the object lock is never held across the network, so Settings (UI thread) never waits on it.
+     */
+    fun accessToken(): String = synchronized(refreshLock) {
+        val token: String
+        val clientId: String
+        val gen: Int
+        synchronized(this) {
+            access?.let { if (now() < accessExpiresAt - EARLY_REFRESH_MS) return it }
+            token = refresh ?: throw SpotifyException("Not connected")
+            clientId = store.get(KEY_CLIENT_ID) ?: throw SpotifyException("Not connected")
+            gen = generation
+        }
         val reply = try {
             tokenRequest("grant_type" to "refresh_token", "refresh_token" to token, "client_id" to clientId)
         } catch (e: RevokedException) {
-            disconnect()
-            lastError = SIGN_IN_AGAIN
+            synchronized(this) {
+                if (gen == generation) {
+                    disconnect()
+                    lastError = SIGN_IN_AGAIN
+                }
+            }
             throw SpotifyException(SIGN_IN_AGAIN)
         }
-        keepTokens(reply)
-        return access!!
+        synchronized(this) {
+            // Disconnected or signed in again while this refresh was on the network: its result is stale.
+            if (gen != generation) throw SpotifyException("Not connected")
+            keepTokens(reply)
+            access!!
+        }
     }
 
     /** Forgets the access token after Spotify refused it, so the next call refreshes. */
@@ -122,6 +143,7 @@ class SpotifyAuth(
     }
 
     @Synchronized fun disconnect() {
+        generation++
         refresh = null
         access = null
         store.put(KEY_REFRESH, null)

@@ -206,6 +206,28 @@ class SpotifyAuthTest {
         assertFalse(fresh.connected)
     }
 
+    @Test fun slowRefreshDoesNotBlockSettings() {
+        f.connect()
+        f.auth.invalidate()
+        val inRefresh = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        f.http.respond = { inRefresh.countDown(); release.await(); HttpResult(200, f.tokenReply(access = "late", refresh = "rtLate")) }
+        val worker = Thread { try { f.auth.accessToken() } catch (e: SpotifyException) { } }
+        worker.start()
+        inRefresh.await()
+        val t0 = System.nanoTime()
+        assertTrue(f.auth.connected)
+        f.auth.authorizeUrl("cid42")
+        f.auth.disconnect()
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        release.countDown()
+        worker.join(2000)
+        assertTrue("Settings calls waited $ms ms", ms < 300)
+        // The refresh that finished after the disconnect must not sign the owner back in.
+        assertFalse(f.auth.connected)
+        assertNull(f.store.get("refresh"))
+    }
+
     @Test fun disconnectForgetsEverything() {
         f.connect()
         f.auth.disconnect()
