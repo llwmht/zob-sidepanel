@@ -18,7 +18,28 @@ export function progressNow(state, fetchedAt, now) {
 
 /** Which screen the widget shows for a state. */
 export function view(state) {
-  if (!state || !state.connected) return { kind: 'signin', message: (state && state.error) || 'Connect Spotify in Settings on the device' };
+  if (state === null || state === undefined) return { kind: 'loading', message: 'Loading…' };
+  if (!state.connected) return { kind: 'signin', message: state.error || 'Connect Spotify in Settings on the device' };
   if (!state.track) return { kind: 'idle', message: state.error || 'Nothing playing' };
   return { kind: 'track' };
+}
+
+/**
+ * One call at a time: a call asked while one runs is not dropped, it runs once more right after,
+ * so a control's own refresh always shows the state after the action.
+ */
+export function serialized(fn) {
+  let running = null;
+  let again = false;
+  const run = () => {
+    running = Promise.resolve(fn()).finally(() => {
+      running = null;
+      if (again) { again = false; run(); }
+    });
+    return running;
+  };
+  return () => {
+    if (running) { again = true; return running; }
+    return run();
+  };
 }
