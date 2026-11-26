@@ -41,7 +41,7 @@ function drawPreview() {
   if (state.unmount) state.unmount();
   const preview = $('stage').querySelector('.preview');
   state.unmount = renderPage(preview, currentPage(),
-    (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge }));
+    (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge, active: () => true }));
 }
 
 function drawOverlay() {

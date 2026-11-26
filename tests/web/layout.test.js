@@ -100,3 +100,13 @@ test('starter templates parse and have a name', () => {
     assert.equal(typeof r.layout.name, 'string', name);
   }
 });
+
+test('spotify client id is kept when well formed', () => {
+  const page = [{ id: 'p1', widgets: [widget()] }];
+  const id = (spotify) => parseLayout(JSON.stringify({ schema: 1, pages: page, settings: { spotify } })).layout.settings.spotify.clientId;
+  assert.equal(id({ clientId: 'abc123' }), 'abc123');
+  assert.equal(id(undefined), '');
+  assert.equal(id({ clientId: 'bad id!' }), '');
+  assert.equal(id({ clientId: 42 }), '');
+  assert.equal(id({ clientId: 'a'.repeat(65) }), '');
+});
