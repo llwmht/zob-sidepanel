@@ -48,3 +48,4 @@ own network timeouts are shorter.
 | `setNight` | `{enabled: boolean, from: "HH:MM", to: "HH:MM", mode: "dim" or "off"}` | null; the app keeps the schedule and, in "off" mode, turns the screen off and on |
 | `nightScreenOff` | – | null; in "off" night mode, during the night and with the owner's permission, turns the screen off |
 | `getLayout` | – | string: the unsaved preview from the editor if there is one, else `layout.json` from app storage; null when there is none |
+| `markets.quotes` (background) | `{symbols: string[]}` (at most 20; letters, digits, `. - ^ =`, up to 20 characters each) | one row per symbol, in order: `{symbol, name?, price, previousClose, change, changePercent, currency, series: number[]}`, or `{symbol, error}` for a symbol that failed. `previousClose`, `change` and `changePercent` are null when unknown. Data from Yahoo's chart endpoint (no key), cached one minute per symbol |

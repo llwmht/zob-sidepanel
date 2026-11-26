@@ -38,7 +38,11 @@ class App : Application() {
     val background: ExecutorService = Executors.newFixedThreadPool(3)
 
     /** Bridge methods answered from [background]. Table: docs/bridge.md. */
-    fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = emptyMap()
+    fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = mapOf(
+        "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
+    )
+
+    private val quotes = Quotes(UrlConnectionHttp, System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     override fun onCreate() {
         super.onCreate()
