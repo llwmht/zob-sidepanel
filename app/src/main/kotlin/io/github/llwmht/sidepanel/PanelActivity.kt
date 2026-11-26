@@ -208,8 +208,16 @@ class PanelActivity : Activity() {
         }
     }
 
+    // WebView.onPause/onResume set document.visibilityState, which widgets read through ctx.active() to stop
+    // polling while the screen is off or another screen (drawer, settings) is in front. JavaScript keeps running.
+    override fun onPause() {
+        webView?.onPause()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        webView?.onResume()
         // Every time, not only at creation: the activity is singleTask, so after a night "off" or a trip to the
         // home-app settings it comes back through onResume. API 27+ needs the dismiss request each time
         // (below, the window flag set at creation keeps working).

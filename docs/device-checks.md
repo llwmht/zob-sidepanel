@@ -149,6 +149,7 @@ Debug build in place of the signed one (same port); layout backed up and restore
 7. [ ] `adb shell am force-stop io.github.llwmht.sidepanel`, relaunch: still connected.
 8. [ ] Markets with `AAPL, SPY, QQQ, BTC-USD, MC.PA, ^GSPC, NOPE123`: prices and sparklines; `NOPE123` shows its
    error in its own row; values change on their own within a few minutes (BTC-USD at any hour).
-9. [ ] Polling stops on the other page and at night: `adb logcat -s sidepanel` shows no `http GET` line for 2 minutes.
+9. [ ] Polling stops on the other page, at night, with the drawer open, and with the screen turned off by the power
+   button in the daytime: `adb logcat -s sidepanel` shows no `http GET` line for 2 minutes; it resumes when the panel is back.
 10. [ ] Wi-Fi off: Spotify shows `Offline`, market rows `Offline`; Wi-Fi back: both recover by themselves.
 11. [ ] From the PC with LAN editing on: `curl.exe -m 5 http://<tablet-ip>:8770/spotify/callback` → 403.
