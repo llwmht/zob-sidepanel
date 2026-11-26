@@ -27,12 +27,21 @@ async function loadLayout() {
   return fallback.layout;
 }
 
+// Read by widgets through ctx.active(): polling widgets only refresh while they can be seen.
+let currentIndex = 0;
+let dimmed = null;
+
 function render(layout) {
   const root = document.getElementById('pages');
-  const makeCtx = (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge });
-  return layout.pages.map((page) => {
+  return layout.pages.map((page, pageIndex) => {
     const el = document.createElement('section');
     el.className = 'page';
+    const makeCtx = (w) => ({
+      settings: w.settings,
+      fetch: (url, opts) => fetch(url, opts),
+      bridge,
+      active: () => pageIndex === currentIndex && !dimmed && document.visibilityState === 'visible',
+    });
     renderPage(el, page, makeCtx);
     root.appendChild(el);
     return el;
@@ -40,6 +49,7 @@ function render(layout) {
 }
 
 function show(pageEls, index) {
+  currentIndex = index;
   pageEls.forEach((el, i) => el.classList.toggle('current', i === index));
 }
 
@@ -93,8 +103,7 @@ function wireNight(night) {
   // A panel (re)started at night stays awake for a minute first: after a reboot, a crash or a reload while
   // someone is using the device, the screen must not dim or turn off under their finger.
   let awakeUntil = Date.now() + AWAKE_MS;
-  // null: the first update always sets the brightness, so a reload during the night cannot leave it at 1/255.
-  let dimmed = null;
+  // dimmed starts null: the first update always sets the brightness, so a reload during the night cannot leave it at 1/255.
   const update = () => {
     const now = new Date();
     const want = nightNow() && Date.now() >= awakeUntil;

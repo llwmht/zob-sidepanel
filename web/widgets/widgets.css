@@ -12,3 +12,16 @@
 }
 .w-muted { color: #8a8a8a; }
 .w-big { font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+
+/* Markets */
+.w.mk { justify-content: flex-start; gap: 0.35em; overflow-y: auto; }
+.mk-row { display: flex; align-items: center; gap: 0.6em; min-height: 2.2em; }
+.mk-sym { flex: 0 0 5.5em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-err { flex: 1; font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-spark { flex: 1; height: 1.8em; min-width: 2em; }
+.mk-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.mk-right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-change { font-size: 0.8em; }
+.mk-up { color: #3ccf7a; }
+.mk-down { color: #ff6b5e; }
+.mk-flat { color: #8a8a8a; }

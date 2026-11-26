@@ -69,5 +69,12 @@ function parseSettings(s) {
       mode: n.mode === 'off' ? 'off' : 'dim',
     },
     burnInGuard: src.burnInGuard !== false,
+    spotify: { clientId: spotifyClientId(src.spotify) },
   };
+}
+
+/** Spotify client ids are short letters and digits; anything else is dropped. */
+function spotifyClientId(sp) {
+  const id = sp && typeof sp === 'object' ? sp.clientId : null;
+  return typeof id === 'string' && /^[A-Za-z0-9]{1,64}$/.test(id) ? id : '';
 }
