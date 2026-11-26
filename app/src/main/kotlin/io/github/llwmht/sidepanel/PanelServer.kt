@@ -20,6 +20,8 @@ class PanelServer(
     host: String = "127.0.0.1",
     private val api: Api? = null,
     private val access: (AccessPolicy.Request) -> Int? = { null },
+    /** Handles the Spotify sign-in redirect; returns the HTML page to show. */
+    private val spotifyCallback: ((Map<String, String>) -> String)? = null,
 ) : NanoHTTPD(host, port) {
 
     override fun serve(session: IHTTPSession): Response {
@@ -35,6 +37,13 @@ class PanelServer(
         }
 
         if (uri.startsWith("/api/")) return serveApi(session, uri)
+        if (uri == "/spotify/callback" && session.method == Method.GET) {
+            val callback = spotifyCallback ?: return notFound()
+            val params = session.parameters.mapValues { it.value.firstOrNull() ?: "" }
+            return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", callback(params)).apply {
+                addHeader("Cache-Control", "no-store")
+            }
+        }
         if (session.method != Method.GET) return text(405, "method not allowed")
         if (uri == "/") return text(302, "").apply { addHeader("Location", "/panel/") }
         val path = safePath(uri) ?: return notFound()

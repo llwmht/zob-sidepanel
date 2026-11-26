@@ -40,6 +40,10 @@
         </select>
       </div>
       <label class="field check"><input id="burn-in" type="checkbox"> Burn-in guard (shift a few pixels)</label>
+      <h2>Spotify</h2>
+      <div class="field"><label for="spotify-client-id">Client id</label><input id="spotify-client-id" type="text" autocomplete="off" spellcheck="false"></div>
+      <p class="muted">Create an app on the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a>.
+        Redirect URI to register: <code>http://127.0.0.1:8770/spotify/callback</code>. Then connect from Settings on the device.</p>
       <h2>Add a widget</h2>
       <div class="palette" id="palette"></div>
     </aside>

@@ -41,6 +41,11 @@ class AccessPolicyTest {
         assertNull(AccessPolicy.decide(req(method = "POST", path = "/api/pair", cookie = null, x = "1"), true, valid))
     }
 
+    @Test fun spotifyCallbackIsLoopbackOnly() {
+        assertNull(AccessPolicy.decide(req(ip = "127.0.0.1", host = "127.0.0.1:8770", path = "/spotify/callback", cookie = null), false, valid))
+        assertEquals(403, AccessPolicy.decide(req(path = "/spotify/callback"), true, valid))
+    }
+
     @Test fun pairPostStillNeedsCustomHeader() =
         assertEquals(403, AccessPolicy.decide(req(method = "POST", path = "/api/pair", cookie = null), true, valid))
 

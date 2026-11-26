@@ -141,4 +141,19 @@ class PanelServerTest {
             "http://localhost:8770/", "http://evil.com/?http://127.0.0.1:8770/", "intent://x", "not a url", null,
         ).forEach { assertFalse(it.toString(), isPanelUrl(it, 8770)) }
     }
+
+    @Test fun spotifyCallbackRoute() {
+        val withCallback = PanelServer(source, 0, spotifyCallback = { p -> "got " + p["state"] })
+        assertNull(withCallback.startOrError())
+        try {
+            val c = URL(withCallback.baseUrl + "/spotify/callback?state=s1&code=x").openConnection() as HttpURLConnection
+            assertEquals(200, c.responseCode)
+            assertTrue(c.contentType.startsWith("text/html"))
+            assertEquals("no-store", c.getHeaderField("Cache-Control"))
+            assertEquals("got s1", c.inputStream.bufferedReader().readText())
+        } finally {
+            withCallback.stop()
+        }
+        assertEquals(404, get("/spotify/callback?state=s1").responseCode)
+    }
 }

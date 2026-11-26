@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -25,6 +26,8 @@ fun openHomeSettings(context: Context) {
 class SettingsActivity : Activity() {
     private val app get() = application as App
     private lateinit var adminState: TextView
+    private lateinit var spotifyState: TextView
+    private lateinit var spotifyConnect: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +39,14 @@ class SettingsActivity : Activity() {
             setPadding(0, pad / 2, 0, pad / 4)
         }
         adminState = label("", 14f, Color.GRAY)
+        spotifyState = label("", 14f, Color.GRAY)
+        spotifyConnect = Button(this).apply {
+            text = "Connect Spotify"
+            setOnClickListener {
+                val id = app.spotifyClientId() ?: return@setOnClickListener showSpotifyState()
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.spotifyAuth.authorizeUrl(id))))
+            }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
@@ -69,12 +80,32 @@ class SettingsActivity : Activity() {
                     adminState.postDelayed({ showAdminState() }, 500)
                 }
             })
+            addView(label("Spotify"))
+            addView(label("Shows and controls what Spotify plays on your other devices. Sign in once in the browser.", 14f, Color.GRAY))
+            addView(spotifyConnect)
+            addView(spotifyState)
+            addView(Button(context).apply {
+                text = "Disconnect Spotify"
+                setOnClickListener { app.spotifyAuth.disconnect(); showSpotifyState() }
+            })
         })
     }
 
     override fun onResume() {
         super.onResume()
         showAdminState()
+        showSpotifyState()
+    }
+
+    private fun showSpotifyState() {
+        val hasId = app.spotifyClientId() != null
+        spotifyConnect.isEnabled = hasId
+        val auth = app.spotifyAuth
+        spotifyState.text = when {
+            !hasId -> "Add your Spotify client id in the editor first."
+            auth.connected -> "Connected."
+            else -> auth.lastError ?: "Not connected."
+        }
     }
 
     private fun showAdminState() {
