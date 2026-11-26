@@ -48,4 +48,15 @@ own network timeouts are shorter.
 | `setNight` | `{enabled: boolean, from: "HH:MM", to: "HH:MM", mode: "dim" or "off"}` | null; the app keeps the schedule and, in "off" mode, turns the screen off and on |
 | `nightScreenOff` | – | null; in "off" night mode, during the night and with the owner's permission, turns the screen off |
 | `getLayout` | – | string: the unsaved preview from the editor if there is one, else `layout.json` from app storage; null when there is none |
+| `spotify.state` (background) | – | `{connected, playing, track: {title, artists, album, imageUrl, durationMs} or null, progressMs, device: {id, name, type, volumePercent, supportsVolume} or null, error?}`; never an error reply: problems come in `error`. Not signed in: `{connected: false, error?}` |
+| `spotify.devices` (background) | – | `[{id, name, type, active, volumePercent, supportsVolume}]` |
+| `spotify.play`, `spotify.pause`, `spotify.next`, `spotify.previous` (background) | – | null |
+| `spotify.seek` (background) | `{positionMs: number}` | null |
+| `spotify.volume` (background) | `{percent: number}` (clamped to 0–100) | null |
+| `spotify.transfer` (background) | `{deviceId: string, play: boolean}` | null; moves playback to that device |
 | `markets.quotes` (background) | `{symbols: string[]}` (at most 20; letters, digits, `. - ^ =`, up to 20 characters each) | one row per symbol, in order: `{symbol, name?, price, previousClose, change, changePercent, currency, series: number[]}`, or `{symbol, error}` for a symbol that failed. `previousClose`, `change` and `changePercent` are null when unknown. Data from Yahoo's chart endpoint (no key), cached one minute per symbol |
+
+Spotify methods need the owner signed in (Settings → Connect Spotify) and Spotify Premium. Their error
+messages are meant to be shown as they are: `Spotify Premium is needed to control playback`,
+`No active device. Pick one from the list.`, `Spotify is busy, try again in a moment`, `Offline`,
+`Sign in again on the device (Settings)`, `Spotify error <status>`. The access token never crosses the bridge.
