@@ -2,6 +2,7 @@ package io.github.llwmht.sidepanel
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -20,6 +21,8 @@ class App : Application() {
     lateinit var editorApi: EditorApi
         private set
     lateinit var night: NightController
+        private set
+    lateinit var spotifyAuth: SpotifyAuth
         private set
     var server: PanelServer? = null
         private set
@@ -41,6 +44,14 @@ class App : Application() {
     fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = mapOf(
         "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
     )
+
+    /** The Spotify client id from the saved layout (`settings.spotify.clientId`), null when unset or malformed. */
+    fun spotifyClientId(): String? {
+        val id = try {
+            JSONObject(editorApi.currentLayout() ?: return null).optJSONObject("settings")?.optJSONObject("spotify")?.optString("clientId")
+        } catch (e: Exception) { null }
+        return id?.takeIf { Regex("[A-Za-z0-9]{1,64}").matches(it) }
+    }
 
     private val quotes = Quotes(UrlConnectionHttp, System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
@@ -75,6 +86,15 @@ class App : Application() {
             Log.e(TAG, "uncaught exception, ending process", e)
             Process.killProcess(Process.myPid())
         }
+        spotifyAuth = SpotifyAuth(
+            UrlConnectionHttp,
+            KeystoreCipher(),
+            PrefsKeyValue(getSharedPreferences("spotify", Context.MODE_PRIVATE)),
+            { n -> ByteArray(n).also { random.nextBytes(it) } },
+            System::currentTimeMillis,
+            // Back to the panel after the browser sign-in (Android 10+ may block this; the page says to go back).
+            onConnected = { main.post { startActivity(Intent(this, PanelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        )
         night = NightController(this)
         night.reschedule()
         startServer()
@@ -87,6 +107,7 @@ class App : Application() {
             { path -> try { assets.open(path) } catch (e: Exception) { null } },
             host = if (lanEnabled) "0.0.0.0" else "127.0.0.1",
             api = editorApi,
+            spotifyCallback = spotifyAuth::complete,
             access = { r ->
                 val decision = AccessPolicy.decide(r, lanEnabled, pairing::isValid)
                 // Only a paired browser's activity keeps editing on; guesses and refused requests must not.

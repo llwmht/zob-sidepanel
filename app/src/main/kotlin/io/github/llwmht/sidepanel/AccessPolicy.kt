@@ -30,6 +30,8 @@ object AccessPolicy {
             return null
         }
         if (!lanEnabled) return 403
+        // The Spotify sign-in redirect only ever comes from the device's own browser.
+        if (r.path.startsWith("/spotify/")) return 403
         if (r.host == null || !ipv4Host.matches(r.host)) return 403
         if (r.method != "GET" && r.xSidepanel != "1") return 403
         if (r.path in pairingPaths) return null

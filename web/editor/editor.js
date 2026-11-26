@@ -143,6 +143,7 @@ function drawTabs() {
   $('night-to').value = n.to;
   $('night-mode').value = n.mode;
   $('burn-in').checked = state.layout.settings.burnInGuard;
+  $('spotify-client-id').value = state.layout.settings.spotify.clientId;
   $('rotate').checked = state.layout.rotation.enabled;
   $('pause').value = state.layout.rotation.pauseAfterTouch;
 }
@@ -255,6 +256,12 @@ function wireControls() {
   $('night-to').addEventListener('change', (e) => { if (e.target.value) night().to = e.target.value; });
   $('night-mode').addEventListener('change', (e) => { night().mode = e.target.value; });
   $('burn-in').addEventListener('change', (e) => { state.layout.settings.burnInGuard = e.target.checked; });
+  // Kept only when well formed (letters and digits), like the panel reads it.
+  $('spotify-client-id').addEventListener('change', (e) => {
+    const v = e.target.value.trim();
+    state.layout.settings.spotify.clientId = /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '';
+    e.target.value = state.layout.settings.spotify.clientId;
+  });
   $('preview').addEventListener('click', () => send('PUT', '/api/preview', 'Previewing on the device (not saved).'));
   $('discard').addEventListener('click', () => send('DELETE', '/api/preview', 'Preview discarded.'));
   $('save').addEventListener('click', () => send('PUT', '/api/layout', 'Saved.'));
