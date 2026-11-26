@@ -2,8 +2,10 @@ package io.github.llwmht.sidepanel
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.Executor
 
 class BridgeDispatcherTest {
     private val d = BridgeDispatcher(
@@ -14,7 +16,42 @@ class BridgeDispatcherTest {
         ),
     )
 
-    private fun reply(msg: String?) = JSONObject(d.handle(msg))
+    private fun reply(msg: String?): JSONObject {
+        var out: String? = null
+        d.handle(msg) { out = it }
+        return JSONObject(out!!)
+    }
+
+    private val queued = mutableListOf<Runnable>()
+    private val bg = BridgeDispatcher(
+        emptyMap(),
+        mapOf("slow" to { p -> p.optString("v") }, "fail" to { _ -> throw IllegalStateException("offline") }),
+        Executor { queued += it },
+    )
+
+    @Test fun backgroundRunsOnExecutor() {
+        var out: String? = null
+        bg.handle("""{"id":6,"method":"slow","params":{"v":"x"}}""") { out = it }
+        assertNull(out)
+        queued.single().run()
+        val r = JSONObject(out!!)
+        assertEquals(6, r.getInt("id")); assertEquals("x", r.getString("result"))
+    }
+
+    @Test fun backgroundErrorBecomesErrorReply() {
+        var out: String? = null
+        bg.handle("""{"id":7,"method":"fail"}""") { out = it }
+        queued.single().run()
+        val r = JSONObject(out!!)
+        assertEquals(7, r.getInt("id")); assertEquals("offline", r.getString("error"))
+    }
+
+    @Test fun invalidMessageNeverReachesExecutor() {
+        var out: String? = null
+        bg.handle("{{") { out = it }
+        assertTrue(queued.isEmpty())
+        assertEquals("invalid message", JSONObject(out!!).getString("error"))
+    }
 
     @Test fun returnsResult() {
         val r = reply("""{"id":1,"method":"echo","params":{"v":"x"}}""")

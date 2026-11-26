@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 import org.json.JSONObject
 import java.security.SecureRandom
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class App : Application() {
     lateinit var startGuard: StartGuard
@@ -31,6 +33,12 @@ class App : Application() {
     @Volatile var onPanelReload: (() -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
+
+    /** Runs the bridge methods that make network calls, off the UI thread. */
+    val background: ExecutorService = Executors.newFixedThreadPool(3)
+
+    /** Bridge methods answered from [background]. Table: docs/bridge.md. */
+    fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = emptyMap()
 
     override fun onCreate() {
         super.onCreate()
