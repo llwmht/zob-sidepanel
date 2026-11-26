@@ -1,29 +1,40 @@
 package io.github.llwmht.sidepanel
 
 import org.json.JSONObject
+import java.util.concurrent.Executor
 
 /**
  * Turns one bridge request into one reply. Wire format: see docs/bridge.md.
+ * [handlers] run on the caller's thread (the UI thread); [background] handlers (network calls) run on [executor].
  * Never throws: bad input and failing handlers become error replies.
  */
-class BridgeDispatcher(private val handlers: Map<String, (JSONObject) -> Any?>) {
+class BridgeDispatcher(
+    private val handlers: Map<String, (JSONObject) -> Any?>,
+    private val background: Map<String, (JSONObject) -> Any?> = emptyMap(),
+    private val executor: Executor = Executor { it.run() },
+) {
 
-    fun handle(message: String?): String {
+    fun handle(message: String?, reply: (String) -> Unit) {
         val req = try { JSONObject(message ?: "") } catch (e: Exception) { null }
         val id = req?.opt("id")
         val method = req?.optString("method", "")
         if (req == null || id == null || id == JSONObject.NULL || method.isNullOrEmpty()) {
-            return reply(JSONObject.NULL, "error", "invalid message")
+            return reply(reply(JSONObject.NULL, "error", "invalid message"))
         }
-        val handler = handlers[method] ?: return reply(id, "error", "unknown method: $method")
-        return try {
-            val result = handler(req.optJSONObject("params") ?: JSONObject())
+        val params = req.optJSONObject("params") ?: JSONObject()
+        handlers[method]?.let { return reply(run(id, it, params)) }
+        val slow = background[method] ?: return reply(reply(id, "error", "unknown method: $method"))
+        executor.execute { reply(run(id, slow, params)) }
+    }
+
+    private fun run(id: Any, handler: (JSONObject) -> Any?, params: JSONObject): String =
+        try {
+            val result = handler(params)
             // Unit/null are mapped here: JSONObject.wrap differs between Android and the JVM test library.
             reply(id, "result", if (result == null || result == Unit) JSONObject.NULL else JSONObject.wrap(result))
         } catch (e: Exception) {
             reply(id, "error", e.message ?: e.javaClass.simpleName)
         }
-    }
 
     private fun reply(id: Any, key: String, value: Any?): String =
         JSONObject().put("id", id).put(key, value ?: JSONObject.NULL).toString()

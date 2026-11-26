@@ -30,6 +30,10 @@ Request, as a JSON string:
 A message that is not JSON or has no `id` or `method` gets `{"id": null, "error": "invalid message"}`.
 `bridge.js` rejects a call with no reply after 5 seconds (`bridge timeout: <method>`).
 
+Methods marked "background" make network calls: the app answers them from a background thread, so
+replies may arrive in a different order than the calls. The 5-second timeout still applies; the app's
+own network timeouts are shorter.
+
 ## Methods
 
 | method | params | result |

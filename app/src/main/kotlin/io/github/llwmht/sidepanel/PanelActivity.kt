@@ -111,10 +111,11 @@ class PanelActivity : Activity() {
         // Pages shown by the web-page widget live in frames of another origin; without third-party
         // cookies, sites that keep a session in a cookie would log out (they work top-level in a browser).
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
-        val dispatcher = BridgeDispatcher(deviceHandlers(this))
+        val dispatcher = BridgeDispatcher(deviceHandlers(this), app.backgroundHandlers(), app.background)
         app.onPanelReload = { handler.post { webView?.reload() } }
         WebViewCompat.addWebMessageListener(view, "sidepanelNative", setOf(server.baseUrl)) { _, message, _, _, reply ->
-            reply.postMessage(dispatcher.handle(message.data))
+            // A late background reply after a reload or a destroy is dropped.
+            dispatcher.handle(message.data) { r -> handler.post { if (webView != null) reply.postMessage(r) } }
         }
         view.webViewClient = object : WebViewClient() {
             // The panel never navigates away: anything outside its origin is blocked, nothing is handed to other apps.
