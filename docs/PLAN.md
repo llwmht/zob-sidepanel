@@ -181,12 +181,15 @@ Each milestone ends with something the owner can install and check on the tablet
 - **Release v0.1.**
 
 **M5 — Spotify and markets**
-- Authorization with PKCE on the device (loopback redirect), token kept in shell secret storage.
-- Now-playing widget: cover, title, progress, play/pause, next, previous.
-- Markets widget: a watchlist of crypto pairs and stock tickers with price, daily change and a
-  sparkline. Crypto prices come from a public exchange API that needs no key. Free stock quotes
-  generally need an API key, so the user supplies their own; the provider is chosen when M5 starts,
-  after checking current terms and limits.
+- Design: `docs/superpowers/specs/2026-11-26-m5-spotify-markets-design.md`.
+- Authorization with PKCE on the device (loopback redirect), refresh token encrypted with an Android
+  Keystore key; the app makes every Spotify call, web code never sees a token.
+- Now-playing widget: cover, title, progress (touch to seek), play/pause, next, previous, volume, and a
+  device picker that moves playback, like the Spotify app.
+- Markets widget: a watchlist (US stocks and ETFs first, also crypto, indices, European shares) with
+  price, daily change and a sparkline. Data from Yahoo's chart endpoint, no key, fetched by the app
+  behind one small module. A provider with a user key (Twelve Data) is added only if Yahoo fails in
+  practice.
 - Done when: the owner controls Spotify from the tablet with the PC switched off, and a watchlist
   with at least one crypto pair and one stock updates on its own.
 - **Release v1.0** (standalone base + Spotify + markets).
@@ -195,6 +198,9 @@ Each milestone ends with something the owner can install and check on the tablet
 - Agent for Windows: tray icon, pairing, mDNS, WebSocket, settings page for macros.
 - Widgets: CPU/GPU/RAM/temperature tiles and chart, Now playing (any PC player), Macro buttons,
   Computers (switch between paired PCs).
+- Claude Code widget (asked 2026-11-26), display only: usage, sessions waiting, permission requests
+  pending. Answering permission requests from the tablet stays out unless revisited with protections
+  (a code per approval, the full command shown).
 - Done when: stats update live, a macro button launches a program, and unplugging the PC leaves the
   standalone widgets working.
 
@@ -224,7 +230,8 @@ prices), community widget folder.
 - **Embedding web pages.** Sites that forbid framing will not show in the Web page widget. The owner's
   dashboard allows it (checked 2026-11-24). A native overlay WebView is the fallback if this matters.
 - **Spotify on a public app.** Spotify's developer mode limits who can use one client id, so each user
-  brings their own. The loopback redirect on the device has not been tried yet; verify first in M5.
+  brings their own. The loopback redirect on the device is checked first in M5 (fallback: a custom-scheme
+  redirect caught by the app).
 - **Launcher lock-out.** A crash loop in a home app can make a device hard to use. Mitigation: the app
   drawer is native, not a widget, and a safe mode skips the web layer when the previous start never
   became healthy. On Android 7 a home app reported as crashed can lose its "default home" status, so
