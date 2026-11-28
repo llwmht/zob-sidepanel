@@ -77,6 +77,7 @@ export function mount(cell, ctx) {
     const v = view(state);
     const t = v.kind === 'track' ? state.track : null;
     title.textContent = t ? t.title : v.message;
+    title.classList.toggle('sp-message', !t);
     artists.textContent = t ? t.artists : '';
     bar.hidden = !t;
     times.hidden = !t;
