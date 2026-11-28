@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 /** Opens the system screen where the owner picks the home app. */
@@ -47,7 +48,8 @@ class SettingsActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.spotifyAuth.authorizeUrl(id))))
             }
         }
-        setContentView(LinearLayout(this).apply {
+        // Scrolls: in landscape the Spotify section is below the fold.
+        setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
             setPadding(pad, pad, pad, pad)
@@ -88,7 +90,7 @@ class SettingsActivity : Activity() {
                 text = "Disconnect Spotify"
                 setOnClickListener { app.spotifyAuth.disconnect(); showSpotifyState() }
             })
-        })
+        }) })
     }
 
     override fun onResume() {
