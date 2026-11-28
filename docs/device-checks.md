@@ -154,6 +154,6 @@ Debug build in place of the signed one (same port); layout backed up and restore
    error in its own row; values change on their own within a few minutes (BTC-USD at any hour). 28 Nov: all as described; BTC-USD 59,213 → 59,232 in a minute.
 9. [ ] Polling stops on the other page, at night, with the drawer open, and with the screen turned off by the power
    button in the daytime: `adb logcat -s sidepanel` shows no `http GET` line for 2 minutes; it resumes when the panel is back.
-   28 Nov: other page, Settings and drawer checked (no Yahoo request for 3.5 minutes, then it resumed); night and power button still to check.
+   28 Nov: other page, Settings and drawer checked (no Yahoo request for 3.5 minutes, then it resumed); night checked 29 Nov 00:01-00:05 (none); power button still to check.
 10. [ ] Wi-Fi off: Spotify shows `Offline`, market rows `Offline`; Wi-Fi back: both recover by themselves.
 11. [x] From the PC with LAN editing on: `curl.exe -m 5 http://<tablet-ip>:8770/spotify/callback` → 403. 28 Nov: 403, with and without `code`.
