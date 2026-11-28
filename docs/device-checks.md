@@ -131,25 +131,29 @@ Run on 2026-11-26 (Shield K1, Android 7.0).
    front at system brightness and no lock screen. Found here: the "turn screen on" window flag woke the screen 4 s
    after the lock, when the night dimming changed the window brightness; the flag was removed. A day-time sleep
    stayed off for 100 s across charge-limiter cycles, so the limiter does not wake the screen.
-7. [ ] 48 hours unattended: dims at night, back in the morning, panel still responsive.
+7. [x] 48 hours unattended: dims at night, back in the morning, panel still responsive. Ran 58 h (26 Nov 11:53 to 28 Nov 22:00) without a crash; dimming seen by the owner. Total PSS 620-740 MB at the end with the bots page in rotation, against 185-260 MB in the first 20 minutes after a fresh start: a slow growth to look into.
 
 ## M5
 
 Debug build in place of the signed one (same port); layout backed up and restored with root.
 
-1. [ ] Loopback redirect (with v0.1.0, no install): Spotify's authorize page in Chrome on the tablet lands on
-   `http://127.0.0.1:8770/spotify/callback?code=…&state=…`.
+28 Nov, found and fixed: Settings did not scroll, so Connect Spotify was off screen in landscape; the widget cut its sign-in message.
+
+1. [x] Loopback redirect (with v0.1.0, no install): Spotify's authorize page in Chrome on the tablet lands on
+   `http://127.0.0.1:8770/spotify/callback?code=…&state=…`. 27 Nov: v0.1.0 answered "not found" there, as expected.
 2. [ ] Editor: the Spotify section shows the redirect URI; the client id is saved into `layout.json`.
 3. [ ] Settings → Connect Spotify → Chrome → sign-in → "Spotify is connected"; back to the panel; Settings shows `Connected.`
 4. [ ] Android 7 trusts `accounts.spotify.com`, `api.spotify.com`, `i.scdn.co` (cover shows) and
    `query1.finance.yahoo.com`: no `SSLHandshakeException` or `net_error` in logcat.
+   28 Nov: Yahoo fine; the Spotify hosts wait for the sign-in.
 5. [ ] PC off, music on the phone: cover, title and progress move; previous, play/pause and next act within about a
    second; seek by touch; volume; the device list shows the phone and a speaker; transfer moves playback.
 6. [ ] Nothing playing: "Nothing playing"; play resumes on the last device.
 7. [ ] `adb shell am force-stop io.github.llwmht.sidepanel`, relaunch: still connected.
-8. [ ] Markets with `AAPL, SPY, QQQ, BTC-USD, MC.PA, ^GSPC, NOPE123`: prices and sparklines; `NOPE123` shows its
-   error in its own row; values change on their own within a few minutes (BTC-USD at any hour).
+8. [x] Markets with `AAPL, SPY, QQQ, BTC-USD, MC.PA, ^GSPC, NOPE123`: prices and sparklines; `NOPE123` shows its
+   error in its own row; values change on their own within a few minutes (BTC-USD at any hour). 28 Nov: all as described; BTC-USD 59,213 → 59,232 in a minute.
 9. [ ] Polling stops on the other page, at night, with the drawer open, and with the screen turned off by the power
    button in the daytime: `adb logcat -s sidepanel` shows no `http GET` line for 2 minutes; it resumes when the panel is back.
+   28 Nov: other page, Settings and drawer checked (no Yahoo request for 3.5 minutes, then it resumed); night and power button still to check.
 10. [ ] Wi-Fi off: Spotify shows `Offline`, market rows `Offline`; Wi-Fi back: both recover by themselves.
-11. [ ] From the PC with LAN editing on: `curl.exe -m 5 http://<tablet-ip>:8770/spotify/callback` → 403.
+11. [x] From the PC with LAN editing on: `curl.exe -m 5 http://<tablet-ip>:8770/spotify/callback` → 403. 28 Nov: 403, with and without `code`.
