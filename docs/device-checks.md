@@ -131,7 +131,7 @@ Run on 2026-11-26 (Shield K1, Android 7.0).
    front at system brightness and no lock screen. Found here: the "turn screen on" window flag woke the screen 4 s
    after the lock, when the night dimming changed the window brightness; the flag was removed. A day-time sleep
    stayed off for 100 s across charge-limiter cycles, so the limiter does not wake the screen.
-7. [x] 48 hours unattended: dims at night, back in the morning, panel still responsive. Ran 58 h (26 Nov 11:53 to 28 Nov 22:00) without a crash; dimming seen by the owner. Total PSS 620-740 MB at the end with the bots page in rotation, against 185-260 MB in the first 20 minutes after a fresh start: a slow growth to look into.
+7. [x] 48 hours unattended: dims at night, back in the morning, panel still responsive. Ran 58 h (26 Nov 11:53 to 28 Nov 22:00) without a crash; dimming seen by the owner. Total PSS 620-740 MB at the end with the bots page in rotation, against 185-260 MB in the first 20 minutes after a fresh start: a slow growth to look into. Cause found on 29 Nov: the bots page (zob-bot `dashboard/web/app.js`) keeps every chart it has drawn in its `charts` Map and only drops the detached ones on a window resize, which never happens on the tablet; each one-minute refresh keeps the previous page alive (+163 DOM nodes a minute, 53 detached charts after 54 minutes). The panel itself stays at 18 nodes. Fix belongs in zob-bot.
 
 ## M5
 
