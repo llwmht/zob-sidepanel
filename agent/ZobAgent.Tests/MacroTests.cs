@@ -122,11 +122,21 @@ public class MacroTests : IDisposable
         Assert.NotNull(MacroStore.Validate(new("l", "", "lock", "lock")));
         Assert.NotNull(MacroStore.Validate(new("l", new string('x', 41), "lock", "lock")));
         Assert.NotNull(MacroStore.Validate(new("l", "L", "lock", "format")));
-        foreach (var bad in new[] { "", "Ctrl+", "Ctrl+Shift", "Ctrl+65", "Hyper+A", "Ctrl+Ctrl+A", "A,B", "Ctrl+A+B" })
+        foreach (var bad in new[] { "", "Ctrl+", "Ctrl+Shift", "Ctrl+65", "Hyper+A", "Ctrl+Ctrl+A", "A,B", "Ctrl+A+B", "LButton", "Ctrl+Modifiers" })
             Assert.Null(KeyCombo.Parse(bad));
         Assert.Equal(new ushort[] { 0x11, 0x10, 0x4D }, KeyCombo.Parse("ctrl + shift + m")!);
         Assert.Equal(new ushort[] { 0x5B, 0x31 }, KeyCombo.Parse("Win+1")!);
         Assert.Equal(new ushort[] { 0x12, 0x73 }, KeyCombo.Parse("Alt+F4")!);
+    }
+
+    [Fact]
+    public void MediaPositionExtrapolatedOnlyWithADuration()
+    {
+        static TimeSpan s(double v) => TimeSpan.FromSeconds(v);
+        Assert.Equal(s(13), MediaSource.Position(s(10), s(100), true, s(3)));
+        Assert.Equal(s(10), MediaSource.Position(s(10), s(100), false, s(3)));
+        Assert.Equal(s(100), MediaSource.Position(s(99), s(100), true, s(30)));
+        Assert.Equal(TimeSpan.Zero, MediaSource.Position(TimeSpan.Zero, TimeSpan.Zero, true, TimeSpan.FromDays(20000))); // no timeline
     }
 
     [Fact]
