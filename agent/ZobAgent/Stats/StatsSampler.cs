@@ -1,0 +1,65 @@
+using System.Security.Principal;
+using System.Text.Json.Nodes;
+
+namespace ZobAgent;
+
+public record StatsReading(double CpuLoad, double? CpuTempC, double? CpuPowerW, string? GpuName, double? GpuLoad, double? GpuTempC,
+    double RamUsedGB, double RamTotalGB, bool CpuDriverMissing);
+
+public interface IStatsSource { StatsReading Read(); }
+
+/// <summary>Samples only while a tablet asked for state in the last 2 minutes; keeps 60 points (one per 5 s).</summary>
+public class StatsSampler(IStatsSource source, Func<DateTime> now, bool? isAdmin = null)
+{
+    const int Points = 60;
+    static readonly TimeSpan Window = TimeSpan.FromMinutes(2);
+    readonly object gate = new();
+    readonly bool admin = isAdmin ?? IsElevated();
+    readonly List<double?> cpuLoad = [], cpuTemp = [], gpuLoad = [], gpuTemp = [];
+    DateTime? touched;
+    StatsReading? last;
+
+    static bool IsElevated() => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+
+    public void Touch() { lock (gate) touched = now(); }
+
+    public void Tick()
+    {
+        lock (gate)
+        {
+            if (touched is not { } t || now() - t > Window) return;
+            var r = source.Read();
+            last = r;
+            Add(cpuLoad, r.CpuLoad); Add(cpuTemp, r.CpuTempC); Add(gpuLoad, r.GpuLoad); Add(gpuTemp, r.GpuTempC);
+        }
+    }
+
+    static void Add(List<double?> list, double? v)
+    {
+        list.Add(v);
+        if (list.Count > Points) list.RemoveAt(0);
+    }
+
+    static JsonNode? Num(double? v) => v is { } d ? JsonValue.Create(Math.Round(d, 1)) : null;
+    static JsonArray Arr(List<double?> l) => new(l.Select(Num).ToArray());
+
+    public JsonObject Json()
+    {
+        lock (gate)
+        {
+            var r = last;
+            var cpu = new JsonObject { ["load"] = Num(r?.CpuLoad), ["tempC"] = Num(r?.CpuTempC), ["powerW"] = Num(r?.CpuPowerW) };
+            if (r != null && r.CpuTempC == null)
+                cpu["note"] = !admin ? "Run the agent as administrator for CPU temperature"
+                    : r.CpuDriverMissing ? "Install PawnIO for CPU temperature" : null;
+            return new JsonObject
+            {
+                ["cpu"] = cpu,
+                ["gpu"] = r?.GpuName == null ? null
+                    : new JsonObject { ["name"] = r.GpuName, ["load"] = Num(r.GpuLoad), ["tempC"] = Num(r.GpuTempC) },
+                ["ram"] = new JsonObject { ["usedGB"] = Num(r?.RamUsedGB ?? 0), ["totalGB"] = Num(r?.RamTotalGB ?? 0) },
+                ["history"] = new JsonObject { ["cpuLoad"] = Arr(cpuLoad), ["cpuTemp"] = Arr(cpuTemp), ["gpuLoad"] = Arr(gpuLoad), ["gpuTemp"] = Arr(gpuTemp) },
+            };
+        }
+    }
+}
