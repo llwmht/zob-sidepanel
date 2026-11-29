@@ -45,7 +45,7 @@ public sealed class LanServer
     }
 
     // null means the response status is already set (400 malformed, 413 too large).
-    static async Task<JsonObject?> ReadObject(HttpContext c)
+    internal static async Task<JsonObject?> ReadObject(HttpContext c)
     {
         try
         {

@@ -1,0 +1,70 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace ZobAgent;
+
+/// <summary>HTTP on 127.0.0.1 only: `POST /hook` from `zob-agent.exe hook`; other routes come from <c>routes</c> (settings page).</summary>
+public sealed class LoopbackServer
+{
+    const int MaxBody = 64 * 1024; // hook payloads carry tool_input / tool_response
+
+    WebApplication? app;
+
+    public int Port { get; private set; }
+
+    // port 0 picks a free port (tests); routes registers extra endpoints before the server starts.
+    public static LoopbackServer Start(int port, string hookSecret, string secretFile, SessionTracker tracker,
+        Action<IEndpointRouteBuilder>? routes = null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(secretFile)!);
+        File.WriteAllText(secretFile, hookSecret);
+        var s = new LoopbackServer();
+        s.Run(port, Encoding.UTF8.GetBytes(hookSecret), tracker, routes);
+        return s;
+    }
+
+    void Run(int port, byte[] secret, SessionTracker tracker, Action<IEndpointRouteBuilder>? routes)
+    {
+        var b = WebApplication.CreateSlimBuilder();
+        b.Logging.ClearProviders();
+        b.WebHost.ConfigureKestrel(k =>
+        {
+            k.AddServerHeader = false;
+            k.Limits.MaxRequestBodySize = MaxBody;
+            k.Listen(IPAddress.Loopback, port);
+        });
+        var a = b.Build();
+
+        a.MapPost("/hook", async (HttpContext c) =>
+        {
+            var given = Encoding.UTF8.GetBytes(c.Request.Headers[HookCommand.SecretHeader].ToString());
+            if (!CryptographicOperations.FixedTimeEquals(given, secret)) return Results.StatusCode(403);
+            if (c.Request.ContentLength > MaxBody) return Results.StatusCode(413);
+            if (await LanServer.ReadObject(c) is not { } body) return Results.Empty;
+            tracker.OnEvent(body);
+            return Results.NoContent();
+        });
+        routes?.Invoke(a);
+
+        a.Start();
+        Port = new Uri(a.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()).Port;
+        app = a;
+    }
+
+    public void Stop()
+    {
+        app?.StopAsync().GetAwaiter().GetResult();
+        app?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        app = null;
+    }
+}
