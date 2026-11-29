@@ -49,7 +49,7 @@ public sealed class LanServer
     {
         try
         {
-            if (await JsonNode.ParseAsync(c.Request.Body) is JsonObject o) return o;
+            if (await JsonNode.ParseAsync(c.Request.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is JsonObject o) return o;
         }
         catch (BadHttpRequestException e) when (e.StatusCode == 413) { c.Response.StatusCode = 413; return null; }
         catch (Exception e) when (e is JsonException or InvalidOperationException) { }
