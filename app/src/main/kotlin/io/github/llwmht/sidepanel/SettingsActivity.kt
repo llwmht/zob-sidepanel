@@ -2,6 +2,7 @@ package io.github.llwmht.sidepanel
 
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -45,7 +46,11 @@ class SettingsActivity : Activity() {
             text = "Connect Spotify"
             setOnClickListener {
                 val id = app.spotifyClientId() ?: return@setOnClickListener showSpotifyState()
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.spotifyAuth.authorizeUrl(id))))
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.spotifyAuth.authorizeUrl(id))))
+                } catch (e: ActivityNotFoundException) {
+                    spotifyState.text = "No browser found. Install one to sign in to Spotify."
+                }
             }
         }
         // Scrolls: in landscape the Spotify section is below the fold.
