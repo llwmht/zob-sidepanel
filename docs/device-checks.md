@@ -148,7 +148,7 @@ Debug build in place of the signed one (same port); layout backed up and restore
    28 Nov: Yahoo fine. 29 Nov after the sign-in: no `SSLHandshakeException` or `net_error` in logcat.
 5. [x] PC off, music on the phone: cover, title and progress move; previous, play/pause and next act within about a
    second; seek by touch; volume; the device list shows the phone and a speaker; transfer moves playback. 29 Nov: owner signed in and checked the controls.
-6. [ ] Nothing playing: "Nothing playing"; play resumes on the last device.
+6. [x] Nothing playing: "Nothing playing"; play resumes on the last device. 29 Nov: checked by the owner.
 7. [x] `adb shell am force-stop io.github.llwmht.sidepanel`, relaunch: still connected. 29 Nov: the widget showed the playing track after the restart.
 8. [x] Markets with `AAPL, SPY, QQQ, BTC-USD, MC.PA, ^GSPC, NOPE123`: prices and sparklines; `NOPE123` shows its
    error in its own row; values change on their own within a few minutes (BTC-USD at any hour). 28 Nov: all as described; BTC-USD 59,213 → 59,232 in a minute.
