@@ -143,7 +143,7 @@ Debug build in place of the signed one (same port); layout backed up and restore
    `http://127.0.0.1:8770/spotify/callback?code=…&state=…`. 27 Nov: v0.1.0 answered "not found" there, as expected.
 2. [x] Editor: the Spotify section shows the redirect URI; the client id is saved into `layout.json`. 29 Nov: both seen (the URI is cut at the panel's edge).
 3. [x] Settings → Connect Spotify → Chrome → sign-in → "Spotify is connected"; back to the panel; Settings shows `Connected.`
-4. [ ] Android 7 trusts `accounts.spotify.com`, `api.spotify.com`, `i.scdn.co` (cover shows) and
+4. [x] Android 7 trusts `accounts.spotify.com`, `api.spotify.com`, `i.scdn.co` (cover shows) and
    `query1.finance.yahoo.com`: no `SSLHandshakeException` or `net_error` in logcat.
    28 Nov: Yahoo fine. 29 Nov after the sign-in: no `SSLHandshakeException` or `net_error` in logcat.
 5. [x] PC off, music on the phone: cover, title and progress move; previous, play/pause and next act within about a
