@@ -8,6 +8,8 @@ public static class AgentPaths
     public static string DataDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "zob-sidepanel-agent");
 
+    public static string HookSecretFile => Path.Combine(DataDir, "hook.secret");
+
     public static string InstallPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Programs", "zob-sidepanel-agent", "zob-agent.exe");
