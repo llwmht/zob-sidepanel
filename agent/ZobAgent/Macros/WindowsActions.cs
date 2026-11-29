@@ -78,8 +78,11 @@ public class WindowsActions(AudioControl audio) : IWindowsActions
 
     static void Later(Action a) => Task.Run(async () => { await Task.Delay(300); a(); });
 
-    static void ShutdownExe(string args) =>
-        Process.Start(new ProcessStartInfo("shutdown.exe", args) { UseShellExecute = false, CreateNoWindow = true })?.Dispose();
+    static void ShutdownExe(string args) => Process.Start(ShutdownStartInfo(args))?.Dispose();
+
+    // Full path: a bare name is searched in the agent's and the current folder first, where an unelevated process could plant one.
+    public static ProcessStartInfo ShutdownStartInfo(string args) =>
+        new(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), args) { UseShellExecute = false, CreateNoWindow = true };
 
     public void ScreensOff() => audio.ScreensOff();
 

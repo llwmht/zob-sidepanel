@@ -140,6 +140,14 @@ public class MacroTests : IDisposable
     }
 
     [Fact]
+    public void ShutdownStartedFromSystem32() // builds the start info only, runs nothing
+    {
+        var si = WindowsActions.ShutdownStartInfo("/s /t 0");
+        Assert.Equal(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), si.FileName);
+        Assert.True(Path.IsPathFullyQualified(si.FileName));
+    }
+
+    [Fact]
     public void SendInputStructHasTheNativeSize() => Assert.Equal(40, WindowsActions.InputSize);
 
     [Fact]
