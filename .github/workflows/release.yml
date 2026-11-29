@@ -48,3 +48,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" "zob-sidepanel-$GITHUB_REF_NAME.apk" --title "$GITHUB_REF_NAME" --generate-notes
+
+  agent:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Agent tests
+        run: dotnet test agent/ZobAgent.sln
+      - name: Publish the agent
+        run: dotnet publish agent/ZobAgent -c Release
+      - name: Attach the agent to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp agent/ZobAgent/bin/Release/net10.0-windows10.0.19041.0/win-x64/publish/zob-agent.exe "zob-agent-$GITHUB_REF_NAME.exe"
+          gh release upload "$GITHUB_REF_NAME" "zob-agent-$GITHUB_REF_NAME.exe"
