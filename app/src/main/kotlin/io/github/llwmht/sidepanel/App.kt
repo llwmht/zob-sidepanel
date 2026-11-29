@@ -66,8 +66,8 @@ class App : Application() {
         return id?.takeIf { Regex("[A-Za-z0-9]{1,64}").matches(it) }
     }
 
-    private val spotifyPlayer by lazy { SpotifyPlayer(UrlConnectionHttp, spotifyAuth) }
-    private val quotes = Quotes(UrlConnectionHttp, System::currentTimeMillis, Executors.newFixedThreadPool(4))
+    private val spotifyPlayer by lazy { SpotifyPlayer(UrlConnectionHttp(), spotifyAuth) }
+    private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     override fun onCreate() {
         super.onCreate()
@@ -101,7 +101,7 @@ class App : Application() {
             Process.killProcess(Process.myPid())
         }
         spotifyAuth = SpotifyAuth(
-            UrlConnectionHttp,
+            UrlConnectionHttp(readMs = 10_000),
             KeystoreCipher(),
             PrefsKeyValue(getSharedPreferences("spotify", Context.MODE_PRIVATE)),
             { n -> ByteArray(n).also { random.nextBytes(it) } },
