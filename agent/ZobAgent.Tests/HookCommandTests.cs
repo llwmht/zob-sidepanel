@@ -113,6 +113,10 @@ public class LoopbackServerTests : IDisposable
     const string Payload = """{"session_id":"s1","hook_event_name":"UserPromptSubmit","cwd":"C:\\x\\proj"}""";
 
     [Fact]
+    public void EmptySecretRefused() =>
+        Assert.ThrowsAny<ArgumentException>(() => LoopbackServer.Start(0, "", Path.Combine(dir, "x.secret"), tracker));
+
+    [Fact]
     public void SecretFileWritten() => Assert.Equal("good-secret", File.ReadAllText(Path.Combine(dir, "hook.secret")));
 
     [Fact]
