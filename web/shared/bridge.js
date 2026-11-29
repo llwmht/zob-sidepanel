@@ -3,7 +3,8 @@
 const TIMEOUT_MS = 5000;
 
 export function createBridge(port) {
-  let nextId = 1;
+  // Random start: a late reply meant for the page before a reload must not match a call on this one.
+  let nextId = Math.floor(Math.random() * 1e9) + 1;
   const pending = new Map();
 
   port.onmessage = (event) => {
