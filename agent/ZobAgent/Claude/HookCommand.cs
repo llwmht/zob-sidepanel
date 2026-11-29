@@ -32,8 +32,8 @@ public static class HookCommand
             var s = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             try
             {
-                // SIO_TCP_INITIAL_RTO { Rtt = unspecified, MaxSynRetransmissions = TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS }
-                s.IOControl(unchecked((int)0x98000011), [0xFF, 0xFF, 0xFE, 0x00], null);
+                // SIO_TCP_INITIAL_RTO { Rtt = unspecified, MaxSynRetransmissions = TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS }; optional
+                try { s.IOControl(unchecked((int)0x98000011), [0xFF, 0xFF, 0xFE, 0x00], null); } catch (SocketException) { }
                 await s.ConnectAsync(ctx.DnsEndPoint, ct);
                 return new NetworkStream(s, ownsSocket: true);
             }

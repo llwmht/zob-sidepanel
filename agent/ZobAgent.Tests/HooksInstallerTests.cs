@@ -124,6 +124,7 @@ public class HooksInstallerTests : IDisposable
     [InlineData("{ \"hooks\": ")]
     [InlineData("{ \"a\": 1, \"a\": 2 }")]
     [InlineData("{ \"hooks\": { \"Stop\": [], \"Stop\": [] } }")]
+    [InlineData("{ \"enabledPlugins\": { \"a@b\": true, \"a@b\": false } }")]
     [InlineData("{ // comment\n \"a\": 1 }")]
     [InlineData("{ \"a\": 1, }")]
     [InlineData("[]")]

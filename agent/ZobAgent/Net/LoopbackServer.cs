@@ -26,10 +26,12 @@ public sealed class LoopbackServer
     public static LoopbackServer Start(int port, string hookSecret, string secretFile, SessionTracker tracker,
         Action<IEndpointRouteBuilder>? routes = null)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(secretFile)!);
-        File.WriteAllText(secretFile, hookSecret);
+        ArgumentException.ThrowIfNullOrEmpty(hookSecret); // a missing header reads as ""
         var s = new LoopbackServer();
         s.Run(port, Encoding.UTF8.GetBytes(hookSecret), tracker, routes);
+        // After the bind: if 8772 is taken, a running agent's secret must not be overwritten.
+        Directory.CreateDirectory(Path.GetDirectoryName(secretFile)!);
+        File.WriteAllText(secretFile, hookSecret);
         return s;
     }
 
