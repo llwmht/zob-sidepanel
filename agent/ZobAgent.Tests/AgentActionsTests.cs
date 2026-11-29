@@ -29,7 +29,8 @@ public class AgentActionsTests : IDisposable
 
     class FakeStats : IStatsSource
     {
-        public StatsReading Read() => new(10, 50, 20, "GTX", 5, 40, 8, 16, false);
+        public int Reads;
+        public StatsReading Read() { Interlocked.Increment(ref Reads); return new(10, 50, 20, "GTX", 5, 40, 8, 16, false); }
     }
 
     (AgentActions actions, FakeAudio audio, FakeMedia media, MacroTests.FakeActions win) Make()
@@ -108,5 +109,21 @@ public class AgentActionsTests : IDisposable
         var o = snap.Snapshot();
         Assert.Equal("Song", (string)o["media"]!["title"]!);
         Assert.Null(o["media"]!["volume"]);
+    }
+
+    [Fact]
+    public void FirstStateAfterIdleReadsSensorsRightAway()
+    {
+        var src = new FakeStats();
+        using var snap = new AgentSnapshot(new StatsSampler(src, () => DateTime.UtcNow, true), new FakeMedia(), new FakeAudio(),
+            new SessionTracker(() => DateTime.UtcNow), new UsageReader(Path.Combine(dir, "none.json"), () => DateTime.UtcNow),
+            new MacroStore(Path.Combine(dir, "macros.json")));
+        snap.Snapshot();
+        var until = DateTime.UtcNow.AddSeconds(2);
+        while (Volatile.Read(ref src.Reads) == 0 && DateTime.UtcNow < until) Thread.Sleep(10);
+        Assert.Equal(1, src.Reads); // well before the 5 s timer
+        snap.Snapshot();
+        Thread.Sleep(200);
+        Assert.Equal(1, src.Reads); // not idle any more: the timer does the next read
     }
 }

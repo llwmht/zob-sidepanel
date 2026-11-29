@@ -50,10 +50,7 @@ public class MediaSource : ICoverSource
                 var tl = s.GetTimelineProperties();
                 var playing = play.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
                 var duration = tl.EndTime - tl.StartTime;
-                var pos = tl.Position - tl.StartTime;
-                if (playing) pos += DateTimeOffset.Now - tl.LastUpdatedTime; // timeline events are sparse
-                if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
-                if (duration > TimeSpan.Zero && pos > duration) pos = duration;
+                var pos = Position(tl.Position - tl.StartTime, duration, playing, DateTimeOffset.Now - tl.LastUpdatedTime);
                 var app = AppName(s.SourceAppUserModelId);
                 await UpdateCover($"{app}\n{props.Title}\n{props.Artist}\n{props.AlbumTitle}", props);
                 json = new JsonObject
@@ -73,6 +70,14 @@ public class MediaSource : ICoverSource
         }
         catch (Exception) { } // no media API (or the session vanished mid-read): no media
         lock (gate) cached = json;
+    }
+
+    /// <summary>Timeline events are sparse: extrapolate while playing, but only with a known duration (no timeline = 0).</summary>
+    public static TimeSpan Position(TimeSpan reported, TimeSpan duration, bool playing, TimeSpan sinceUpdate)
+    {
+        if (duration <= TimeSpan.Zero) return TimeSpan.Zero;
+        var pos = playing ? reported + sinceUpdate : reported;
+        return pos < TimeSpan.Zero ? TimeSpan.Zero : pos > duration ? duration : pos;
     }
 
     // shortcut: "Spotify.exe" → "Spotify", "pkg_hash!App" → "App"; a real display name needs the package or exe metadata.

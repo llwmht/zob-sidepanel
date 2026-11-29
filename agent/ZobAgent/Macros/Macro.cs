@@ -33,7 +33,7 @@ public static class KeyCombo
         if (last.Length == 1 && char.IsAsciiDigit(last[0])) last = "D" + last;
         // Enum.TryParse also accepts numbers and comma lists: require a plain name.
         if (last.Length == 0 || !char.IsAsciiLetter(last[0]) || !last.All(char.IsAsciiLetterOrDigit)
-            || !Enum.TryParse<Keys>(last, true, out var key) || key is 0 or > Keys.OemClear
+            || !Enum.TryParse<Keys>(last, true, out var key) || key is < Keys.Back or > Keys.OemClear // no mouse buttons or flag values
             || Modifiers.ContainsValue(key)) return null;
         keys.Add((ushort)key);
         return [.. keys];

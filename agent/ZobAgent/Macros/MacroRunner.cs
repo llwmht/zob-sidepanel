@@ -22,12 +22,15 @@ public class MacroRunner(MacroStore store, IWindowsActions actions, Func<DateTim
     readonly object gate = new();
     DateTime? lastRun;
 
+    // The id is tablet text (up to the 4 KB body): keep log lines short and on one line.
+    static string Clean(string s) => new(s.Take(64).Select(c => char.IsControl(c) ? '?' : c).ToArray());
+
     public ActionResult Run(string id, string deviceName)
     {
         var m = store.List().FirstOrDefault(x => x.Id == id);
         if (m == null)
         {
-            log($"{now():o} refused unknown macro id \"{id}\" from {deviceName}");
+            log($"{now():o} refused unknown macro id \"{Clean(id)}\" from {deviceName}");
             return new(false, "Unknown macro");
         }
         lock (gate)
