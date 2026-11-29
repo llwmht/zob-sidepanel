@@ -15,19 +15,20 @@ fun interface Http {
 fun Http.get(url: String, headers: Map<String, String> = emptyMap()) = request("GET", url, headers, null)
 
 /**
- * Short timeouts: a request must end before the bridge's 5 s timeout (docs/bridge.md).
+ * Short timeouts by default: a request must end before the bridge's 5 s timeout (docs/bridge.md).
+ * [readMs] is longer for Spotify's token endpoint: Spotify may replace the refresh token on each refresh, so a reply
+ * lost to a timeout would leave only a dead refresh token and sign the owner out.
  */
-object UrlConnectionHttp : Http {
-    private const val CONNECT_MS = 2000
-    private const val READ_MS = 2500
+class UrlConnectionHttp(private val readMs: Int = 2500) : Http {
+    private val connectMs = 2000
 
     override fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
         val u = URL(url)
         if (BuildConfig.DEBUG) Log.d(App.TAG, "http $method ${u.host}${u.path}")
         val c = u.openConnection() as HttpURLConnection
         try {
-            c.connectTimeout = CONNECT_MS
-            c.readTimeout = READ_MS
+            c.connectTimeout = connectMs
+            c.readTimeout = readMs
             c.requestMethod = method
             c.instanceFollowRedirects = false
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
