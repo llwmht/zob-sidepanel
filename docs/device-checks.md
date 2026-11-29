@@ -141,7 +141,7 @@ Debug build in place of the signed one (same port); layout backed up and restore
 
 1. [x] Loopback redirect (with v0.1.0, no install): Spotify's authorize page in Chrome on the tablet lands on
    `http://127.0.0.1:8770/spotify/callback?code=…&state=…`. 27 Nov: v0.1.0 answered "not found" there, as expected.
-2. [ ] Editor: the Spotify section shows the redirect URI; the client id is saved into `layout.json`.
+2. [x] Editor: the Spotify section shows the redirect URI; the client id is saved into `layout.json`. 29 Nov: both seen (the URI is cut at the panel's edge).
 3. [x] Settings → Connect Spotify → Chrome → sign-in → "Spotify is connected"; back to the panel; Settings shows `Connected.`
 4. [ ] Android 7 trusts `accounts.spotify.com`, `api.spotify.com`, `i.scdn.co` (cover shows) and
    `query1.finance.yahoo.com`: no `SSLHandshakeException` or `net_error` in logcat.
