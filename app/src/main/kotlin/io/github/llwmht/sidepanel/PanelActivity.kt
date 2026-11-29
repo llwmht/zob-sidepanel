@@ -114,7 +114,7 @@ class PanelActivity : Activity() {
         val dispatcher = BridgeDispatcher(deviceHandlers(this), app.backgroundHandlers(), app.background)
         app.onPanelReload = { handler.post { webView?.reload() } }
         WebViewCompat.addWebMessageListener(view, "sidepanelNative", setOf(server.baseUrl)) { _, message, _, _, reply ->
-            // A late background reply after a reload or a destroy is dropped.
+            // A late reply after a destroy is dropped; after a reload, bridge.js ignores its unknown id.
             dispatcher.handle(message.data) { r -> handler.post { if (webView != null) reply.postMessage(r) } }
         }
         view.webViewClient = object : WebViewClient() {
