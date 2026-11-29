@@ -140,10 +140,11 @@ public class LanServerTests : IDisposable
     public async Task MalformedJsonIs400()
     {
         var token = devices.Add("tablet");
-        foreach (var bad in new[] { "{not json", "[1]", "" })
+        foreach (var bad in new[] { "{not json", "[1]", "", "{\"type\":\"a\",\"type\":\"b\"}" })
             Assert.Equal(HttpStatusCode.BadRequest, (await http.SendAsync(Req(HttpMethod.Post, "/action", token, Json(bad)))).StatusCode);
         window.Open(cert.RawData);
         Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("/pair", Json("{\"code\":5}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("/pair", Json("{\"code\":\"a\",\"code\":\"b\",\"deviceName\":\"T\"}"))).StatusCode);
     }
 
     [Fact]
