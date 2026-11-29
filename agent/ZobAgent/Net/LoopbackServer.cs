@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,7 +17,8 @@ namespace ZobAgent;
 /// <summary>HTTP on 127.0.0.1 only: `POST /hook` from `zob-agent.exe hook`; other routes come from <c>routes</c> (settings page).</summary>
 public sealed class LoopbackServer
 {
-    const int MaxBody = 64 * 1024; // hook payloads carry tool_input / tool_response
+    const int MaxBody = 64 * 1024; // default for every route but /hook
+    const int MaxHookBody = 16 * 1024 * 1024; // PostToolUse carries tool_response (large Read / Bash output)
 
     WebApplication? app;
 
@@ -51,7 +53,9 @@ public sealed class LoopbackServer
         {
             var given = Encoding.UTF8.GetBytes(c.Request.Headers[HookCommand.SecretHeader].ToString());
             if (!CryptographicOperations.FixedTimeEquals(given, secret)) return Results.StatusCode(403);
-            if (c.Request.ContentLength > MaxBody) return Results.StatusCode(413);
+            // Raised only once the caller is known to be our hook.
+            if (c.Request.ContentLength > MaxHookBody) return Results.StatusCode(413);
+            c.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = MaxHookBody;
             if (await LanServer.ReadObject(c) is not { } body) return Results.Empty;
             tracker.OnEvent(body);
             return Results.NoContent();
