@@ -142,10 +142,19 @@ public class LoopbackServerTests : IDisposable
     {
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("""{"session_id":"a","session_id":"b","hook_event_name":"Stop"}""", "good-secret")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("garbage", "good-secret")).StatusCode);
-        // A 30 KB tool_input fits under the 64 KB cap.
-        Assert.True((await Post(WithPadding("s2", 30_000), "good-secret")).IsSuccessStatusCode);
+        Assert.True((await Post(WithPadding("s2", 70_000), "good-secret")).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/settings")).StatusCode);
         // Last: Kestrel drops the connection after refusing an oversized body.
-        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Post(WithPadding("s1", 70_000), "good-secret")).StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await Post(WithPadding("s1", 17 * 1024 * 1024), "good-secret")).StatusCode);
+    }
+
+    [Fact]
+    public async Task LargePostToolUseEndsPermissionWait()
+    {
+        Assert.True((await Post("""{"session_id":"s1","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}""", "good-secret")).IsSuccessStatusCode);
+        Assert.Equal("permission", (string)tracker.Sessions().Single()!["state"]!);
+        var big = "{\"session_id\":\"s1\",\"hook_event_name\":\"PostToolUse\",\"tool_response\":{\"stdout\":\"" + new string('a', 1024 * 1024) + "\"}}";
+        Assert.True((await Post(big, "good-secret")).IsSuccessStatusCode);
+        Assert.Equal("working", (string)tracker.Sessions().Single()!["state"]!);
     }
 }
