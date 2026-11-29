@@ -18,7 +18,11 @@ public class DeviceStore(string path)
     {
         if (!File.Exists(path)) return [];
         try { return JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path)) ?? []; }
-        catch (JsonException) { return []; }
+        catch (JsonException)
+        {
+            File.Move(path, path + ".bad", overwrite: true); // keep the original bytes
+            return [];
+        }
     }
 
     void Save(List<Entry> entries)
