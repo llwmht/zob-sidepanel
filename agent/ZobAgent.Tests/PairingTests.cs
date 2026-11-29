@@ -88,4 +88,16 @@ public class PairingTests
         Assert.Null(store.NameFor(null));
         Assert.Null(store.NameFor(""));
     }
+
+    [Fact]
+    public void CorruptStoreKeptAside()
+    {
+        var path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "not json{");
+        var store = new DeviceStore(path);
+        var token = store.Add("Tablet");
+        Assert.Equal("not json{", File.ReadAllText(path + ".bad"));
+        Assert.Equal("Tablet", store.NameFor(token));
+    }
 }
