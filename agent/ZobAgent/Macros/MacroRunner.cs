@@ -1,0 +1,68 @@
+namespace ZobAgent;
+
+/// <summary>One method per macro kind. Throw InvalidOperationException with a short message to show it on the tablet as is.</summary>
+public interface IWindowsActions
+{
+    void Program(string path, string? args);
+    void Url(string url);
+    void Keys(string combo);
+    void Lock();
+    void Sleep();
+    void Restart();
+    void Shutdown();
+    void ScreensOff();
+    void MicToggle();
+    void AudioOutput(string deviceName);
+}
+
+/// <summary>Runs a macro by id: at most one run per second, every run and refusal logged.</summary>
+public class MacroRunner(MacroStore store, IWindowsActions actions, Func<DateTime> now, Action<string> log)
+{
+    static readonly TimeSpan MinGap = TimeSpan.FromSeconds(1);
+    readonly object gate = new();
+    DateTime? lastRun;
+
+    public ActionResult Run(string id, string deviceName)
+    {
+        var m = store.List().FirstOrDefault(x => x.Id == id);
+        if (m == null)
+        {
+            log($"{now():o} refused unknown macro id \"{id}\" from {deviceName}");
+            return new(false, "Unknown macro");
+        }
+        lock (gate)
+        {
+            if (lastRun is { } t && now() - t < MinGap)
+            {
+                log($"{now():o} refused \"{m.Name}\" from {deviceName}: too fast");
+                return new(false, "Too fast");
+            }
+            lastRun = now();
+        }
+        if (MacroStore.Validate(m) is { } invalid) // the file may be hand-edited, or the program removed since
+        {
+            log($"{now():o} refused \"{m.Name}\" from {deviceName}: {invalid}");
+            return new(false, "Invalid macro");
+        }
+        log($"{now():o} run \"{m.Name}\" ({m.Kind}) from {deviceName}");
+        try
+        {
+            switch (m.Kind)
+            {
+                case "program": actions.Program(m.Path!, m.Args); break;
+                case "url": actions.Url(m.Url!); break;
+                case "keys": actions.Keys(m.Combo!); break;
+                case "lock": actions.Lock(); break;
+                case "sleep": actions.Sleep(); break;
+                case "restart": actions.Restart(); break;
+                case "shutdown": actions.Shutdown(); break;
+                case "screensOff": actions.ScreensOff(); break;
+                case "micToggle": actions.MicToggle(); break;
+                case "audioOutput": actions.AudioOutput(m.DeviceName!); break;
+            }
+            return new(true);
+        }
+        catch (InvalidOperationException e) { log($"{now():o} \"{m.Name}\" failed: {e.Message}"); return new(false, e.Message); }
+        catch (Exception e) { log($"{now():o} \"{m.Name}\" failed: {e}"); return new(false, "Failed"); }
+    }
+}
