@@ -238,9 +238,19 @@ Nothing else exists on the LAN listener. Requests bodies are capped (4 KB) and p
   call, measured: under 200 ms).
 - **Sessions**: keyed by `session_id`; project = last folder name of `cwd`; a session with no event for
   30 minutes drops off; agent restart starts with an empty list.
-- **Usage**: the agent reads the claude-hud snapshot file whose path is set in its settings (default
-  `%USERPROFILE%\.claude\zob-usage.json`); the settings page says which claude-hud setting to set. Stale
-  file (older than 10 minutes) → the widget shows the values greyed with their age.
+- **Usage** (owner's decision, after weighing a status-line wrapper and token counting): the only
+  official source of the 5-hour/weekly percentages is the data Claude Code gives the status line, and
+  there is one status line, the owner's claude-hud. So the agent reads the snapshot file claude-hud
+  writes (path set in the agent's settings, default `%USERPROFILE%\.claude\zob-usage.json`); the
+  settings page says which claude-hud setting to set (`display.externalUsageWritePath`). Stale file
+  (older than 10 minutes) → the widget shows the values greyed with their age. No claude-hud (or no
+  file) → no usage bars; the session list still works.
+- **claude-hud is an optional dependency and is referenced as such** (owner's request):
+  [jarrodwatts/claude-hud](https://github.com/jarrodwatts/claude-hud) (MIT), minimum version 0.15.2
+  (the one where the usage snapshot was checked), listed in the README's requirements for the Claude
+  Code widget, in the agent's settings page, and in the docs. The file format the agent expects is
+  documented in the repo (`{updated_at, five_hour: {used_percentage, resets_at}, seven_day: {…}}`), so
+  any other status line can write it instead. Nothing from claude-hud is copied into the repo.
 
 ### Tablet: native side
 
