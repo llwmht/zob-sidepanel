@@ -15,4 +15,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="..\ZobAgent\ZobAgent.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="samples\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
