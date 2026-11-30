@@ -26,7 +26,8 @@ object AccessPolicy {
         if (r.remoteIp == "127.0.0.1") {
             // The panel itself: exact Host (DNS rebinding by a page on the device), and no API, which the panel
             // never uses (it talks to the app through the bridge) and other apps on the device must not reach.
-            if (r.host != "127.0.0.1:$PORT" || r.path.startsWith("/api/")) return 403
+            // Read-only too: other apps on the device must not change the wallpaper.
+            if (r.host != "127.0.0.1:$PORT" || r.path.startsWith("/api/") || r.method != "GET") return 403
             return null
         }
         if (!lanEnabled) return 403
