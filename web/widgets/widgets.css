@@ -104,7 +104,9 @@
 .sp-btn .ic { font-size: 1.2em; }
 .sp-play { background: var(--fill-strong); width: 3.2em; height: 3.2em; }
 .sp-play .ic { font-size: 1.5em; }
-.sp-volume { flex: 1; min-width: 3em; accent-color: #fff; }
+.sp-volume { flex: 1; min-width: 3em; height: 2em; margin: 0; -webkit-appearance: none; background: transparent; }
+.sp-volume::-webkit-slider-runnable-track { height: 0.3em; border-radius: 1em; background: var(--fill-strong); }
+.sp-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 1.2em; height: 1.2em; margin-top: -0.45em; border-radius: 50%; background: #fff; }
 .sp-device { flex: none; background: none; padding: 0; height: auto; justify-content: flex-start; color: var(--label-2); overflow: hidden; white-space: nowrap; }
 .sp-device span { overflow: hidden; text-overflow: ellipsis; }
 .sp-list { position: absolute; inset: 0; background: rgba(28, 28, 30, .92); padding: var(--pane-pad); display: flex; flex-direction: column; gap: 0.5em; overflow-y: auto; }

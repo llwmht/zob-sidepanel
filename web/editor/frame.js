@@ -37,9 +37,10 @@ function redraw() {
   });
 }
 
+// The layer gets its own copy: the editor edits its look in place, and the layer compares old and new.
 function mountGlass(look) {
-  glass = createGlassLayer(document.getElementById('glass-host'), { look, loadImage: loadWallpaperImage });
   lookKey = JSON.stringify(look);
+  glass = createGlassLayer(document.getElementById('glass-host'), { look: JSON.parse(lookKey), loadImage: loadWallpaperImage });
 }
 
 const place = (el, w) => {
@@ -67,15 +68,11 @@ window.frame = {
     const key = JSON.stringify(look);
     if (!glass || key === lookKey) return;
     lookKey = key;
-    glass.setLook(look);
+    glass.setLook(JSON.parse(key));
   },
   /** Loads the uploaded image again (same look, new file). */
   reloadWallpaper() {
-    if (!glass) return;
-    const look = JSON.parse(lookKey);
-    glass.destroy();
-    mountGlass(look);
-    redraw();
+    if (glass) glass.reload();
   },
   /** Moves or resizes one cell without mounting its widget again. */
   place(id, w) {

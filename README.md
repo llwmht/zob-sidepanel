@@ -68,7 +68,8 @@ editor, under **Tablet**:
 - **Wallpaper**: four generated wallpapers (Strands, Chrome, Bloom and Frames); **Shuffle** draws a new variant of
   the current one. **Upload Image** sends your own picture: the editor scales it to cover the tablet's
   screen and sends it as a JPEG (at most 3 MiB; a busy photo is encoded again at a lower quality first).
-  The tablet shows it at once, without a Save. **Remove Image** goes back to the last generated wallpaper.
+  The tablet shows it at once as a preview (**Discard** drops it), and it stays after a Save. **Remove Image**
+  goes back to the last generated wallpaper, also at once.
 - **Reduce Transparency** (in Wallpaper): solid panes over a dimmed wallpaper, no glass. The panel also
   falls back to it by itself when the device has no working WebGL.
 - **Glass**: presets **Clear**, **Frosted** and **Subtle**, and eight sliders (Refraction, Edge width,

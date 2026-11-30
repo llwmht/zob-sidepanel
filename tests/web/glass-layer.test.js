@@ -11,20 +11,37 @@ function fake2d() {
   });
 }
 
-// A document with a 2D canvas but no WebGL: getContext('webgl') returns null.
-function fakeHost() {
+// A WebGL context where every call succeeds; counts loseContext().
+function fakeGl(gl) {
+  const lose = { loseContext: () => { gl.lost++; } };
+  return new Proxy({}, {
+    get: (t, k) => (k === 'getShaderParameter' || k === 'getProgramParameter' ? () => true
+      : k === 'getExtension' ? (name) => (name === 'WEBGL_lose_context' ? lose : null) : () => null),
+  });
+}
+
+// A document with a 2D canvas; WebGL only with `webgl` (getContext('webgl') returns null otherwise).
+// The canvases record their listeners (`canvas.on`) and WebGL use (`gl.made`, `gl.lost`).
+function fakeHost(webgl) {
+  const gl = { made: 0, lost: 0 };
   const doc = {
     defaultView: { devicePixelRatio: 1 },
-    createElement: () => ({
-      style: {},
-      getContext: (kind) => (kind === '2d' ? fake2d() : null),
-      toDataURL: () => 'data:image/jpeg;base64,AAAA',
-      addEventListener() {},
-      removeEventListener() {},
-    }),
+    createElement: () => {
+      const on = {};
+      return {
+        style: {},
+        on,
+        ownerDocument: doc,
+        getContext: (kind) => (kind === '2d' ? fake2d() : webgl ? (gl.made++, fakeGl(gl)) : null),
+        toDataURL: () => 'data:image/jpeg;base64,AAAA',
+        addEventListener(type, fn) { on[type] = fn; },
+        removeEventListener(type) { delete on[type]; },
+      };
+    },
   };
   const classes = new Set();
   return {
+    gl,
     ownerDocument: doc,
     style: {},
     clientWidth: 960,
@@ -62,4 +79,33 @@ test('solid mode shows the uploaded image as the background', async () => {
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(host.classList.contains('solid'), true);
   assert.equal(host.style.backgroundImage, 'url("/wallpaper")');
+});
+
+test('a lost WebGL context shows solid panes until it is restored', async () => {
+  const host = fakeHost(true);
+  const layer = createGlassLayer(host, { look: DEFAULT_LOOK, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 10));
+  const canvas = host.children[0];
+  assert.equal(host.classList.contains('solid'), false);
+  let prevented = false;
+  canvas.on.webglcontextlost({ preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true); // without it the browser never restores the context
+  assert.equal(host.classList.contains('solid'), true);
+  canvas.on.webglcontextrestored({});
+  assert.equal(host.classList.contains('solid'), false);
+  layer.destroy();
+  assert.equal(host.gl.lost, 1); // destroy gives the context back
+  assert.deepEqual(Object.keys(canvas.on), []);
+});
+
+test('Reduce Transparency builds no WebGL context until it is turned off', async () => {
+  const host = fakeHost(true);
+  const solid = Object.assign({}, DEFAULT_LOOK, { solid: true });
+  const layer = createGlassLayer(host, { look: solid, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(host.gl.made, 0);
+  assert.equal(host.classList.contains('solid'), true);
+  layer.setLook(Object.assign({}, DEFAULT_LOOK, { solid: false }));
+  assert.equal(host.gl.made, 1);
+  assert.equal(host.classList.contains('solid'), false);
 });

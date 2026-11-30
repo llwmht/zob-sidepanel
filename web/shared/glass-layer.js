@@ -24,8 +24,11 @@ export function createGlassLayer(host, opts) {
   canvas.className = 'glass';
   host.insertBefore(canvas, host.firstChild);
 
+  // Reduce Transparency never draws glass: no WebGL context or textures until it is turned off.
   const start = () => {
+    if (look.solid) return;
     try { glass = new Glass(canvas, look.glass); } catch (e) { glass = null; }
+    upload();
   };
   const isSolid = () => look.solid || !glass;
 
@@ -123,7 +126,8 @@ export function createGlassLayer(host, opts) {
   function setLook(next) {
     const reblur = next.glass.blur !== look.glass.blur || next.glass.saturation !== look.glass.saturation;
     look = next;
-    if (glass) {
+    if (!glass) start();
+    else {
       glass.setOptions(look.glass);
       if (reblur) measure();
     }
@@ -134,7 +138,7 @@ export function createGlassLayer(host, opts) {
 
   // The GPU may drop the context (driver reset, hours on): solid panes meanwhile, then rebuild everything.
   const onLost = (e) => { e.preventDefault(); glass = null; applyMode(); };
-  const onRestored = () => { start(); upload(); applyMode(); redraw(cells); };
+  const onRestored = () => { start(); applyMode(); redraw(cells); };
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
 
@@ -145,10 +149,16 @@ export function createGlassLayer(host, opts) {
   return {
     redraw,
     setLook,
+    /** Loads the wallpaper again (an uploaded image changed under the same look). */
+    reload: loadWallpaper,
     destroy() {
       destroyed = true;
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
+      // Browsers cap live contexts; give this one back now instead of at garbage collection.
+      const lose = glass && glass.gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      glass = null;
       host.removeChild(canvas);
       host.classList.remove('solid');
       host.style.backgroundImage = '';
