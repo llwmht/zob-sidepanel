@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionLine, usageBar, usageStale, formatAge } from '../../web/widgets/claude-code/format.js';
+import { sessionLine, usageBar, usageStale, usageWindows, formatAge } from '../../web/widgets/claude-code/format.js';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 const ago = (s) => new Date(NOW - s * 1000).toISOString();
@@ -33,4 +33,17 @@ test('usageStale', () => {
   assert.equal(usageStale({ updatedAt: ago(60) }, NOW), false);
   assert.equal(usageStale({ updatedAt: ago(700) }, NOW), true);
   assert.equal(usageStale({ updatedAt: ago(1), stale: true }, NOW), true);
+});
+
+test('usageBar without a reset time has an empty label', () => {
+  assert.equal(usageBar({ percent: 10, resetsAt: null }, NOW).label, '');
+  assert.equal(usageBar({ percent: 10 }, NOW).label, '');
+  assert.equal(usageBar({ percent: 10, resetsAt: 'soon' }, NOW).label, '');
+});
+
+test('usageWindows skips a missing window', () => {
+  const w = { percent: 5, resetsAt: null };
+  assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: null }), [['5 h', w]]);
+  assert.deepEqual(usageWindows({ fiveHour: null, sevenDay: w }), [['Week', w]]);
+  assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: w }), [['5 h', w], ['Week', w]]);
 });

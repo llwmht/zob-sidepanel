@@ -2,7 +2,7 @@
 // the app (`pc.state`, docs/bridge.md) and the widget polls only while it is on screen.
 import { fitText } from '../fit.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
-import { sessionLine, usageBar, usageStale, formatAge } from './format.js';
+import { sessionLine, usageBar, usageStale, usageWindows, formatAge } from './format.js';
 
 const POLL_MS = 2000;
 
@@ -37,7 +37,8 @@ export function mount(cell, ctx) {
   const render = (state) => {
     const v = pcView(state);
     const c = v.kind === 'ok' ? state.claude : null;
-    const empty = !!c && c.sessions.length === 0;
+    const sessions = (c && c.sessions) || [];
+    const empty = !!c && sessions.length === 0;
     message.textContent = v.kind !== 'ok' ? v.message : !c ? 'No data' : empty ? 'No Claude Code sessions' : '';
     message.hidden = !message.textContent;
     bars.textContent = '';
@@ -47,9 +48,9 @@ export function mount(cell, ctx) {
     if (c.usage) {
       const stale = usageStale(c.usage, now);
       const age = formatAge(now - Date.parse(c.usage.updatedAt));
-      bars.append(bar('5 h', c.usage.fiveHour, stale, age), bar('Week', c.usage.sevenDay, stale, age));
+      for (const [name, u] of usageWindows(c.usage)) bars.appendChild(bar(name, u, stale, age));
     }
-    for (const s of c.sessions) {
+    for (const s of sessions) {
       const l = sessionLine(s, now);
       const row = el('div', 'cc-row');
       row.append(el('span', 'cc-dot cc-' + l.dot));
