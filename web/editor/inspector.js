@@ -194,12 +194,10 @@ function wallpaperPanel(ed, root) {
     ed.status('Uploading image');
     uploadWallpaper(f, ed.state.device).then((res) => {
       if (res.paired === false) { location.href = 'pair.html'; return; }
-      if (res.ok) {
-        // name and seed stay: Remove Image goes back to the last generated wallpaper.
-        if (look(ed).wallpaper.kind !== 'image') ed.change(() => { look(ed).wallpaper.kind = 'image'; });
-        ed.reloadWallpaper();
-      }
-      ed.status(res.message, !res.ok);
+      if (!res.ok) { ed.status(res.message, true); return; }
+      // name and seed stay: Remove Image goes back to the last generated wallpaper.
+      if (look(ed).wallpaper.kind !== 'image') ed.change(() => { look(ed).wallpaper.kind = 'image'; });
+      ed.reloadWallpaper(res.message);
     });
   });
   const shuffle = action('Shuffle', () => ed.change(() => {
@@ -213,8 +211,7 @@ function wallpaperPanel(ed, root) {
   const remove = action('Remove Image', () => {
     ed.api('DELETE', '/wallpaper').then(() => {
       ed.change(() => { look(ed).wallpaper.kind = 'generated'; });
-      ed.reloadWallpaper();
-      ed.status('Image removed, Undo does not bring it back');
+      ed.reloadWallpaper('Image removed, Undo does not bring it back');
     }, (e) => ed.status(e.message, true));
   }, true, !image);
   remove.id = 'wp-remove';

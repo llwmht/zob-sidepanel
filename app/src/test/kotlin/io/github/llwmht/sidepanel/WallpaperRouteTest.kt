@@ -49,9 +49,11 @@ class WallpaperRouteTest {
         assertNull(AccessPolicy.decide(r.copy(method = "GET"), true) { true })
     }
 
-    @Test fun pairedEditorPutsJpeg() {
+    // The route only; who may PUT is AccessPolicyTest's job.
+    @Test fun putStoresJpegAndReloadsPanel() {
         assertEquals(204, call("PUT", jpeg).responseCode)
         assertArrayEquals(jpeg, store.read())
+        assertEquals(1, changes)
     }
 
     @Test fun nonJpegRefused() {

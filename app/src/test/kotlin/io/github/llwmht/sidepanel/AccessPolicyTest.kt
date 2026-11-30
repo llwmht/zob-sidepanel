@@ -62,6 +62,13 @@ class AccessPolicyTest {
     @Test fun sessionAmongOtherCookies() =
         assertNull(AccessPolicy.decide(req(cookie = "a=1; sp_session=good; b=2"), true, valid))
 
+    @Test fun lanWallpaperNeedsSessionAndHeaderToWrite() {
+        assertEquals(401, AccessPolicy.decide(req(method = "PUT", path = "/wallpaper", cookie = null, x = "1"), true, valid))
+        assertEquals(403, AccessPolicy.decide(req(method = "PUT", path = "/wallpaper"), true, valid))
+        assertNull(AccessPolicy.decide(req(method = "PUT", path = "/wallpaper", x = "1"), true, valid))
+        assertNull(AccessPolicy.decide(req(path = "/wallpaper"), true, valid))
+    }
+
     @Test fun writesNeedCustomHeader() {
         assertEquals(403, AccessPolicy.decide(req(method = "PUT", path = "/api/layout"), true, valid))
         assertNull(AccessPolicy.decide(req(method = "PUT", path = "/api/layout", x = "1"), true, valid))

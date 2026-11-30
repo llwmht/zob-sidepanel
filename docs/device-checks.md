@@ -190,7 +190,7 @@ Liquid Glass look. Tablet with the debug build, editor open on the PC and paired
 2. [ ] Text readable at two metres on every page and wallpaper, including an uploaded bright photo (the dim under the panes rises).
 3. [ ] Page change smooth: swipe and let rotation turn the pages; the new page fades in with its glass, no stutter or flash of an empty pane (also on a page with a web page widget: it never shows a pane).
 4. [ ] Reduce Transparency: switch it on and Save; solid panes over a dimmed wallpaper, no glass. Switch it off: the glass is back.
-5. [ ] Image upload, replace and remove: Upload Image with a large phone photo; the tablet shows it by itself within a few seconds, without Save. Upload another one: it replaces the first. Remove Image: the tablet goes back to the last generated wallpaper by itself.
+5. [ ] Image upload, replace and remove: Upload Image with a large phone photo; the tablet shows it by itself within a few seconds as a preview (the toolbar shows Discard), and it stays after Save. Upload another one: it replaces the first. Remove Image: the tablet goes back to the last generated wallpaper by itself.
 6. [ ] Left on: the app runs 12 h (overnight, with night mode), then the glass is still drawn and the panel reacts to touch.
 7. [ ] Editor preview matches the tablet: same widgets, places, wallpaper and glass on the stage as on the tablet after Save.
 8. [ ] Glass sliders live on the stage: drag each of the eight sliders; the stage glass follows while dragging; a preset button sets all eight.

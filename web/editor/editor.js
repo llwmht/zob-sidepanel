@@ -187,12 +187,21 @@ const ed = {
     framePending = true;
     requestAnimationFrame(() => { framePending = false; stage.drawFrame(); drawToolbar(); });
   },
-  /** After an upload or removal of the image: the backdrop and the stage load /wallpaper again. */
-  reloadWallpaper() {
+  /**
+   * After an upload or removal of the image: the backdrop and the stage load /wallpaper again, then `message`.
+   * The tablet reloads by itself but reads the saved layout (or the last preview), so a draft that differs, or
+   * a preview already shown, goes to it as a preview, the same as Preview on Tablet.
+   */
+  async reloadWallpaper(message) {
     state.wallVersion++;
     backdropKey = '';
     drawBackdrop();
     stage.reloadWallpaper();
+    if (state.previewing || JSON.stringify(state.layout) !== state.savedJson) {
+      if (!(await send('PUT', '/api/preview'))) return;
+      state.previewing = true;
+    }
+    status(message);
   },
   api,
   /** A gesture (a slider drag) ended: no undo step when it ended where it started. */
