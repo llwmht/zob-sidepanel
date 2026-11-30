@@ -7,7 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -108,18 +109,58 @@ class PcLinkTest {
     @Test
     fun addressRefreshedByAgentId() {
         pair()
-        resolved = { id -> if (id == "a1") "192.168.1.20" else null }
-        http.respond = { r -> if ("192.168.1.10" in r.url) throw IOException("unreachable") else HttpResult(200, snapshot) }
+        var asked = 0
+        resolved = { id -> asked++; if (id == "a1") "192.168.1.20" else null }
+        http.respond = { r -> if ("192.168.1.10" in r.url) throw ConnectException("refused") else HttpResult(200, snapshot) }
+        assertEquals("Desk is offline", link.state().getString("error"))
+        assertEquals(1, asked)
+        assertEquals("192.168.1.20", store.list().single().address)
+        // No 5 s back-off: the next poll goes straight to the new address.
         assertTrue(link.state().getBoolean("online"))
         assertEquals(listOf("https://192.168.1.10:8771/state", "https://192.168.1.20:8771/state"), http.requests.map { it.url })
-        assertEquals("192.168.1.20", store.list().single().address)
+    }
+
+    @Test
+    fun readTimeoutDoesNotResolve() {
+        pair()
+        var asked = 0
+        resolved = { asked++; "192.168.1.20" }
+        http.respond = { throw SocketTimeoutException("Read timed out") }
+        assertEquals("Desk is offline", link.state().getString("error"))
+        assertEquals(0, asked)
+        assertEquals("192.168.1.10", store.list().single().address)
+    }
+
+    @Test
+    fun oneHttpRequestPerCallAgainstFailingPc() {
+        pair()
+        var n = 20
+        resolved = { "192.168.1.${n++}" }
+        http.respond = { throw ConnectException("refused") }
+        link.state()
+        assertEquals(1, http.requests.size)
+        link.action(JSONObject().put("type", "media").put("action", "play"))
+        assertEquals(2, http.requests.size)
+        try { link.cover("ab"); fail("expected offline") } catch (e: PcException) { assertEquals("Desk is offline", e.message) }
+        assertEquals(3, http.requests.size)
+    }
+
+    @Test
+    fun actionAndCoverBackOffWhilePcFails() {
+        pair()
+        http.thenOffline()
+        link.state()
+        t = 4999
+        assertEquals("Desk is offline", link.action(JSONObject().put("type", "media").put("action", "play")).getString("error"))
+        try { link.cover("ab"); fail("expected offline") } catch (e: PcException) { assertEquals("Desk is offline", e.message) }
+        assertEquals(1, http.requests.size)
     }
 
     @Test
     fun noRetryWhenAddressUnchanged() {
         pair()
         resolved = { "192.168.1.10" }
-        http.thenOffline()
+        http.respond = { throw ConnectException("refused") }
         assertEquals("Desk is offline", link.state().getString("error"))
         assertEquals(1, http.requests.size)
     }
