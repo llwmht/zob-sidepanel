@@ -189,27 +189,11 @@
 /* PC stats */
 .w.pcs { justify-content: flex-start; gap: 0.6em; }
 .pcs-message { margin: auto; text-align: center; }
-.pcs-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.6em; }
-.pcs-body[hidden], .pcs-message[hidden] { display: none; }
-.pcs-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; }
-.pcs-tile { min-width: 0; }
-.pcs-label { font-size: max(2vmin, 0.8em); font-weight: 600; }
-.pcs-main { font-size: 2em; white-space: nowrap; line-height: 1.1; }
-.pcs-unit { font-size: 0.5em; font-weight: 600; margin-left: 0.15em; }
-.pcs-sub { font-size: max(2vmin, 0.85em); font-variant-numeric: tabular-nums; }
-.pcs-note { font-size: max(2vmin, 0.75em); }
+.pcs-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.pcs [hidden] { display: none; } /* .w-title and .pcs-body set a display, which would beat [hidden] */
+.pcs-note { font-size: 2vmin; }
 .pcs-note:empty { display: none; }
-.pcs-warn { color: var(--orange); }
 .pcs-hot { color: var(--red); }
-.pcs-chart { flex: 1; min-height: 0; width: 100%; }
-.pcs-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
-.pcs-load { stroke-width: 1.5; stroke-dasharray: 6 4; opacity: 0.6; }
-.pcs-legend { display: flex; flex-wrap: wrap; gap: 0.2em 1.2em; font-size: max(2vmin, 0.8em); }
-.pcs-key::before { content: ""; display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; background: currentColor; margin-right: 0.4em; vertical-align: 0.05em; }
-.pcs-cpu-key { color: var(--cyan); }
-.pcs-gpu-key { color: var(--green); }
-.pcs-cpu { stroke: var(--cyan); }
-.pcs-gpu { stroke: var(--green); }
 /* PC stats styles (pc-stats/styles.js; rows, charts and ellipsis reuse .mk-row, .mk-fill, .mk-chart, .mk-ell) */
 .pcs { font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
 .pcs b { font-weight: 600; } /* <b> would otherwise be bold (700), outside the 300-600 weights */
