@@ -17,10 +17,12 @@ widget at a time.
 - The inspector shows a style picker with a live thumbnail of each style at the widget's current size,
   using sample data.
 - Changing the style is a normal edit: it shows on the stage at once and Ctrl+Z undoes it.
+- Periods beyond today (owner, 2026-11-30: "les deux"):
+  - **A Period setting per widget:** 1D, 1W, 1M or 1Y, applied to every style.
+  - **Focus's 1D, 1W, 1M and 1Y chips work:** tapping one switches the chart's period.
 
 **Non-goals**
-- History beyond today. The 1D, 1W, 1M and 1Y chips in Focus are dropped: the bridge only returns
-  today's 5-minute series (`range=1d&interval=5m`).
+- Periods other than those four, and intraday detail on 1M and 1Y.
 - Styles for other widgets. They come later, one widget at a time.
 - A time axis. The series has no timestamps, and the trading hours differ between symbols (BTC trades
   around the clock, MC.PA trades in Paris), so the 9:30–16:00 labels from the prototype are dropped.
@@ -31,18 +33,64 @@ widget at a time.
 - Anything slower on the tablet than today. Charts are only drawn again when the data or the cell size
   changes.
 
-## Data (unchanged bridge)
+## Data: `markets.quotes` gains a period
 
-`markets.quotes` returns `{symbol, name?, price, previousClose, change, changePercent, currency, series}`.
+**The bridge call:** `markets.quotes` takes `{symbols, range?}`. `range` is one of `1d` (the default,
+also used when it is missing or unknown), `5d`, `1mo` or `1y`. The app maps each range to Yahoo's
+chart endpoint as follows:
+
+| range | Yahoo URL | points | cache |
+|---|---|---|---|
+| `1d` | `range=1d&interval=5m` (today) | ~80 | 1 min (as today) |
+| `5d` | `range=5d&interval=30m` | ~65 | 5 min |
+| `1mo` | `range=1mo&interval=1d` | ~21 | 30 min |
+| `1y` | `range=1y&interval=1d` | ~250 | 30 min |
+
+- **Cache:** the key is the symbol and the range. Errors are cached for 1 minute whatever the range.
+- **Change over the period:** Yahoo's `chartPreviousClose` is the close just before the range starts,
+  so for `5d`, `1mo` and `1y`, `previousClose`, `change` and `changePercent` describe the whole
+  period. The row shape is unchanged.
+- **Price:** `regularMarketPrice` is the live price whatever the range.
+- **Long series:** a series longer than 300 points is thinned to about 300 in the app, keeping the
+  last point, so the bridge reply stays small.
+- **Docs and sample data:** `docs/bridge.md` documents `range`. The editor's sample bridge accepts
+  it, and gives 1W, 1M and 1Y their own longer and more varied series.
+
 The styles derive everything from those fields:
 - **Change and %:** `change` and `changePercent`. The dashed baseline is `previousClose`.
 - **Percent line (Compare):** `(v − previousClose) / previousClose × 100` for each point, so the end of
   each line equals the % that is shown. When `previousClose` is null, the first point is used instead.
-- **Day low, high and open (Range):** the minimum and maximum of `series` and its first point.
+- **Low, high and start (Range):** the minimum and maximum of `series` and its first point. The title
+  names the period ("Day range", "Week range", "Month range", "Year range").
 - **Price format:** `formatPrice` (which carries the currency) and `formatChange`, as today.
+- **Labels follow the Period:**
+  - "Today's change" (Tiles) becomes "This week", "This month" or "This year".
+  - Compare's title becomes "Today", "This week", and so on.
+  - The change line reads "today" on 1D and nothing on the other periods, since the title already
+    says it.
 
-Each symbol's line spans its own session from left to right, so Compare lines are not aligned in time.
-That is acceptable for "how did each one do today".
+Each symbol's line spans its own session from left to right, so Compare lines are not aligned in time
+on 1D and 1W (trading hours differ between symbols). The lines line up on 1M and 1Y (daily points).
+That is acceptable.
+
+**Period setting:**
+
+```json
+"period": { "type": "choice", "label": "Period", "default": "1d",
+            "options": [["1d", "Day"], ["5d", "Week"], ["1mo", "Month"], ["1y", "Year"]] }
+```
+
+It shows as a plain `<select>`, since it has no `preview`.
+
+**Focus chips:**
+- **Which period:** they start on the widget's Period. Tapping one fetches that range and redraws the
+  Focus chart and figures only.
+- **While loading:** the tapped chip shows as selected and the old chart stays until the data arrives.
+- **On error:** the chip goes back to the previous period and a short "Unavailable" shows in the
+  figures for 3 s.
+- **How long it lasts:** the choice is not saved. It lasts until the widget is shown again, as with
+  the symbol chips.
+- **Refresh:** the 60 s refresh asks for the period on screen.
 
 ## The 8 styles
 
@@ -53,7 +101,7 @@ height of 2 cells or less and a width of 5 or more.
 | Style | Layout |
 |---|---|
 | **List** (default) | A title, then rows that fill the height: symbol, then a sparkline from 4 cells wide, then the name from 6 cells wide, then the price and a % pill. Two columns from 8 cells wide. A strip splits the list into side-by-side columns of symbol, price and pill, with no sparkline. |
-| **Focus** | The first symbol is shown large: its price, its change, and an area chart over a dashed previous-close line. In a large cell, chips for the other symbols run along the bottom, and tapping a chip focuses that symbol until the widget is shown again. A strip puts the figures on the left and the chart on the right. A small cell puts the figures over a full-bleed chart. |
+| **Focus** | The first symbol is shown large: its price, its change, and an area chart over a dashed previous-close line. In a large cell, the 1D, 1W, 1M and 1Y period chips sit top right (see Focus chips), and chips for the other symbols run along the bottom. Tapping a symbol chip focuses that symbol until the widget is shown again. A strip puts the figures on the left and the chart on the right. A small cell puts the figures over a full-bleed chart. |
 | **Tiles** | Today's % in large type on tiles tinted by the size of the move, in 3 steps (under 1 %, 1–2 %, over 2 %), sorted from best to worst. A grid fit keeps the tiles near 4:3. The price shows when a tile is roomy. The title is "Today's change". |
 | **Spotlight** | One symbol at a time in very large type, changing every 5 s, with page dots and a full-bleed area chart. A strip puts the chart on the right. |
 | **Compare** | All symbols as % lines on one chart, around a zero line. The labels sit at the line ends from 6 cells wide, and a legend replaces them below that. In a strip or a small cell, the lines become sorted bars on either side of zero. |
@@ -92,11 +140,11 @@ A new setting type, which every widget can use later:
   - **Without `preview`:** a plain `<select>`.
 - The thumbnails are built when the widget is selected and when its size changes, and destroyed when
   the inspector redraws for anything else. Only the selected widget's thumbnails exist at any time.
-- The sample bridge's `markets.quotes` already returns series, so the thumbnails need no new data.
+- The thumbnails use the widget's current Period, through the sample bridge's `range`.
 
 ## Code shape
 
-- `web/widgets/markets/widget.js` keeps the data loop (refreshing every 60 s, only while active). It
+- `web/widgets/markets/widget.js` keeps the data loop (refreshing every 60 s, only while active, with `range` taken from the Period or from Focus's chip). It
   calls `STYLES[style](root, quotes, {w, h, u})` again after new data and on a ResizeObserver, at most
   once per frame. It no longer uses fitText: each style sizes its type in vmin, as the prototype does.
 - `web/widgets/markets/styles.js` holds the 8 layout functions. Each one returns DOM and registers its
@@ -112,6 +160,7 @@ A new setting type, which every widget can use later:
   - `model.test.js`: choice coercion.
   - `widgets.test.js`: accepts `choice` with options.
 - `docs/PLAN.md` (widget contract) mentions the `choice` type.
+- App: `Markets.kt` takes the range (an enum of the four ranges with URL parameters and cache time), keys its cache by symbol and range, and thins long series. `BridgeDispatcher` passes `range` on. Tests in `MarketsTest`: the URL for each range, an unknown range falling back to 1d, the cache key per range, the thinning to 300 points with the last point kept, and the period change taken from `chartPreviousClose`.
 
 ## Left to the builder
 
