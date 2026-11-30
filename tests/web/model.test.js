@@ -128,7 +128,7 @@ test('historyDropsAStepThatChangedNothing', () => {
   assert.equal(h.undo().pages[0].widgets[0].x, 2);
 });
 
-test('the style picker is keyed by widget, size, period and symbols', async () => {
+test('the style picker is keyed by widget, size and every setting but the style', async () => {
   const { pickerKey } = await import('../../web/editor/style-picker.js');
-  assert.equal(pickerKey({ id: 'markets-1', w: 4, h: 4 }, { period: '1mo', symbols: 'AAPL' }), 'markets-1|4×4|1mo|AAPL');
+  assert.equal(pickerKey({ id: 'markets-1', w: 4, h: 4 }, { style: 'tiles', symbols: 'AAPL', period: '1mo' }), 'markets-1|4×4|{"period":"1mo","symbols":"AAPL"}');
 });

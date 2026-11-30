@@ -53,6 +53,17 @@ test('sample data has every field the widgets read', async () => {
   assert.ok((await sampleBridge.call('pc.list')).some((c) => c.selected));
 });
 
+test('sample PC stats carry cores, clock, network and disks', async () => {
+  const { cpu, net, history, disks } = (await sampleBridge.call('pc.state')).stats;
+  assert.deepEqual(cpu.cores, [38, 12, 64, 8, 22, 5, 71, 15, 30, 9, 18, 44, 6, 27, 11, 52]);
+  assert.equal(cpu.clockGHz, 4.6);
+  assert.deepEqual(net, { down: 42.3, up: 3.1 });
+  assert.equal(history.netDown.length, 60);
+  assert.equal(history.netUp.length, 60);
+  assert.deepEqual(disks.map((d) => [d.name, d.label, d.sizeGB, d.usedGB, d.rateMBs]),
+    [['C:', 'Samsung 990 Pro', 1000, 688, 12], ['D:', 'Games', 2000, 1860, null], ['E:', 'Backup', 4000, 1200, null]]);
+});
+
 test('markets.quotes series follows the range', async () => {
   const by = {};
   for (const range of ['1d', '5d', '1mo', '1y']) {

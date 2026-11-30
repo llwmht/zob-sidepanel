@@ -5,9 +5,11 @@ import { miniature } from './gallery.js';
 
 let mount = null; // { key, node, mark(value), onPick, unmounts }
 
-/** What the thumbnails depend on besides the style: the widget, its size, its Period and its symbols. */
+/** What the thumbnails depend on besides the style: the widget, its size and every other setting. */
 export function pickerKey(widget, settings) {
-  return widget.id + '|' + widget.w + '×' + widget.h + '|' + settings.period + '|' + settings.symbols;
+  const { style, ...rest } = settings;
+  const sorted = Object.fromEntries(Object.keys(rest).sort().map((k) => [k, rest[k]]));
+  return widget.id + '|' + widget.w + '×' + widget.h + '|' + JSON.stringify(sorted);
 }
 
 function build(ed, widget, key, spec) {
