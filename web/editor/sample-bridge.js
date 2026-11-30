@@ -53,12 +53,19 @@ function pcState() {
     name: 'Desk PC',
     agent: { version: 'sample' },
     stats: {
-      cpu: { tempC: 55, load: 9 },
+      cpu: { tempC: 55, load: 9, cores: [38, 12, 64, 8, 22, 5, 71, 15, 30, 9, 18, 44, 6, 27, 11, 52], clockGHz: 4.6 },
       gpu: { tempC: 52, load: 3 },
       ram: { usedGB: 15.7, totalGB: 32 },
+      net: { down: 42.3, up: 3.1 },
+      disks: [
+        { name: 'C:', label: 'Samsung 990 Pro', sizeGB: 1000, usedGB: 688, rateMBs: 12 },
+        { name: 'D:', label: 'Games', sizeGB: 2000, usedGB: 1860, rateMBs: null },
+        { name: 'E:', label: 'Backup', sizeGB: 4000, usedGB: 1200, rateMBs: null },
+      ],
       history: {
         cpuTemp: series(60, 54, 6, 0), gpuTemp: series(60, 50, 2, 1),
         cpuLoad: series(60, 12, 8, 2), gpuLoad: series(60, 4, 3, 3),
+        netDown: series(60, 40, 15, 4), netUp: series(60, 3, 1.5, 5),
       },
     },
     media: {
