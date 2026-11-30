@@ -64,6 +64,33 @@ public class SettingsApiTests : IDisposable
     }
 
     [Fact]
+    public async Task EverySettingsRouteWithoutSecretIs403()
+    {
+        devices.Add("tablet");
+        var id = devices.List()[0].Id;
+        const string macrosBody = """{"macros":[{"id":"x","name":"A","icon":"lock","kind":"lock"}]}""";
+        const string configBody = """{"pcName":"OTHER","usagePath":"C:\\y.json"}""";
+        (HttpMethod, string, string?)[] routes =
+        [
+            (HttpMethod.Get, "/settings/", null), (HttpMethod.Get, "/settings", null), (HttpMethod.Get, "/settings/api/state", null),
+            (HttpMethod.Put, "/settings/api/macros", macrosBody), (HttpMethod.Put, "/settings/api/config", configBody),
+            (HttpMethod.Delete, "/settings/api/devices/" + id, null),
+            (HttpMethod.Post, "/settings/api/hooks/install", null), (HttpMethod.Post, "/settings/api/hooks/remove", null),
+            (HttpMethod.Get, "/settings/nothing-here", null),
+        ];
+        foreach (var (m, path, body) in routes)
+            foreach (var secret in new[] { null, "wrong" })
+            {
+                var r = await Send(m, path, secret, body);
+                Assert.True(r.StatusCode == HttpStatusCode.Forbidden, $"{m} {path} with {secret ?? "no secret"}: {r.StatusCode}");
+            }
+        Assert.Empty(macros.List());
+        Assert.Equal("TEST-PC", config.PcName);
+        Assert.Single(devices.List());
+        Assert.False(File.Exists(Path.Combine(dir, "claude-settings.json")));
+    }
+
+    [Fact]
     public async Task SettingsPutMacrosRejectsInvalid()
     {
         var exe = typeof(SettingsApiTests).Assembly.Location;

@@ -1,21 +1,75 @@
+using System.Net;
+using System.Xml.Linq;
 using ZobAgent;
 
 namespace ZobAgent.Tests;
 
 public class InstallerTests
 {
+    const string Exe = @"C:\Program Files\zob-sidepanel-agent\zob-agent.exe";
+
+    [Fact]
+    public void InstallPathIsUnderProgramFiles() =>
+        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "zob-sidepanel-agent", "zob-agent.exe"),
+            AgentPaths.InstallPath);
+
     [Fact]
     public void InstallCommandsUsePrivateProfileAndInstallPath()
     {
-        const string exe = @"C:\Users\Some One\AppData\Local\Programs\zob-sidepanel-agent\zob-agent.exe";
         var sys = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32");
-        var c = Installer.Commands(exe, 8771);
+        var c = Installer.Commands(Exe, 8771, @"C:\Temp\task.xml");
         Assert.Equal(2, c.Count);
 
         Assert.Equal(Path.Combine(sys, "netsh.exe"), c[0].File);
-        Assert.Equal($"advfirewall firewall add rule name=\"zob-sidepanel agent\" dir=in action=allow protocol=TCP localport=8771 profile=private program=\"{exe}\"", c[0].Args);
+        Assert.Equal($"advfirewall firewall add rule name=\"zob-sidepanel agent\" dir=in action=allow protocol=TCP localport=8771 profile=private program=\"{Exe}\"", c[0].Args);
 
         Assert.Equal(Path.Combine(sys, "schtasks.exe"), c[1].File);
-        Assert.Equal($"/Create /TN \"zob-sidepanel agent\" /TR \"\\\"{exe}\\\"\" /SC ONLOGON /RL HIGHEST /F", c[1].Args);
+        Assert.Equal("/Create /TN \"zob-sidepanel agent\" /XML \"C:\\Temp\\task.xml\" /F", c[1].Args);
+        Assert.Equal(c[1], Installer.CreateTaskCommand(@"C:\Temp\task.xml"));
+    }
+
+    [Fact]
+    public void TaskXmlRunsOnBatteryWithoutTimeLimitAtLogonOfTheUser()
+    {
+        var x = XDocument.Parse(Installer.TaskXml(Exe, @"PC\Some One"));
+        XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        string V(params string[] path) => path.Aggregate((XElement?)x.Root, (e, n) => e?.Element(ns + n))!.Value;
+
+        Assert.Equal("false", V("Settings", "DisallowStartIfOnBatteries"));
+        Assert.Equal("false", V("Settings", "StopIfGoingOnBatteries"));
+        Assert.Equal("PT0S", V("Settings", "ExecutionTimeLimit"));
+        Assert.Equal(@"PC\Some One", V("Triggers", "LogonTrigger", "UserId"));
+        Assert.Equal(@"PC\Some One", V("Principals", "Principal", "UserId"));
+        Assert.Equal("HighestAvailable", V("Principals", "Principal", "RunLevel"));
+        Assert.Equal(Exe, V("Actions", "Exec", "Command"));
+    }
+
+    [Fact]
+    public async Task QuitNeedsTheControlSecret()
+    {
+        var dir = Directory.CreateTempSubdirectory("zob-quit-").FullName;
+        var quits = 0;
+        var server = LoopbackServer.Start(0, "hook-secret", Path.Combine(dir, "hook.secret"), new SessionTracker(() => DateTime.UtcNow),
+            a => Installer.MapQuit(a, "control-secret", () => Interlocked.Increment(ref quits)));
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{server.Port}") };
+            async Task<HttpStatusCode> Quit(string? secret)
+            {
+                var m = new HttpRequestMessage(HttpMethod.Post, "/control/quit");
+                if (secret != null) m.Headers.Add(HookCommand.SecretHeader, secret);
+                return (await http.SendAsync(m)).StatusCode;
+            }
+            Assert.Equal(HttpStatusCode.Forbidden, await Quit(null));
+            Assert.Equal(HttpStatusCode.Forbidden, await Quit("hook-secret"));
+            Assert.Equal(0, quits);
+            Assert.Equal(HttpStatusCode.NoContent, await Quit("control-secret"));
+            Assert.Equal(1, quits);
+        }
+        finally
+        {
+            server.Stop();
+            Directory.Delete(dir, true);
+        }
     }
 }

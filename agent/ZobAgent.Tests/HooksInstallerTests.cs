@@ -7,8 +7,8 @@ public class HooksInstallerTests : IDisposable
 {
     readonly string dir = Path.Combine(Path.GetTempPath(), "zob-test-" + Guid.NewGuid().ToString("N"));
     readonly string path;
-    const string Exe = @"C:\Users\x\AppData\Local\Programs\zob-sidepanel-agent\zob-agent.exe";
-    const string Command = "\"C:/Users/x/AppData/Local/Programs/zob-sidepanel-agent/zob-agent.exe\" hook";
+    const string Exe = @"C:\Program Files\zob-sidepanel-agent\zob-agent.exe";
+    const string Command = "\"C:/Program Files/zob-sidepanel-agent/zob-agent.exe\" hook";
     static readonly string[] Events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "SessionEnd"];
 
     // Same shape as the owner's settings.json (values made up).

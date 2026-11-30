@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ZobAgent;
 
-/// <summary>HTTP on 127.0.0.1 only: `POST /hook` from `zob-agent.exe hook`; other routes come from <c>routes</c> (settings page).</summary>
+/// <summary>HTTP on 127.0.0.1 only: `POST /hook` from `zob-agent.exe hook`; other routes and middleware come from <c>routes</c> (settings page, quit).</summary>
 public sealed class LoopbackServer
 {
     const int MaxBody = 64 * 1024; // default for every route but /hook
@@ -24,9 +24,9 @@ public sealed class LoopbackServer
 
     public int Port { get; private set; }
 
-    // port 0 picks a free port (tests); routes registers extra endpoints before the server starts.
+    // port 0 picks a free port (tests); routes registers extra endpoints and middleware before the server starts.
     public static LoopbackServer Start(int port, string hookSecret, string secretFile, SessionTracker tracker,
-        Action<IEndpointRouteBuilder>? routes = null)
+        Action<WebApplication>? routes = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(hookSecret); // a missing header reads as ""
         var s = new LoopbackServer();
@@ -37,7 +37,7 @@ public sealed class LoopbackServer
         return s;
     }
 
-    void Run(int port, byte[] secret, SessionTracker tracker, Action<IEndpointRouteBuilder>? routes)
+    void Run(int port, byte[] secret, SessionTracker tracker, Action<WebApplication>? routes)
     {
         var b = WebApplication.CreateSlimBuilder();
         b.Logging.ClearProviders();

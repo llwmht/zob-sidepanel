@@ -117,17 +117,23 @@ async function api(method, path, body) {
 
 function flash(id, text, cls) { const s = $(id); s.textContent = text; s.className = "status " + (cls || ""); }
 
-async function load() {
+// Status and devices always refresh; the macro list and the config inputs are replaced with the saved values
+// only when asked (first load, or right after saving them), so other actions never throw away unsaved edits.
+async function load({ macros: withMacros = false, config = false } = {}) {
   const r = await api("GET", "state");
   if (r.status !== 200) { $("load-error").textContent = "Could not load the settings (" + r.status + "). Open them again from the tray."; return; }
   state = r.data;
-  macros = state.macros.map(m => ({ ...m }));
-  errors = {};
-  $("pcName").value = state.pcName;
-  $("usagePath").value = state.usagePath;
+  if (config) {
+    $("pcName").value = state.pcName;
+    $("usagePath").value = state.usagePath;
+  }
   renderStatus();
   renderDevices();
-  renderMacros();
+  if (withMacros) {
+    macros = state.macros.map(m => ({ ...m }));
+    errors = {};
+    renderMacros();
+  }
 }
 
 function renderStatus() {
@@ -231,7 +237,7 @@ $("save-macros").onclick = async () => {
   });
   const r = await api("PUT", "macros", { macros: body });
   errors = {};
-  if (r.status === 200) { flash("macros-status", "Saved", "ok"); load(); return; }
+  if (r.status === 200) { flash("macros-status", "Saved", "ok"); load({ macros: true }); return; }
   if (r.data && r.data.errors) for (const e of r.data.errors) errors[e.index + "." + e.field] = e.error;
   renderMacros();
   flash("macros-status", r.data && r.data.errors ? "Not saved: fix the fields in red" : "Not saved (" + r.status + ")", "err");
@@ -240,7 +246,7 @@ $("save-macros").onclick = async () => {
 $("save-config").onclick = async () => {
   const r = await api("PUT", "config", { pcName: $("pcName").value, usagePath: $("usagePath").value });
   for (const k of ["pcName", "usagePath"]) $("err-" + k).textContent = (r.data && r.data.errors && r.data.errors[k]) || "";
-  if (r.status === 200) { flash("config-status", "Saved", "ok"); load(); }
+  if (r.status === 200) { flash("config-status", "Saved", "ok"); load({ config: true }); }
   else flash("config-status", "Not saved", "err");
 };
 
@@ -253,7 +259,7 @@ async function hooks(action) {
 $("hooks-install").onclick = () => hooks("install");
 $("hooks-remove").onclick = () => hooks("remove");
 
-load();
+load({ macros: true, config: true });
 </script>
 </body>
 </html>
