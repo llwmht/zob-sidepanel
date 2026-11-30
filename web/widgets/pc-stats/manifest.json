@@ -1,5 +1,6 @@
 {
   "name": "PC stats",
+  "description": "CPU, GPU and memory load on your PC",
   "defaultSize": { "w": 4, "h": 4 },
   "settings": {
     "cpuTempWarn": { "type": "number", "default": 85, "label": "CPU warning (°C)" },

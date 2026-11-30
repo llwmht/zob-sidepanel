@@ -19,7 +19,7 @@ export function progressNow(state, fetchedAt, now) {
 /** Which screen the widget shows for a state. */
 export function view(state) {
   if (state === null || state === undefined) return { kind: 'loading', message: 'Loading…' };
-  if (!state.connected) return { kind: 'signin', message: state.error || 'Connect Spotify in Settings on the device' };
+  if (!state.connected) return { kind: 'signin', message: state.error || 'Connect Spotify in Settings on the tablet' };
   if (!state.track) return { kind: 'idle', message: state.error || 'Nothing playing' };
   return { kind: 'track' };
 }

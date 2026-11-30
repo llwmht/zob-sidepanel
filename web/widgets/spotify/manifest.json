@@ -1,5 +1,6 @@
 {
   "name": "Spotify",
+  "description": "Now playing on Spotify, with controls",
   "defaultSize": { "w": 6, "h": 4 },
   "settings": {}
 }

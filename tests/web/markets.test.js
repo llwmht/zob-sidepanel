@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSymbols, formatPrice, formatChange, sparklinePoints } from '../../web/widgets/markets/format.js';
+import { groupResults, parseSymbols, formatPrice, formatChange, sparklinePoints } from '../../web/widgets/markets/format.js';
 
 test('symbols are split, uppercased and deduplicated', () => {
   assert.deepEqual(parseSymbols('aapl, SPY  qqq,aapl'), ['AAPL', 'SPY', 'QQQ']);
@@ -27,4 +27,11 @@ test('sparkline', () => {
   assert.equal(sparklinePoints([4], 100, 10), '0,5 100,5');
   assert.equal(sparklinePoints([2, 2], 100, 10), '0,5 100,5');
   assert.equal(sparklinePoints([], 100, 10), '');
+});
+
+test('groupsFailedSymbols', () => {
+  const ok = { symbol: 'AAPL', price: 1 };
+  const bad = { symbol: 'NOPE123', error: 'No data found' };
+  assert.deepEqual(groupResults([ok, bad]), { rows: [ok], failed: ['NOPE123'] });
+  assert.deepEqual(groupResults([]), { rows: [], failed: [] });
 });

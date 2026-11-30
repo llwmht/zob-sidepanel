@@ -1,5 +1,6 @@
 {
   "name": "PC now playing",
+  "description": "What your PC is playing, with controls",
   "defaultSize": { "w": 6, "h": 4 },
   "settings": {}
 }

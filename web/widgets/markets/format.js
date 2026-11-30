@@ -35,3 +35,11 @@ export function sparklinePoints(series, w, h) {
   const r = (v) => Math.round(v * 100) / 100;
   return series.map((v, i) => r(i * step) + ',' + r(max === min ? h / 2 : h - ((v - min) / (max - min)) * h)).join(' ');
 }
+
+/** Splits quotes into rows to show and the symbols that returned an error. */
+export function groupResults(results) {
+  const rows = [];
+  const failed = [];
+  for (const q of results) (q.error ? failed : rows).push(q.error ? q.symbol : q);
+  return { rows, failed };
+}

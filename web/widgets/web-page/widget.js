@@ -6,7 +6,8 @@ export function mount(cell, ctx) {
   if (!/^https?:\/\//i.test(url)) {
     const msg = document.createElement('div');
     msg.className = 'w w-muted';
-    msg.textContent = 'Set an http(s) URL';
+    msg.textContent = 'Set an http or https address in the editor';
+    cell.style.background = 'var(--fill)'; // no glass behind this widget, so the message gets its own fill
     cell.appendChild(msg);
     return () => {};
   }

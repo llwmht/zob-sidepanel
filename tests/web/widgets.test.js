@@ -15,6 +15,8 @@ for (const name of folders) {
     assert.ok(isValidWidgetType(name), 'folder name is a valid widget type');
     const manifest = JSON.parse(readFileSync(new URL(name + '/manifest.json', root), 'utf8'));
     assert.equal(typeof manifest.name, 'string');
+    assert.equal(typeof manifest.description, 'string', 'everyManifestHasDescription');
+    assert.ok(manifest.description.length > 0 && !/\.$/.test(manifest.description), 'one line, no trailing period');
     assert.ok(Number.isInteger(manifest.defaultSize.w) && Number.isInteger(manifest.defaultSize.h));
     assert.equal(typeof manifest.settings, 'object');
     for (const [key, s] of Object.entries(manifest.settings)) {
@@ -24,3 +26,8 @@ for (const name of folders) {
     assert.ok(existsSync(new URL(name + '/widget.js', root)), 'widget.js exists');
   });
 }
+
+test('webPageHasNoGlass', () => {
+  assert.equal(JSON.parse(readFileSync(new URL('web-page/manifest.json', root), 'utf8')).glass, false);
+  assert.equal(JSON.parse(readFileSync(new URL('clock/manifest.json', root), 'utf8')).glass, undefined);
+});

@@ -1,5 +1,7 @@
 {
-  "name": "Web page",
+  "name": "Web Page",
+  "description": "Any web page that allows being framed",
+  "glass": false,
   "defaultSize": { "w": 12, "h": 8 },
   "settings": {
     "url": { "type": "string", "default": "", "label": "Page address (http or https)" },

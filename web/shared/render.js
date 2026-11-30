@@ -9,6 +9,19 @@ export function cellError(cell, text) {
   cell.appendChild(div);
 }
 
+const manifests = {};
+
+/** Cells of a widget whose manifest says "glass": false get data-glass="off" and no pane. One fetch per type. */
+async function markGlass(cell, type) {
+  try {
+    if (!manifests[type]) manifests[type] = fetch(new URL('../widgets/' + type + '/manifest.json', import.meta.url)).then((r) => r.json());
+    if ((await manifests[type]).glass === false) {
+      cell.dataset.glass = 'off';
+      cell.dispatchEvent(new Event('glasschange', { bubbles: true }));
+    }
+  } catch (e) { /* no manifest: the widget keeps its pane */ }
+}
+
 /** Mounts one widget; resolves to its unmount function. A failure only affects this cell. */
 export async function mountWidget(cell, widget, ctx) {
   if (!isValidWidgetType(widget.type)) {
@@ -16,7 +29,7 @@ export async function mountWidget(cell, widget, ctx) {
     return () => {};
   }
   try {
-    const mod = await import('../widgets/' + widget.type + '/widget.js');
+    const [mod] = await Promise.all([import('../widgets/' + widget.type + '/widget.js'), markGlass(cell, widget.type)]);
     const unmount = await mod.mount(cell, ctx);
     return typeof unmount === 'function' ? unmount : () => {};
   } catch (e) {

@@ -1,5 +1,6 @@
 {
   "name": "Computers",
+  "description": "Which of your PCs are online",
   "defaultSize": { "w": 3, "h": 3 },
   "settings": {}
 }
