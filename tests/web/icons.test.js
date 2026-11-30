@@ -25,7 +25,7 @@ function files(dir) {
   });
 }
 
-test('noEmojiInWidgets', { todo: 'Tasks 4-5 replace emoji' }, () => {
+test('noEmojiInWidgets', () => {
   const bad = files('web/widgets').filter((p) => /\.(js|json)$/.test(p) && /\p{Extended_Pictographic}/u.test(readFileSync(p, 'utf8')));
   assert.deepEqual(bad, []);
 });

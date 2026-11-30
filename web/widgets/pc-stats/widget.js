@@ -20,9 +20,9 @@ function el(tag, cls, text) {
 
 function tile(label) {
   const box = el('div', 'pcs-tile');
-  const main = el('div', 'pcs-main w-big');
+  const main = el('div', 'pcs-main w-big w-strong');
   const sub = el('div', 'pcs-sub w-muted');
-  const note = el('div', 'pcs-note');
+  const note = el('div', 'pcs-note w-warn');
   box.append(el('div', 'pcs-label w-muted', label), main, sub, note);
   return { box, main, sub, note };
 }
@@ -37,16 +37,17 @@ function line(cls) {
 export function mount(cell, ctx) {
   const root = el('div', 'w pcs');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.06);
+  const unfit = fitText(cell, root, 0.05, 2.2);
   const cpuWarn = Number(ctx.settings && ctx.settings.cpuTempWarn) || 85;
   const gpuWarn = Number(ctx.settings && ctx.settings.gpuTempWarn) || 80;
 
+  const title = el('div', 'w-title', 'PC');
   const message = el('div', 'pcs-message w-muted', 'Loading…');
   const body = el('div', 'pcs-body');
   const tiles = el('div', 'pcs-tiles');
   const cpu = tile('CPU');
   const gpu = tile('GPU');
-  const ram = tile('RAM');
+  const ram = tile('Memory');
   tiles.append(cpu.box, gpu.box, ram.box);
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'pcs-chart');
@@ -58,20 +59,27 @@ export function mount(cell, ctx) {
   const gpuLoadLine = line('pcs-gpu pcs-load');
   svg.append(cpuLoadLine, gpuLoadLine, cpuLine, gpuLine);
   const legend = el('div', 'pcs-legend w-muted');
-  legend.append(el('span', 'pcs-key pcs-cpu-key', 'CPU'), el('span', 'pcs-key pcs-gpu-key', 'GPU'), el('span', '', '— °C   - - %'));
+  legend.append(el('span', 'pcs-key pcs-cpu-key', 'CPU °C'), el('span', 'pcs-key pcs-gpu-key', 'GPU °C'), el('span', 'w-tertiary', 'Dashed: load, last 5 min'));
   body.append(tiles, svg, legend);
-  root.append(message, body);
+  root.append(title, message, body);
   body.hidden = true;
 
+  // "72 °C" -> 72 with a small unit; a lone "—" stays as it is.
+  const setValue = (t, text) => {
+    const [num, unit] = text.split(' ');
+    t.main.textContent = num;
+    if (unit) t.main.appendChild(el('small', 'pcs-unit w-muted', unit));
+  };
   const paint = (t, temp, warn, load) => {
-    t.main.textContent = formatTemp(temp);
-    t.main.className = 'pcs-main w-big pcs-' + level(temp, warn);
+    setValue(t, formatTemp(temp));
+    t.main.className = 'pcs-main w-big w-strong pcs-' + level(temp, warn);
     t.sub.textContent = typeof load === 'number' ? Math.round(load) + ' %' : '';
   };
 
   const render = (state) => {
     const v = pcView(state);
     const s = v.kind === 'ok' ? state.stats : null;
+    title.textContent = (v.kind === 'ok' && state.name) || 'PC';
     const text = v.kind === 'ok' && !s ? 'No data' : v.message || '';
     message.hidden = !text;
     body.hidden = !s;
@@ -80,9 +88,9 @@ export function mount(cell, ctx) {
     paint(cpu, s.cpu.tempC, cpuWarn, s.cpu.load);
     cpu.note.textContent = cpuNote(s);
     if (s.gpu) paint(gpu, s.gpu.tempC, gpuWarn, s.gpu.load);
-    else { gpu.main.textContent = '—'; gpu.main.className = 'pcs-main w-big'; gpu.sub.textContent = ''; }
+    else { setValue(gpu, '—'); gpu.main.className = 'pcs-main w-big w-strong'; gpu.sub.textContent = ''; }
     // Used on the big line and the total below, like the load under CPU / GPU: "14.5 / 25.9 GB" didn't fit.
-    ram.main.textContent = formatGB(s.ram.usedGB);
+    setValue(ram, formatGB(s.ram.usedGB));
     ram.sub.textContent = 'of ' + formatGB(s.ram.totalGB);
     const h = s.history || {};
     cpuLine.setAttribute('d', sparkPath(h.cpuTemp || [], CHART_W, CHART_H, CHART_RANGE));

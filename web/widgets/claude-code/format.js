@@ -12,6 +12,12 @@ export function formatAge(ms) {
   return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h';
 }
 
+/** Sessions waiting for a permission first, the rest keep their order. Returns a new array. */
+export function sortSessions(sessions) {
+  const ask = (s) => (s.state === 'permission' ? 0 : 1);
+  return sessions.map((s, i) => [s, i]).sort((a, b) => ask(a[0]) - ask(b[0]) || a[1] - b[1]).map(([s]) => s);
+}
+
 /** One session row: dot colour class, project, state text (+ detail for a permission), age. */
 export function sessionLine(s, now) {
   const text = s.state === 'permission' ? 'permission: ' + (s.tool || 'tool')

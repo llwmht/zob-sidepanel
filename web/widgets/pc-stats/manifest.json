@@ -1,5 +1,5 @@
 {
-  "name": "PC stats",
+  "name": "PC Stats",
   "description": "CPU, GPU and memory load on your PC",
   "defaultSize": { "w": 4, "h": 4 },
   "settings": {

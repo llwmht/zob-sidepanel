@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionLine, usageBar, usageStale, usageWindows, formatAge, formatTokens } from '../../web/widgets/claude-code/format.js';
+import { sortSessions, sessionLine, usageBar, usageStale, usageWindows, formatAge, formatTokens } from '../../web/widgets/claude-code/format.js';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 const ago = (s) => new Date(NOW - s * 1000).toISOString();
@@ -55,4 +55,10 @@ test('usageWindows skips a missing window', () => {
   assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: null }), [['5 h', w]]);
   assert.deepEqual(usageWindows({ fiveHour: null, sevenDay: w }), [['Week', w]]);
   assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: w }), [['5 h', w], ['Week', w]]);
+});
+
+test('permissionSessionsFirst', () => {
+  const s = [{ project: 'a', state: 'working' }, { project: 'b', state: 'permission' }, { project: 'c', state: 'waiting' }, { project: 'd', state: 'permission' }];
+  assert.deepEqual(sortSessions(s).map((x) => x.project), ['b', 'd', 'a', 'c']);
+  assert.deepEqual(s.map((x) => x.project), ['a', 'b', 'c', 'd']);
 });
