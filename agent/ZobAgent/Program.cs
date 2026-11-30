@@ -83,6 +83,7 @@ sealed class Agent : IDisposable
     readonly StatsSampler stats;
     readonly MediaSource media = new();
     readonly AudioControl audio = new();
+    readonly AudioOutputs outputs = new();
     readonly AgentActions actions;
     readonly SessionTracker tracker = new(() => DateTime.UtcNow);
     readonly LoopbackServer? loopback;
@@ -114,14 +115,14 @@ sealed class Agent : IDisposable
         Devices = new DeviceStore(Path.Combine(dir, "devices.json"));
         Macros = new MacroStore(Path.Combine(dir, "macros.json"));
         stats = new StatsSampler(lhm = new LhmSource(), () => DateTime.UtcNow, Admin);
-        Shell = new WindowsActions(audio);
+        Shell = new WindowsActions(audio, outputs);
         actions = new AgentActions(new MacroRunner(Macros, Shell, () => DateTime.Now, Log), media, audio);
         cert = CertStore.LoadOrCreate(dir);
         StartLan();
 
         var settings = new SettingsApi(settingsSecret, Macros, Devices, () => cfg, ApplyConfig,
             claudeSettingsPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json"),
-            installPath: AgentPaths.InstallPath, installed: Installed, admin: Admin, cpuTempC: CpuTempC, audioOutputs: AudioOutputNames);
+            installPath: AgentPaths.InstallPath, installed: Installed, admin: Admin, cpuTempC: CpuTempC, audioOutputs: () => outputs.List().Select(o => o.Name).ToList());
         var controlSecret = NewSecret();
         try
         {
@@ -214,10 +215,6 @@ sealed class Agent : IDisposable
         stats.Tick();
         return stats.Json()["cpu"]?["tempC"]?.GetValue<double>();
     }
-
-    static IReadOnlyList<string> AudioOutputNames() =>
-        Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(Windows.Media.Devices.MediaDevice.GetAudioRenderSelector())
-            .AsTask().GetAwaiter().GetResult().Select(d => d.Name).ToList();
 
     public string Status
     {
