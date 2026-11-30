@@ -29,7 +29,7 @@ export function mount(cell, ctx) {
       b.append(el('span', 'cmp-dot ' + (pc.online ? 'cmp-on' : 'cmp-off')), el('span', 'cmp-name', pc.name));
       b.addEventListener('click', async () => {
         try { await ctx.bridge.call('pc.select', { id: pc.id }); } catch (e) { /* the next poll shows the real state */ }
-        refresh();
+        stop.now();
       });
       root.appendChild(b);
     }
@@ -43,6 +43,9 @@ export function mount(cell, ctx) {
         stop();
         root.textContent = '';
         root.appendChild(el('div', 'w-muted', 'Computers (shows on the device)'));
+      } else {
+        root.textContent = '';
+        root.appendChild(el('div', 'w-muted', 'Computers unavailable'));
       }
     }
   };

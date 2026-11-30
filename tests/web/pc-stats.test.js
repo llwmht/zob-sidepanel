@@ -50,3 +50,17 @@ test('pollWhileActive never overlaps calls and skips while inactive', async () =
   assert.equal(max, 1);
   assert.equal(calls, seen);
 });
+
+test('stop.now runs a call without overlapping the poll', async () => {
+  let running = 0;
+  let max = 0;
+  const stop = pollWhileActive({ active: () => true }, 1000, async () => {
+    running++; max = Math.max(max, running);
+    await new Promise((r) => setTimeout(r, 10));
+    running--;
+  });
+  stop.now(); stop.now();
+  await new Promise((r) => setTimeout(r, 60));
+  stop();
+  assert.equal(max, 1);
+});
