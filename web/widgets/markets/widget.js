@@ -1,12 +1,13 @@
-// Watchlist: price, daily change and a sparkline of the day per symbol. Quotes come from the app
+// Watchlist in one of 8 styles (styles.js) over a chosen period. Quotes come from the app
 // (`markets.quotes`, docs/bridge.md); the widget only refreshes while it is on screen.
-import { fitText } from '../fit.js';
-import { groupResults, parseSymbols, formatPrice, formatChange, sparklinePoints } from './format.js';
+import { groupResults, parseSymbols } from './format.js';
+import { STYLES, STYLE_NAMES } from './styles.js';
 
 const REFRESH_MS = 60000;
 const CHECK_MS = 5000;
+const CHIP_ERROR_MS = 3000;
 const MAX_SYMBOLS = 20;
-const SVG = 'http://www.w3.org/2000/svg';
+const PERIODS = ['1d', '5d', '1mo', '1y'];
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -15,57 +16,58 @@ function el(tag, cls, text) {
   return e;
 }
 
-const dirClass = (dir) => (dir === 'up' ? 'w-up' : dir === 'down' ? 'w-down' : 'w-muted');
-
-function sparkline(series, dir) {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 30');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', 'mk-spark ' + dirClass(dir));
-  const line = document.createElementNS(SVG, 'polyline');
-  line.setAttribute('points', sparklinePoints(series || [], 100, 30));
-  line.setAttribute('vector-effect', 'non-scaling-stroke');
-  svg.appendChild(line);
-  return svg;
-}
-
-function row(q) {
-  const r = el('div', 'mk-row');
-  r.appendChild(el('div', 'mk-sym', q.symbol));
-  const ch = formatChange(q.change, q.changePercent);
-  r.appendChild(sparkline(q.series, ch.dir));
-  const right = el('div', 'mk-right');
-  right.appendChild(el('div', 'mk-price', formatPrice(q.price, q.currency)));
-  right.appendChild(el('div', 'mk-change ' + dirClass(ch.dir), ch.text));
-  r.appendChild(right);
-  return r;
-}
-
 export function mount(cell, ctx) {
   const root = el('div', 'w mk');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075, 2.2);
   const symbols = parseSymbols(ctx.settings.symbols);
+  const style = STYLE_NAMES.includes(ctx.settings.style) ? ctx.settings.style : 'list';
+  const period = PERIODS.includes(ctx.settings.period) ? ctx.settings.period : '1d';
   const title = () => el('div', 'w-title', 'Markets');
   const message = (text) => { root.textContent = ''; root.append(title(), el('div', 'w-muted', text)); };
 
-  if (symbols.length === 0) { message('Add symbols in the editor'); return unfit; }
-  if (symbols.length > MAX_SYMBOLS) { message('At most ' + MAX_SYMBOLS + ' symbols'); return unfit; }
+  if (symbols.length === 0) { message('Add symbols in the editor'); return () => {}; }
+  if (symbols.length > MAX_SYMBOLS) { message('At most ' + MAX_SYMBOLS + ' symbols'); return () => {}; }
+
+  const view = { period, tick: 0, focus: 0, chipPeriod: null, chipError: false, reduceMotion: false };
+  const body = el('div');
+  body.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;min-width:0';
+  const failedLine = el('div', 'mk-failed w-tertiary');
+  let rows = null; // null until the first reply
+  let dead = false;
+
+  const render = () => {
+    if (dead || !rows) return;
+    if (!rows.length) { body.replaceChildren(title()); return; }
+    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    const { html, charts } = STYLES[style](rows, box, view);
+    body.innerHTML = html;
+    // Measure every chart before writing any, so the layout is computed once.
+    const sized = [...body.querySelectorAll('.mk-chart')].map((d) => [d, d.clientWidth, d.clientHeight]);
+    for (const [d, w, h] of sized) {
+      if (w && h) d.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${charts[d.dataset.c](w, h)}</svg>`;
+    }
+  };
+  const show = (results) => {
+    const g = groupResults(results);
+    rows = g.rows;
+    failedLine.textContent = 'No data for ' + g.failed.join(', ');
+    root.replaceChildren(body, ...(g.failed.length ? [failedLine] : []));
+    render();
+  };
 
   let fetchedAt = 0;
   let busy = false;
   const refresh = async () => {
     if (busy) return;
     busy = true;
+    const range = view.chipPeriod || period;
     try {
-      const rows = await ctx.bridge.call('markets.quotes', { symbols });
-      const { rows: ok, failed } = groupResults(rows);
-      root.textContent = '';
-      root.appendChild(title());
-      for (const q of ok) root.appendChild(row(q));
-      if (failed.length) root.appendChild(el('div', 'mk-failed w-tertiary', 'No data for ' + failed.join(', ')));
+      const results = await ctx.bridge.call('markets.quotes', { symbols, range });
+      if (dead) return;
+      if (range === (view.chipPeriod || period)) show(results); // a chip may have changed the range meanwhile
       fetchedAt = Date.now();
     } catch (e) {
+      if (dead) return;
       const text = e && e.message === 'bridge unavailable' ? 'Markets show on the tablet' : 'Markets unavailable';
       if (!fetchedAt) message(text);
       // Retry in 30 s rather than a full minute.
@@ -74,10 +76,53 @@ export function mount(cell, ctx) {
       busy = false;
     }
   };
-  // One timer: refreshes when the data is a minute old, but only while the widget can be seen.
-  const tick = () => { if (ctx.active() && Date.now() - fetchedAt >= REFRESH_MS) refresh(); };
+
+  // Focus: a symbol chip picks the symbol, a period chip fetches that range for every symbol.
+  let chipErrorTimer = 0;
+  root.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-focus], [data-range]');
+    if (!t || !rows) return;
+    if (t.dataset.focus !== undefined) { view.focus = Number(t.dataset.focus); render(); return; }
+    const range = t.dataset.range, prev = view.chipPeriod, focused = (rows[view.focus] || rows[0] || {}).symbol;
+    view.chipPeriod = range;
+    render();
+    let results = null;
+    try { results = await ctx.bridge.call('markets.quotes', { symbols, range }); } catch { /* handled below */ }
+    if (dead || view.chipPeriod !== range) return; // unmounted, or another chip was tapped since
+    if (results && !results.some((q) => q.error && q.symbol === focused)) { show(results); fetchedAt = Date.now(); return; }
+    view.chipPeriod = prev;
+    view.chipError = true;
+    render();
+    clearTimeout(chipErrorTimer);
+    chipErrorTimer = setTimeout(() => { view.chipError = false; render(); }, CHIP_ERROR_MS);
+  });
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  view.reduceMotion = motion.matches;
+  const onMotion = () => { view.reduceMotion = motion.matches; render(); };
+  motion.addEventListener('change', onMotion);
+
+  let frame = 0;
+  const ro = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; render(); }); });
+  ro.observe(cell);
+
+  // One timer: pauses the Ticker and stops Spotlight while hidden, refreshes when the data is a minute old.
+  const tick = () => {
+    const on = ctx.active();
+    root.classList.toggle('mk-paused', !on);
+    if (!on) return;
+    if (style === 'spotlight' && rows) { view.tick++; render(); }
+    if (Date.now() - fetchedAt >= REFRESH_MS) refresh();
+  };
   message('Loading…');
   tick();
   const timer = setInterval(tick, CHECK_MS);
-  return () => { clearInterval(timer); unfit(); };
+  return () => {
+    dead = true;
+    clearInterval(timer);
+    clearTimeout(chipErrorTimer);
+    cancelAnimationFrame(frame);
+    ro.disconnect();
+    motion.removeEventListener('change', onMotion);
+  };
 }
