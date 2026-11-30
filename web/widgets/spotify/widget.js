@@ -26,7 +26,7 @@ function button(cls, text, label, iconName) {
 export function mount(cell, ctx) {
   const root = el('div', 'w sp');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075);
+  const unfit = fitText(cell, root, 0.075, 2.2);
 
   // Built once; render() only changes text and visibility.
   const top = el('div', 'sp-top');
@@ -147,7 +147,7 @@ export function mount(cell, ctx) {
       list.appendChild(el('div', 'w-muted', e && e.message ? e.message : 'Spotify unavailable'));
     }
     if (devices.length === 0 && list.childNodes.length === 1) {
-      list.appendChild(el('div', 'w-muted', 'No device found. Open Spotify on a phone or computer'));
+      list.appendChild(el('div', 'w-muted', 'No device found, open Spotify on a phone or computer'));
     }
     for (const d of devices) {
       const b = button('sp-list-item' + (d.active ? ' sp-active' : ''), d.name + ' · ' + d.type, 'Play on ' + d.name);

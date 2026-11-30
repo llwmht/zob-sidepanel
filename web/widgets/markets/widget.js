@@ -44,7 +44,7 @@ function row(q) {
 export function mount(cell, ctx) {
   const root = el('div', 'w mk');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075);
+  const unfit = fitText(cell, root, 0.075, 2.2);
   const symbols = parseSymbols(ctx.settings.symbols);
   const title = () => el('div', 'w-title', 'Markets');
   const message = (text) => { root.textContent = ''; root.append(title(), el('div', 'w-muted', text)); };
