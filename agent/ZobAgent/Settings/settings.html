@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>zob-sidepanel agent</title>
+<style>
+  :root { color-scheme: dark; --bg: #111317; --card: #1b1e24; --line: #2c313a; --text: #e6e8eb; --dim: #9aa1ab; --accent: #5aa9ff; --bad: #ff6b6b; --ok: #5fd38d; --warn: #f0b429; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 20px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; color: var(--dim); font-size: 13px; margin: 8px 0 4px; }
+  input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { background: #2a3140; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  button:hover { background: #343c4e; }
+  button.primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--bad); }
+  a { color: var(--accent); }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+  .dim { color: var(--dim); }
+  .err { color: var(--bad); font-size: 13px; min-height: 0; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 12px; }
+  .macro { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; margin-bottom: 10px; }
+  .macro .tools { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+  .device { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .device:first-child { border-top: 0; }
+  .status { margin-left: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>zob-sidepanel agent</h1>
+  <p id="load-error" class="err"></p>
+
+  <section>
+    <h2>This PC</h2>
+    <div class="grid">
+      <div><label for="pcName">PC name (shown on the tablet)</label><input id="pcName" maxlength="63"><div class="err" id="err-pcName"></div></div>
+    </div>
+    <p id="cpu" class="dim"></p>
+    <p id="install" class="dim"></p>
+  </section>
+
+  <section>
+    <h2>Paired devices</h2>
+    <div id="devices"></div>
+  </section>
+
+  <section>
+    <h2>Macros</h2>
+    <p class="dim">Buttons on the tablet's macros widget. The tablet only sends a macro id; paths, URLs and keys stay on this PC.</p>
+    <div id="macros"></div>
+    <div class="row">
+      <button id="add">Add macro</button>
+      <button id="save-macros" class="primary">Save macros</button>
+      <span id="macros-status" class="status"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Claude Code</h2>
+    <p>Hooks: <span id="hooks-state"></span> <span class="dim">in <code id="hooks-path"></code></span></p>
+    <p id="hooks-warning" class="warn" hidden></p>
+    <div class="row">
+      <button id="hooks-install">Install Claude Code hooks</button>
+      <button id="hooks-remove">Remove hooks</button>
+      <span id="hooks-status" class="status"></span>
+    </div>
+    <label for="usagePath">Usage file (5-hour and weekly limits)</label>
+    <input id="usagePath">
+    <div class="err" id="err-usagePath"></div>
+    <p class="dim">The usage bars come from <a href="https://github.com/jarrodwatts/claude-hud" target="_blank" rel="noreferrer noopener">claude-hud</a>
+      (optional, version 0.15.2 or later). Set its <code>display.externalUsageWritePath</code> setting to the same path.
+      Without it the session list still works, with no usage bars.</p>
+  </section>
+
+  <div class="row">
+    <button id="save-config" class="primary">Save PC name and usage file</button>
+    <span id="config-status" class="status"></span>
+  </div>
+</main>
+
+<script>
+"use strict";
+const SECRET = new URLSearchParams(location.search).get("s") || "";
+const KINDS = { program: "Program", url: "Web page", keys: "Key combination", lock: "Lock", sleep: "Sleep", restart: "Restart",
+  shutdown: "Shut down", screensOff: "Screens off", micToggle: "Microphone on/off", audioOutput: "Audio output" };
+const ICONS = ["app", "web", "keys", "lock", "moon", "restart", "power", "screen", "mic", "speaker", "folder", "music", "star"];
+let state = null, macros = [], errors = {};
+
+const $ = id => document.getElementById(id);
+
+function el(tag, props, ...children) {
+  const e = document.createElement(tag);
+  Object.assign(e, props || {});
+  for (const c of children) if (c != null) e.append(c); // strings become text nodes: tablet-supplied names stay text
+  return e;
+}
+
+async function api(method, path, body) {
+  const r = await fetch("/settings/api/" + path, {
+    method, headers: { "X-Zob-Settings": SECRET, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let data = null;
+  try { data = await r.json(); } catch { }
+  return { status: r.status, data };
+}
+
+function flash(id, text, cls) { const s = $(id); s.textContent = text; s.className = "status " + (cls || ""); }
+
+async function load() {
+  const r = await api("GET", "state");
+  if (r.status !== 200) { $("load-error").textContent = "Could not load the settings (" + r.status + "). Open them again from the tray."; return; }
+  state = r.data;
+  macros = state.macros.map(m => ({ ...m }));
+  errors = {};
+  $("pcName").value = state.pcName;
+  $("usagePath").value = state.usagePath;
+  renderStatus();
+  renderDevices();
+  renderMacros();
+}
+
+function renderStatus() {
+  const cpu = $("cpu");
+  cpu.replaceChildren();
+  if (!state.admin) cpu.append("Run the agent as administrator for CPU temperature.");
+  else if (state.cpuTempC == null) cpu.append(el("a", { href: "https://pawnio.eu/", target: "_blank", rel: "noreferrer noopener" }, "Install PawnIO for CPU temperature"));
+  else cpu.append("CPU temperature: " + Math.round(state.cpuTempC) + " °C");
+  $("install").textContent = state.installed ? "Installed at " + state.installPath
+    : "Not installed: choose Install in the tray menu (adds the firewall rule and start with Windows).";
+  $("hooks-state").textContent = state.hooksInstalled ? "installed" : "not installed";
+  $("hooks-state").className = state.hooksInstalled ? "ok" : "dim";
+  $("hooks-path").textContent = state.claudeSettingsPath;
+  const w = $("hooks-warning");
+  w.hidden = state.installed;
+  w.textContent = "The agent is not running from " + state.installPath + ". The hooks run that file, so install the agent first or they will do nothing.";
+}
+
+function renderDevices() {
+  const box = $("devices");
+  box.replaceChildren();
+  if (state.devices.length === 0) { box.append(el("p", { className: "dim" }, "No paired devices. Use \"Pair a device…\" in the tray menu.")); return; }
+  for (const d of state.devices) {
+    const revoke = el("button", { className: "danger" }, "Revoke");
+    revoke.onclick = async () => {
+      if (!confirm("Revoke " + d.name + "? It will have to pair again.")) return;
+      await api("DELETE", "devices/" + encodeURIComponent(d.id));
+      load();
+    };
+    box.append(el("div", { className: "device" },
+      el("div", null, el("div", null, d.name), el("div", { className: "dim" }, "Paired " + new Date(d.paired).toLocaleString())),
+      revoke));
+  }
+}
+
+function field(i, key, labelText, input) {
+  input.id = "m" + i + "-" + key;
+  return el("div", null, el("label", { htmlFor: input.id }, labelText), input, el("div", { className: "err" }, errors[i + "." + key] || ""));
+}
+
+function text(i, key, labelText, placeholder) {
+  const input = el("input", { value: macros[i][key] || "", placeholder: placeholder || "" });
+  input.oninput = () => { macros[i][key] = input.value; };
+  return field(i, key, labelText, input);
+}
+
+function select(i, key, labelText, options, onchange) {
+  const s = el("select");
+  for (const [value, name] of options) s.append(el("option", { value }, name));
+  s.value = macros[i][key] || "";
+  s.onchange = () => { macros[i][key] = s.value; if (onchange) onchange(); };
+  return field(i, key, labelText, s);
+}
+
+function renderMacros() {
+  const box = $("macros");
+  box.replaceChildren();
+  if (macros.length === 0) box.append(el("p", { className: "dim" }, "No macros yet."));
+  macros.forEach((m, i) => {
+    const kindFields = [];
+    if (m.kind === "program") kindFields.push(text(i, "path", "Program, file or folder (full path)", "C:\\Windows\\notepad.exe"), text(i, "args", "Arguments (optional)"));
+    if (m.kind === "url") kindFields.push(text(i, "url", "URL", "https://"));
+    if (m.kind === "keys") kindFields.push(text(i, "combo", "Keys", "Ctrl+Shift+M"));
+    if (m.kind === "audioOutput") {
+      const names = [...state.audioOutputs];
+      if (m.deviceName && !names.includes(m.deviceName)) names.push(m.deviceName);
+      kindFields.push(select(i, "deviceName", "Output device", [["", "Pick an output…"], ...names.map(n => [n, n])]));
+    }
+    const tools = el("div", { className: "tools" });
+    const move = (label, d) => {
+      const b = el("button", { title: label, ariaLabel: label }, d < 0 ? "↑" : "↓");
+      b.disabled = i + d < 0 || i + d >= macros.length;
+      b.onclick = () => { [macros[i], macros[i + d]] = [macros[i + d], macros[i]]; errors = {}; renderMacros(); };
+      return b;
+    };
+    const del = el("button", { className: "danger" }, "Delete");
+    del.onclick = () => { macros.splice(i, 1); errors = {}; renderMacros(); };
+    tools.append(move("Move up", -1), move("Move down", 1), del);
+    box.append(el("div", { className: "macro" },
+      el("div", { className: "grid" },
+        text(i, "name", "Name"),
+        select(i, "icon", "Icon", ICONS.map(n => [n, n])),
+        select(i, "kind", "Type", Object.entries(KINDS), renderMacros),
+        ...kindFields),
+      errors[i + ".id"] ? el("div", { className: "err" }, errors[i + ".id"]) : null,
+      tools));
+  });
+}
+
+function newId() { return [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+$("add").onclick = () => { macros.push({ id: newId(), name: "", icon: "app", kind: "program" }); renderMacros(); };
+
+$("save-macros").onclick = async () => {
+  // Send only the fields the chosen type uses.
+  const keep = { program: ["path", "args"], url: ["url"], keys: ["combo"], audioOutput: ["deviceName"] };
+  const body = macros.map(m => {
+    const o = { id: m.id, name: m.name, icon: m.icon, kind: m.kind };
+    for (const k of keep[m.kind] || []) if (m[k]) o[k] = m[k];
+    return o;
+  });
+  const r = await api("PUT", "macros", { macros: body });
+  errors = {};
+  if (r.status === 200) { flash("macros-status", "Saved", "ok"); load(); return; }
+  if (r.data && r.data.errors) for (const e of r.data.errors) errors[e.index + "." + e.field] = e.error;
+  renderMacros();
+  flash("macros-status", r.data && r.data.errors ? "Not saved: fix the fields in red" : "Not saved (" + r.status + ")", "err");
+};
+
+$("save-config").onclick = async () => {
+  const r = await api("PUT", "config", { pcName: $("pcName").value, usagePath: $("usagePath").value });
+  for (const k of ["pcName", "usagePath"]) $("err-" + k).textContent = (r.data && r.data.errors && r.data.errors[k]) || "";
+  if (r.status === 200) { flash("config-status", "Saved", "ok"); load(); }
+  else flash("config-status", "Not saved", "err");
+};
+
+async function hooks(action) {
+  flash("hooks-status", "…");
+  const r = await api("POST", "hooks/" + action);
+  if (r.data && r.data.ok) { flash("hooks-status", action === "install" ? "Installed" : "Removed", "ok"); load(); }
+  else flash("hooks-status", (r.data && r.data.error) || "Failed (" + r.status + ")", "err");
+}
+$("hooks-install").onclick = () => hooks("install");
+$("hooks-remove").onclick = () => hooks("remove");
+
+load();
+</script>
+</body>
+</html>
