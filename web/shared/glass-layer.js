@@ -1,0 +1,158 @@
+// Mounts the glass behind a grid of cells: one canvas drawing the wallpaper and a pane under each cell.
+// Without WebGL (or with look.solid) the host gets the class `solid` and the wallpaper as a CSS background.
+// Used by the panel and, later, by the editor's stage.
+import { Glass } from './glass.js';
+import { makeWallpaper } from './wallpapers.js';
+import { autoDim, percentile, relativeLuminance } from './look.js';
+
+const LUM_SCALE = 1 / 8;
+
+export function createGlassLayer(host, opts) {
+  const doc = host.ownerDocument;
+  const win = doc.defaultView;
+  const loadImage = opts.loadImage || (() => Promise.resolve(null));
+  let look = opts.look;
+  let glass = null;
+  let wall = null;      // the wallpaper at device resolution (canvas or image)
+  let lum = null;       // { w, h, values }: luminance of a 1/8 copy of the blurred wallpaper
+  let dims = {};        // pane rect -> L90, so a page change does not sort pixels again
+  let cells = [];
+  let wallKey = '';
+  let destroyed = false;
+
+  const canvas = doc.createElement('canvas');
+  canvas.className = 'glass';
+  host.insertBefore(canvas, host.firstChild);
+
+  const start = () => {
+    try { glass = new Glass(canvas, look.glass); } catch (e) { glass = null; }
+  };
+  const isSolid = () => look.solid || !glass;
+
+  function applyMode() {
+    host.classList.toggle('solid', isSolid());
+    let bg = '';
+    if (isSolid() && wall) {
+      try { bg = 'url("' + (wall.src || wall.toDataURL('image/jpeg', 0.9)) + '")'; } catch (e) { /* no wallpaper: black */ }
+    }
+    host.style.backgroundImage = bg;
+  }
+
+  // Auto dim needs pixels of the blurred wallpaper; read once per wallpaper or blur change.
+  function measure() {
+    lum = null;
+    dims = {};
+    const src = glass && glass.frost;
+    if (!src) return;
+    try {
+      const w = Math.max(1, Math.round(src.width * LUM_SCALE)), h = Math.max(1, Math.round(src.height * LUM_SCALE));
+      const c = doc.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(src, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data;
+      const values = new Float32Array(w * h);
+      for (let i = 0; i < values.length; i++) values[i] = relativeLuminance(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      lum = { w, h, values };
+    } catch (e) { lum = null; /* no pixel access: the dim setting applies as is */ }
+  }
+
+  function paneDim(p) {
+    const setting = look.glass.dim;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!lum || !cw || !ch) return setting;
+    const key = [p.x, p.y, p.w, p.h, cw, ch].map(Math.round).join(',');
+    if (!(key in dims)) dims[key] = l90(p, cw, ch);
+    return autoDim(setting, dims[key]);
+  }
+
+  function l90(p, cw, ch) {
+    const x0 = Math.max(0, Math.floor(p.x / cw * lum.w)), x1 = Math.min(lum.w, Math.ceil((p.x + p.w) / cw * lum.w));
+    const y0 = Math.max(0, Math.floor(p.y / ch * lum.h)), y1 = Math.min(lum.h, Math.ceil((p.y + p.h) / ch * lum.h));
+    const under = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) under.push(lum.values[y * lum.w + x]);
+    return percentile(under, 0.9);
+  }
+
+  function upload() {
+    if (!glass || !wall) return;
+    glass.setWallpaper(wall);
+    measure();
+  }
+
+  function loadWallpaper() {
+    const wp = look.wallpaper;
+    wallKey = JSON.stringify(wp);
+    const key = wallKey;
+    // Drawn at the host's device resolution.
+    const generate = (name, seed) => {
+      const dpr = win.devicePixelRatio || 1;
+      return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed);
+    };
+    // An image without a stored file falls back to the default generated wallpaper.
+    const pending = wp.kind === 'image'
+      ? loadImage().then((img) => img || generate('strands', 7))
+      : Promise.resolve().then(() => generate(wp.name, wp.seed));
+    return pending.then((w) => {
+      if (destroyed || key !== wallKey) return;
+      wall = w;
+      upload();
+      applyMode();
+      redraw(cells);
+    }).catch(() => { /* no wallpaper: the panes stay on black */ });
+  }
+
+  function redraw(cellEls) {
+    cells = cellEls || [];
+    if (destroyed || isSolid() || !wall) return;
+    const dpr = win.devicePixelRatio || 1;
+    const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+    if (!W || !H) return;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const base = canvas.getBoundingClientRect();
+    // shortcut: every cell is a pane; Task 4 skips cells whose widget manifest says "glass": false.
+    const panes = cells.map((el) => {
+      const r = el.getBoundingClientRect();
+      const p = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height,
+        r: Math.min(parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0, r.width / 2, r.height / 2) };
+      p.dim = paneDim(p);
+      return p;
+    }).filter((p) => p.w > 0 && p.h > 0);
+    glass.draw(panes);
+  }
+
+  function setLook(next) {
+    const reblur = next.glass.blur !== look.glass.blur || next.glass.saturation !== look.glass.saturation;
+    look = next;
+    if (glass) {
+      glass.setOptions(look.glass);
+      if (reblur) measure();
+    }
+    applyMode();
+    if (JSON.stringify(look.wallpaper) !== wallKey) loadWallpaper();
+    else redraw(cells);
+  }
+
+  // The GPU may drop the context (driver reset, hours on): rebuild everything once it comes back.
+  const onLost = (e) => { e.preventDefault(); };
+  const onRestored = () => { start(); upload(); applyMode(); redraw(cells); };
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
+
+  start();
+  applyMode();
+  loadWallpaper();
+
+  return {
+    redraw,
+    setLook,
+    destroy() {
+      destroyed = true;
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+      host.removeChild(canvas);
+      host.classList.remove('solid');
+      host.style.backgroundImage = '';
+    },
+  };
+}

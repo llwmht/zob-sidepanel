@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseLayout, GRID } from '../../web/panel/layout.js';
+import { DEFAULT_LOOK } from '../../web/shared/look.js';
 
 const widget = (over = {}) => ({ id: 'w1', type: 'clock', x: 0, y: 0, w: 4, h: 2, ...over });
 const doc = (pages) => JSON.stringify({ schema: 1, pages });
@@ -109,4 +110,32 @@ test('spotify client id is kept when well formed', () => {
   assert.equal(id({ clientId: 'bad id!' }), '');
   assert.equal(id({ clientId: 42 }), '');
   assert.equal(id({ clientId: 'a'.repeat(65) }), '');
+});
+
+test('missingLookGetsDefaults', () => {
+  const page = [{ id: 'p1', widgets: [widget()] }];
+  assert.deepEqual(parseLayout(doc(page)).layout.settings.look, DEFAULT_LOOK);
+  const withJunk = JSON.stringify({ schema: 1, pages: page, settings: { look: 'nope' } });
+  assert.deepEqual(parseLayout(withJunk).layout.settings.look, DEFAULT_LOOK);
+});
+
+test('junkLookClamped', () => {
+  const page = [{ id: 'p1', widgets: [widget()] }];
+  const look = { wallpaper: { kind: 'image', name: 'nope', seed: -3 },
+    glass: { preset: 'weird', refraction: 9, dim: -1, edge: 'x', blur: Infinity }, solid: 'yes' };
+  const { layout, error } = parseLayout(JSON.stringify({ schema: 1, pages: page, settings: { look } }));
+  assert.equal(error, null);
+  const got = layout.settings.look;
+  assert.deepEqual(got.wallpaper, { kind: 'image', name: 'strands', seed: 7 });
+  assert.equal(got.glass.refraction, 3);
+  assert.equal(got.glass.dim, 0);
+  assert.equal(got.glass.edge, 32);
+  assert.equal(got.glass.blur, 0.8);
+  assert.equal(got.glass.preset, 'custom');
+  assert.equal(got.solid, false);
+});
+
+test('default layout carries the default look', () => {
+  const text = readFileSync(new URL('../../web/panel/default-layout.json', import.meta.url), 'utf8');
+  assert.deepEqual(JSON.parse(text).settings.look, DEFAULT_LOOK);
 });

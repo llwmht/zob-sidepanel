@@ -9,7 +9,12 @@
   <script type="module" src="panel.js"></script>
 </head>
 <body>
-  <div id="pages"></div>
+  <!-- Burn-in guard moves the whole stage: wallpaper, glass, pages and page control together. -->
+  <div id="stage">
+    <div id="glass-host"></div>
+    <div id="pages"></div>
+    <div id="dots" hidden></div>
+  </div>
   <div class="edge left" data-dir="prev"></div>
   <div class="edge right" data-dir="next"></div>
   <div id="banner" hidden></div>

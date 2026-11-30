@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTime, isNight, burnInOffset } from '../../web/panel/night.js';
+import { DEFAULT_LOOK } from '../../web/shared/look.js';
 import { parseLayout } from '../../web/panel/layout.js';
 
 const at = (h, m) => new Date(2026, 10, 26, h, m);
@@ -46,17 +47,17 @@ const base = (settings) => JSON.stringify({ schema: 1, settings, pages: [{ id: '
 
 test('settings defaults', () => {
   const s = parseLayout(base(undefined)).layout.settings;
-  assert.deepEqual(s, { night: { enabled: false, from: '00:00', to: '08:00', mode: 'dim' }, burnInGuard: true, spotify: { clientId: '' } });
+  assert.deepEqual(s, { night: { enabled: false, from: '00:00', to: '08:00', mode: 'dim' }, burnInGuard: true, spotify: { clientId: '' }, look: DEFAULT_LOOK });
 });
 
 test('valid settings are kept', () => {
   const s = parseLayout(base({ night: { enabled: true, from: '22:30', to: '06:45', mode: 'off' }, burnInGuard: false })).layout.settings;
-  assert.deepEqual(s, { night: { enabled: true, from: '22:30', to: '06:45', mode: 'off' }, burnInGuard: false, spotify: { clientId: '' } });
+  assert.deepEqual(s, { night: { enabled: true, from: '22:30', to: '06:45', mode: 'off' }, burnInGuard: false, spotify: { clientId: '' }, look: DEFAULT_LOOK });
 });
 
 test('malformed settings fall back to defaults without rejecting the layout', () => {
   const r = parseLayout(base({ night: { enabled: 'yes', from: '25:00', to: 7, mode: 'nap' }, burnInGuard: 'no' }));
   assert.equal(r.error, null);
-  assert.deepEqual(r.layout.settings, { night: { enabled: false, from: '00:00', to: '08:00', mode: 'dim' }, burnInGuard: true, spotify: { clientId: '' } });
+  assert.deepEqual(r.layout.settings, { night: { enabled: false, from: '00:00', to: '08:00', mode: 'dim' }, burnInGuard: true, spotify: { clientId: '' }, look: DEFAULT_LOOK });
   assert.equal(parseLayout(base({ night: 'yes' })).layout.settings.night.enabled, false);
 });

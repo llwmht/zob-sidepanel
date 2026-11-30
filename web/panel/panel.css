@@ -8,8 +8,10 @@ html, body {
   user-select: none;
 }
 
-/* top/right/bottom/left rather than inset: inset needs Chromium 87, the minimum is 80. */
-#pages { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+/* Stage: wallpaper and glass, then pages, then the page control. The burn-in guard moves the stage. */
+#stage { position: fixed; inset: 0; }
+#glass-host, #pages { position: absolute; inset: 0; }
+canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .page {
   position: absolute;
@@ -20,20 +22,48 @@ html, body {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  gap: 1.2vmin;
-  padding: 1.2vmin;
+  gap: 2vmin;
+  padding: 2vmin 2vmin 5.2vmin;
   box-sizing: border-box;
   visibility: hidden;
+  opacity: 0;
 }
-.page.current { visibility: visible; }
+/* The incoming page fades in while the glass redraws once for its panes; the outgoing one goes at once. */
+.page.current { visibility: visible; opacity: 1; transition: opacity 0.3s; }
+@media (prefers-reduced-motion: reduce) { .page.current { transition: none; } }
 
 .cell {
   position: relative;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: 1.6vmin;
+  border-radius: 3.4vmin;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .45), 0 0 12px rgba(0, 0, 0, .25);
 }
+/* The glass under the cell is the widget's background. */
+.cell .w { background: transparent; }
+
+/* Solid (Reduce Transparency, or no WebGL): wallpaper dimmed to 35 %, opaque panes, no canvas. */
+#glass-host.solid { background-size: cover; background-position: center; filter: brightness(.35); }
+#glass-host.solid canvas.glass { display: none; }
+#glass-host.solid ~ #pages .cell, #glass-host.solid ~ #dots { background: #1c1c1e; text-shadow: none; }
+
+/* Page control: a small glass capsule with one dot per page. */
+#dots {
+  position: absolute;
+  left: 50%;
+  bottom: 1.1vmin;
+  transform: translateX(-50%);
+  height: 3.2vmin;
+  padding: 0 1.4vmin;
+  border-radius: 1.6vmin;
+  display: flex;
+  gap: 1.1vmin;
+  align-items: center;
+}
+#dots[hidden] { display: none; }
+#dots i { width: 1vmin; height: 1vmin; border-radius: 50%; background: rgba(235, 235, 245, .42); }
+#dots i.on { background: #fff; }
 
 .cell-error {
   display: flex;
@@ -69,4 +99,4 @@ html, body {
 #night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #000; display: flex; align-items: center; justify-content: center; }
 #night[hidden] { display: none; }
 #night-clock { color: #2e2e2e; font-size: 24vmin; font-weight: 200; font-variant-numeric: tabular-nums; }
-#pages, #night-clock { transition: transform 2s; }
+#stage, #night-clock { transition: transform 2s; }
