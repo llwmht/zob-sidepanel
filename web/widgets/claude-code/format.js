@@ -1,0 +1,40 @@
+// Pure helpers for the Claude Code widget (tested in tests/web/claude-code.test.js).
+// Times from the agent are ISO 8601 UTC strings; they are shown in the tablet's local time.
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_MS = 24 * 3600 * 1000;
+const STALE_MS = 10 * 60 * 1000;
+
+/** Milliseconds → "<1 min", "3 min", "2 h". */
+export function formatAge(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000);
+  if (min < 1) return '<1 min';
+  return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h';
+}
+
+/** One session row: dot colour class, project, state text (+ detail for a permission), age. */
+export function sessionLine(s, now) {
+  const text = s.state === 'permission' ? 'permission: ' + (s.tool || 'tool')
+    : s.state === 'waiting' ? 'waiting for you' : 'working…';
+  return {
+    dot: s.state === 'permission' || s.state === 'waiting' ? s.state : 'working',
+    title: s.project,
+    text,
+    detail: s.state === 'permission' && s.detail ? s.detail : '',
+    age: formatAge(now - Date.parse(s.since)),
+  };
+}
+
+/** A usage window {percent, resetsAt, stale?} → bar data; "resets 16:40", or "resets Mon" when over 24 h away. */
+export function usageBar(u, now = Date.now()) {
+  const at = new Date(u.resetsAt);
+  const label = at.getTime() - now > DAY_MS
+    ? 'resets ' + DAYS[at.getDay()]
+    : 'resets ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
+  return { percent: Math.max(0, Math.min(100, Math.round(u.percent))), label, stale: !!u.stale };
+}
+
+/** The usage snapshot is stale when the agent says so or its file is older than 10 minutes. */
+export function usageStale(usage, now) {
+  return usage.stale === true || now - Date.parse(usage.updatedAt) > STALE_MS;
+}

@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sessionLine, usageBar, usageStale, formatAge } from '../../web/widgets/claude-code/format.js';
+
+const NOW = Date.parse('2026-11-30T12:00:00Z');
+const ago = (s) => new Date(NOW - s * 1000).toISOString();
+
+test('sessionLine states', () => {
+  assert.deepEqual(sessionLine({ project: 'zob', state: 'permission', tool: 'Bash', detail: 'git push', since: ago(180) }, NOW),
+    { dot: 'permission', title: 'zob', text: 'permission: Bash', detail: 'git push', age: '3 min' });
+  assert.deepEqual(sessionLine({ project: 'a', state: 'waiting', since: ago(10) }, NOW),
+    { dot: 'waiting', title: 'a', text: 'waiting for you', detail: '', age: '<1 min' });
+  assert.equal(sessionLine({ project: 'a', state: 'working', since: ago(7500) }, NOW).text, 'working…');
+});
+
+test('ages', () => {
+  assert.equal(formatAge(59000), '<1 min');
+  assert.equal(formatAge(180000), '3 min');
+  assert.equal(formatAge(125 * 60000), '2 h');
+});
+
+test('usageBar labels and stale', () => {
+  const at = (iso) => ({ percent: 42.4, resetsAt: iso });
+  const soon = new Date(NOW + 3600000);
+  const hhmm = String(soon.getHours()).padStart(2, '0') + ':' + String(soon.getMinutes()).padStart(2, '0');
+  assert.deepEqual(usageBar(at(soon.toISOString()), NOW), { percent: 42, label: 'resets ' + hhmm, stale: false });
+  const far = new Date(NOW + 3 * 86400000);
+  assert.equal(usageBar(at(far.toISOString()), NOW).label, 'resets ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][far.getDay()]);
+  assert.equal(usageBar({ ...at(soon.toISOString()), stale: true }, NOW).stale, true);
+});
+
+test('usageStale', () => {
+  assert.equal(usageStale({ updatedAt: ago(60) }, NOW), false);
+  assert.equal(usageStale({ updatedAt: ago(700) }, NOW), true);
+  assert.equal(usageStale({ updatedAt: ago(1), stale: true }, NOW), true);
+});

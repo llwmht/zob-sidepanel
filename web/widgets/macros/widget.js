@@ -1,0 +1,144 @@
+// Macros: a grid of the selected PC's macros. `confirm` ones need a 1 s hold (a ring fills).
+// Data and actions go through the app (`pc.state`, `pc.action`, docs/bridge.md).
+import { fitText } from '../fit.js';
+import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
+
+const POLL_MS = 5000;
+const HOLD_MS = 1000;
+const FLASH_MS = 3000;
+
+// Icon names the agent sends -> plain glyphs (no assets). Unknown names get the generic one.
+const GLYPHS = {
+  app: '▣', web: '🌐', keys: '⌨', lock: '🔒', moon: '☾', restart: '↻', power: '⏻',
+  screen: '🖵', mic: '🎤', speaker: '🔊', folder: '📁', music: '♪', star: '★',
+};
+const GENERIC = '●';
+
+/** Hold progress 0..1 and whether the hold is long enough to fire. */
+export function holdState(startedAt, now) {
+  const progress = Math.min(1, Math.max(0, (now - startedAt) / HOLD_MS));
+  return { progress, fire: now - startedAt >= HOLD_MS };
+}
+
+export function glyph(icon) {
+  return Object.prototype.hasOwnProperty.call(GLYPHS, icon) ? GLYPHS[icon] : GENERIC;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+export function mount(cell, ctx) {
+  const root = el('div', 'w mac');
+  cell.appendChild(root);
+  const unfit = fitText(cell, root, 0.07);
+  const message = el('div', 'mac-message w-muted', 'Loading…');
+  const grid = el('div', 'mac-grid');
+  const note = el('div', 'mac-note');
+  root.append(message, grid, note);
+
+  let stop = () => {};
+  let key = null; // the macros list the grid was built from
+  let micBtn = null;
+  let flashTimer = null;
+  let cancelHold = null;
+
+  const flash = (text, bad) => {
+    note.textContent = text;
+    note.classList.toggle('mac-bad', !!bad);
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { note.textContent = ''; }, FLASH_MS);
+  };
+
+  const run = async (m) => {
+    try {
+      const r = await ctx.bridge.call('pc.action', { type: 'macro', id: m.id });
+      if (r && r.ok) flash('✓'); else flash((r && r.error) || 'Failed', true);
+    } catch (e) {
+      flash(e && e.message ? e.message : String(e), true);
+    }
+    stop.now();
+  };
+
+  // Pointer events cover mouse, touch and pen on Chrome 101; touch events are a fallback and the
+  // `holding` flag keeps one press from starting twice.
+  const attachHold = (b, m) => {
+    let startedAt = 0;
+    let raf = 0;
+    let holding = false;
+    const end = () => {
+      if (!holding) return;
+      holding = false;
+      cancelAnimationFrame(raf);
+      b.classList.remove('mac-holding');
+      b.style.setProperty('--p', '0');
+      cancelHold = null;
+    };
+    const frame = () => {
+      const h = holdState(startedAt, Date.now());
+      b.style.setProperty('--p', String(h.progress));
+      if (h.fire) { end(); run(m); return; }
+      raf = requestAnimationFrame(frame);
+    };
+    const start = (e) => {
+      if (holding) return;
+      e.preventDefault();
+      holding = true;
+      startedAt = Date.now();
+      b.classList.add('mac-holding');
+      cancelHold = end;
+      raf = requestAnimationFrame(frame);
+    };
+    b.addEventListener('pointerdown', start);
+    b.addEventListener('touchstart', start, { passive: false });
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'touchend', 'touchcancel', 'keyup']) b.addEventListener(t, end);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) start(e); });
+  };
+
+  const build = (macros) => {
+    if (cancelHold) cancelHold();
+    grid.textContent = '';
+    micBtn = null;
+    for (const m of macros) {
+      const b = el('button', 'mac-btn' + (m.confirm ? ' mac-confirm' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-label', m.name + (m.confirm ? ' (hold to run)' : ''));
+      b.append(el('span', 'mac-icon', glyph(m.icon)), el('span', 'mac-name', m.name));
+      if (m.confirm) attachHold(b, m);
+      else b.addEventListener('click', () => run(m));
+      if (m.kind === 'micToggle') micBtn = b;
+      grid.appendChild(b);
+    }
+  };
+
+  const render = (state) => {
+    const v = pcView(state);
+    const macros = v.kind === 'ok' ? state.macros || [] : [];
+    message.hidden = macros.length > 0;
+    message.textContent = v.kind !== 'ok' ? v.message : 'No macros on this computer';
+    // Rebuilt only when the list changes, so a poll never cancels a hold in progress.
+    const next = JSON.stringify(macros);
+    if (next !== key) { key = next; build(macros); }
+    if (micBtn) micBtn.classList.toggle('mac-muted', !!(state.mic && state.mic.muted));
+  };
+
+  stop = pollWhileActive(ctx, POLL_MS, async () => {
+    try {
+      render(await ctx.bridge.call('pc.state'));
+    } catch (e) {
+      if (isBridgeUnavailable(e)) {
+        // Editor preview in a desktop browser: no app, so a placeholder.
+        stop();
+        root.textContent = '';
+        root.appendChild(el('div', 'w-muted', 'Macros (show on the device)'));
+        return;
+      }
+      render({ online: false, error: 'PC unavailable' });
+    }
+  });
+  return () => { stop(); if (cancelHold) cancelHold(); clearTimeout(flashTimer); unfit(); };
+}

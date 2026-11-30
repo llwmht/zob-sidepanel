@@ -81,3 +81,50 @@
 .cmp-on { background: #3ccf7a; }
 .cmp-off { background: #8a8a8a; }
 .cmp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Claude Code */
+.cc { display: flex; flex-direction: column; gap: 0.6em; }
+.cc-message { text-align: center; padding: 1em 0; }
+.cc-message[hidden], .cc-bars:empty { display: none; }
+.cc-bars { display: flex; flex-direction: column; gap: 0.4em; }
+.cc-bar { display: flex; align-items: center; gap: 0.5em; }
+.cc-name { width: 3.2em; }
+.cc-track { flex: 1; height: 0.5em; background: #2a2a2a; border-radius: 999px; overflow: hidden; }
+.cc-fill { height: 100%; background: #d97757; }
+.cc-pct { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.cc-reset { min-width: 5.5em; font-size: 0.8em; text-align: right; }
+.cc-stale { opacity: 0.45; }
+.cc-list { display: flex; flex-direction: column; gap: 0.5em; overflow: hidden; }
+.cc-row { display: flex; align-items: flex-start; gap: 0.6em; }
+.cc-dot { flex: none; width: 0.8em; height: 0.8em; margin-top: 0.3em; border-radius: 50%; }
+.cc-permission { background: #ff5a4e; box-shadow: 0 0 0.6em #ff5a4e; }
+.cc-waiting { background: #ffb35e; box-shadow: 0 0 0.6em #ffb35e; }
+.cc-working { background: #4a6a4a; }
+.cc-mid { flex: 1; min-width: 0; }
+.cc-head { display: flex; gap: 0.6em; align-items: baseline; }
+.cc-project { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-state { font-size: 0.85em; white-space: nowrap; }
+.cc-st-permission { color: #ff5a4e; }
+.cc-st-waiting { color: #ffb35e; }
+.cc-st-working { color: #8a8a8a; }
+.cc-detail { font-size: 0.75em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-age { flex: none; font-size: 0.8em; }
+
+/* PC now playing (reuses the sp- layout) */
+.pm-app { font-size: 0.8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm .sp-btn:disabled { opacity: 0.35; }
+
+/* Macros */
+.mac { display: flex; flex-direction: column; gap: 0.5em; }
+.mac-message { text-align: center; padding: 1em 0; }
+.mac-message[hidden] { display: none; }
+.mac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5em, 1fr)); gap: 0.5em; }
+.mac-btn { --p: 0; position: relative; font: inherit; color: inherit; background: #1d1d1d; border: 0; border-radius: 0.5em; padding: 0.6em 0.3em; display: flex; flex-direction: column; align-items: center; gap: 0.2em; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mac-icon { font-size: 1.6em; line-height: 1.1; }
+.mac-name { font-size: 0.8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mac-confirm { outline: 1px dashed #5a4a2a; }
+.mac-confirm::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 3px; background: conic-gradient(#ffb35e calc(var(--p) * 360deg), transparent 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.mac-holding { background: #2a2418; }
+.mac-muted { background: #8a1f1f; }
+.mac-note { min-height: 1.2em; text-align: center; color: #1ed760; }
+.mac-note.mac-bad { color: #ffb35e; }
