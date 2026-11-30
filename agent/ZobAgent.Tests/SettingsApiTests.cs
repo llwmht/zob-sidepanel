@@ -13,6 +13,7 @@ public class SettingsApiTests : IDisposable
     readonly DeviceStore devices;
     readonly LoopbackServer server;
     readonly HttpClient http;
+    readonly List<string> logged = [];
     AgentConfig config = new(new string('a', 32), "TEST-PC", 8771, @"C:\x\zob-usage.json");
 
     public SettingsApiTests()
@@ -21,7 +22,7 @@ public class SettingsApiTests : IDisposable
         devices = new DeviceStore(Path.Combine(dir, "devices.json"));
         var api = new SettingsApi(Secret, macros, devices, () => config, c => config = c,
             claudeSettingsPath: Path.Combine(dir, "claude-settings.json"), installPath: Path.Combine(dir, "zob-agent.exe"),
-            installed: false, admin: false, cpuTempC: () => null, audioOutputs: () => ["Speakers"]);
+            installed: false, admin: false, cpuTempC: () => null, audioOutputs: () => ["Speakers"], log: logged.Add);
         server = LoopbackServer.Start(0, "hook-secret", Path.Combine(dir, "hook.secret"), new SessionTracker(() => DateTime.UtcNow), api.Map);
         http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{server.Port}") };
     }
@@ -138,5 +139,21 @@ public class SettingsApiTests : IDisposable
 
         var state = JsonNode.Parse(await (await Send(HttpMethod.Get, "/settings/api/state", Secret)).Content.ReadAsStringAsync())!;
         Assert.Equal("tablet B", (string)Assert.Single(state["devices"]!.AsArray())!["name"]!);
+        Assert.Contains(logged, l => l.EndsWith("device revoked: tablet A"));
+    }
+
+    [Fact]
+    public async Task HooksInstallRefusedUntilTheAgentIsInstalled()
+    {
+        var claude = Path.Combine(dir, "claude-settings.json");
+        var r = JsonNode.Parse(await (await Send(HttpMethod.Post, "/settings/api/hooks/install", Secret)).Content.ReadAsStringAsync())!;
+        Assert.False((bool)r["ok"]!);
+        Assert.Contains("Install the agent first", (string)r["error"]!);
+        Assert.False(File.Exists(claude));
+
+        File.WriteAllText(Path.Combine(dir, "zob-agent.exe"), "");
+        r = JsonNode.Parse(await (await Send(HttpMethod.Post, "/settings/api/hooks/install", Secret)).Content.ReadAsStringAsync())!;
+        Assert.True((bool)r["ok"]!);
+        Assert.True(HooksInstaller.IsInstalled(claude));
     }
 }

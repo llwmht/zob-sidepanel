@@ -27,13 +27,17 @@ public sealed class LanServer
     public int Port { get; private set; }
 
     // bind: production listens on every interface; tests pass loopback (and cfg.Port 0 for a free port).
+    // log gets one line per pairing attempt: device name and address, never the code or the token.
     public static LanServer Start(AgentConfig cfg, X509Certificate2 cert, PairingWindow window, DeviceStore devices,
-        ISnapshotSource snapshots, IActionHandler actions, ICoverSource covers, IPAddress? bind = null)
+        ISnapshotSource snapshots, IActionHandler actions, ICoverSource covers, IPAddress? bind = null, Action<string>? log = null)
     {
         var s = new LanServer();
-        s.Run(cfg, cert, window, devices, snapshots, actions, covers, bind ?? IPAddress.Any);
+        s.Run(cfg, cert, window, devices, snapshots, actions, covers, bind ?? IPAddress.Any, log ?? (_ => { }));
         return s;
     }
+
+    /// <summary>Control characters replaced, so a name sent over the LAN cannot forge log lines.</summary>
+    internal static string Printable(string s) => string.Concat(s.Select(ch => char.IsControl(ch) ? '?' : ch));
 
     static bool IsAdmin
     {
@@ -58,7 +62,7 @@ public sealed class LanServer
     }
 
     void Run(AgentConfig cfg, X509Certificate2 cert, PairingWindow window, DeviceStore devices,
-        ISnapshotSource snapshots, IActionHandler actions, ICoverSource covers, IPAddress bind)
+        ISnapshotSource snapshots, IActionHandler actions, ICoverSource covers, IPAddress bind, Action<string> log)
     {
         var b = WebApplication.CreateSlimBuilder();
         b.Logging.ClearProviders();
@@ -92,16 +96,20 @@ public sealed class LanServer
 
         a.MapPost("/pair", async (HttpContext c) =>
         {
-            if (window.Nonce == null) return Results.NotFound();
+            var ip = c.Connection.RemoteIpAddress?.ToString();
+            void Log(string what) => log($"{DateTime.Now:o} pairing: {what}");
+            var closed = $"attempt from {ip} while the window is closed";
+            if (window.Nonce == null) { Log(closed); return Results.NotFound(); }
             if (await ReadObject(c) is not { } body) return Results.Empty;
             if (body["code"] is not JsonValue cv || !cv.TryGetValue<string>(out var code) ||
                 body["deviceName"] is not JsonValue nv || !nv.TryGetValue<string>(out var dev) ||
                 dev.Length is 0 or > 64) return Results.BadRequest();
             switch (window.TryPair(code))
             {
-                case PairResult.Closed: return Results.NotFound();
-                case PairResult.Wrong: return Results.Json(new { error = "Wrong code" }, statusCode: 403);
+                case PairResult.Closed: Log(closed); return Results.NotFound();
+                case PairResult.Wrong: Log($"wrong code from {Printable(dev)} at {ip}"); return Results.Json(new { error = "Wrong code" }, statusCode: 403);
             }
+            Log($"paired {Printable(dev)} from {ip}");
             return Results.Json(new { token = devices.Add(dev), agentId = cfg.AgentId, name = cfg.PcName });
         });
 

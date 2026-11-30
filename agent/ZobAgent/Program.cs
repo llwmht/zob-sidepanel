@@ -122,7 +122,7 @@ sealed class Agent : IDisposable
 
         var settings = new SettingsApi(settingsSecret, Macros, Devices, () => cfg, ApplyConfig,
             claudeSettingsPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json"),
-            installPath: AgentPaths.InstallPath, installed: Installed, admin: Admin, cpuTempC: CpuTempC, audioOutputs: () => outputs.List().Select(o => o.Name).ToList());
+            installPath: AgentPaths.InstallPath, installed: Installed, admin: Admin, cpuTempC: CpuTempC, audioOutputs: () => outputs.List().Select(o => o.Name).ToList(), log: Log);
         var controlSecret = NewSecret();
         try
         {
@@ -161,7 +161,7 @@ sealed class Agent : IDisposable
             snapshot = new AgentSnapshot(stats, media, audio, tracker, new UsageReader(cfg.UsagePath, () => DateTime.UtcNow), Macros);
             try
             {
-                lan = LanServer.Start(cfg, cert, Window, Devices, snapshot, actions, media);
+                lan = LanServer.Start(cfg, cert, Window, Devices, snapshot, actions, media, log: Log);
                 LanError = null;
             }
             catch (Exception e)

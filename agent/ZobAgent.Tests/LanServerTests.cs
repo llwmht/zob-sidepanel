@@ -27,13 +27,14 @@ public class LanServerTests : IDisposable
     readonly X509Certificate2 cert;
     readonly LanServer server;
     readonly HttpClient http;
+    readonly System.Collections.Concurrent.ConcurrentQueue<string> logged = new();
 
     public LanServerTests()
     {
         devices = new DeviceStore(Path.Combine(dir, "devices.json"));
         cert = CertStore.LoadOrCreate(dir);
         var cfg = new AgentConfig(new string('a', 32), "TEST-PC", 0);
-        server = LanServer.Start(cfg, cert, window, devices, fakes, fakes, fakes, IPAddress.Loopback);
+        server = LanServer.Start(cfg, cert, window, devices, fakes, fakes, fakes, IPAddress.Loopback, logged.Enqueue);
         http = new HttpClient(new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, _, _, _) => true })
         { BaseAddress = new Uri($"https://127.0.0.1:{server.Port}") };
     }
@@ -110,6 +111,10 @@ public class LanServerTests : IDisposable
         var s = await http.SendAsync(Req(HttpMethod.Get, "/state", (string)o["token"]!));
         Assert.Equal(HttpStatusCode.OK, s.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/pair")).StatusCode); // window closed after success
+        var line = Assert.Single(logged);
+        Assert.EndsWith("pairing: paired Tab from 127.0.0.1", line);
+        Assert.DoesNotContain(code, line);
+        Assert.DoesNotContain((string)o["token"]!, line);
     }
 
     [Fact]
@@ -119,11 +124,25 @@ public class LanServerTests : IDisposable
         var r = await http.PostAsync("/pair", Json("{\"code\":\"AAAAA-AAAAA\",\"deviceName\":\"Tab\"}"));
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
         Assert.Equal("Wrong code", (string)JsonNode.Parse(await r.Content.ReadAsStringAsync())!["error"]!);
+        var line = Assert.Single(logged);
+        Assert.EndsWith("pairing: wrong code from Tab at 127.0.0.1", line);
+        Assert.DoesNotContain("AAAAA", line);
     }
 
     [Fact]
-    public async Task PairPostIs404WhenClosed() =>
+    public async Task PairLogKeepsTheDeviceNameOnOneLine()
+    {
+        window.Open(cert.RawData);
+        await http.PostAsync("/pair", Json("{\"code\":\"AAAAA-AAAAA\",\"deviceName\":\"Tab\\nfake line\"}"));
+        Assert.EndsWith("wrong code from Tab?fake line at 127.0.0.1", Assert.Single(logged));
+    }
+
+    [Fact]
+    public async Task PairPostIs404WhenClosed()
+    {
         Assert.Equal(HttpStatusCode.NotFound, (await http.PostAsync("/pair", Json("{\"code\":\"x\",\"deviceName\":\"Tab\"}"))).StatusCode);
+        Assert.EndsWith("pairing: attempt from 127.0.0.1 while the window is closed", Assert.Single(logged));
+    }
 
     [Fact]
     public async Task ActionPassesDeviceName()
