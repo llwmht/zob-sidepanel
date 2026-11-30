@@ -11,7 +11,7 @@ namespace ZobAgent;
 /// per-run secret: `?s=` (the URL the tray opens) or the X-Zob-Settings header (the page's own calls).</summary>
 public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore devices,
     Func<AgentConfig> config, Action<AgentConfig> saveConfig, string claudeSettingsPath, string installPath,
-    bool installed, bool admin, Func<double?> cpuTempC, Func<IReadOnlyList<string>> audioOutputs)
+    bool installed, bool admin, Func<double?> cpuTempC, Func<IReadOnlyList<string>> audioOutputs, Action<string>? log = null)
 {
     public const string SecretHeader = "X-Zob-Settings";
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
@@ -47,8 +47,17 @@ public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore de
         g.MapGet("/api/state", State);
         g.MapPut("/api/macros", PutMacros);
         g.MapPut("/api/config", PutConfig);
-        g.MapDelete("/api/devices/{id}", (string id) => { devices.Revoke(id); return Results.Json(new { ok = true }); });
-        g.MapPost("/api/hooks/install", () => Result(HooksInstaller.Install(claudeSettingsPath, installPath)));
+        g.MapDelete("/api/devices/{id}", (string id) =>
+        {
+            var name = devices.List().FirstOrDefault(d => d.Id == id)?.Name;
+            devices.Revoke(id);
+            if (name != null) log?.Invoke($"{DateTime.Now:o} device revoked: {LanServer.Printable(name)}");
+            return Results.Json(new { ok = true });
+        });
+        // The hooks run the installed exe: without it every Claude Code event would run a missing file.
+        g.MapPost("/api/hooks/install", () => File.Exists(installPath)
+            ? Result(HooksInstaller.Install(claudeSettingsPath, installPath))
+            : Result(new InstallResult(false, $"Install the agent first (tray menu, Install): the hooks run {installPath}.")));
         g.MapPost("/api/hooks/remove", () => Result(HooksInstaller.Remove(claudeSettingsPath)));
     }
 

@@ -123,7 +123,9 @@ The settings page backs up `~/.claude/settings.json` (to `settings.json.zob-back
 group per event, leaving every other entry alone: `SessionStart`, `UserPromptSubmit`, `PreToolUse`,
 `PostToolUse`, `PermissionRequest`, `Notification`, `Stop`, `SessionEnd`. The command is
 `"C:/Program Files/zob-sidepanel-agent/zob-agent.exe" hook` with a 2 s timeout. Our entries are recognised
-by that command, so **Remove hooks** takes out only them.
+by that command, so **Remove hooks** takes out only them. **Install Claude Code hooks** is refused until the
+agent is installed at that path. To remove the agent, choose **Remove hooks** first, then delete it:
+otherwise every Claude Code event runs a missing file.
 
 `zob-agent.exe hook` reads the payload from stdin, posts it to the running agent on `127.0.0.1:8772/hook`
 (secret in `hook.secret`, 1 s budget), prints nothing and always exits 0, also when the agent is not
@@ -155,8 +157,8 @@ widget shows no usage bars and the session list still works.
 
 `%APPDATA%\zob-sidepanel-agent\`: `config.json` (agent id, PC name, port, usage path), `macros.json`,
 `devices.json` (paired tablets: name, token hash, date), the certificate and its DPAPI-protected key,
-`hook.secret`, `control.secret`, and `agent.log` (macro runs, refusals, pairing attempts; one old file
-`agent.log.1` is kept).
+`hook.secret`, `control.secret`, and `agent.log` (macro runs, refusals, pairing attempts with the device
+name and address but never the code or token, device revokes; one old file `agent.log.1` is kept).
 
 ## Security
 
