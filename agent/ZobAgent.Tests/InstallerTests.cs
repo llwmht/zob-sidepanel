@@ -29,14 +29,20 @@ public class InstallerTests
     {
         var sys = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32");
         var c = Installer.Commands(Exe, 8771, @"C:\Temp\task.xml");
-        Assert.Equal(2, c.Count);
+        Assert.Equal(3, c.Count);
 
         Assert.Equal(Path.Combine(sys, "netsh.exe"), c[0].File);
         Assert.Equal($"advfirewall firewall add rule name=\"zob-sidepanel agent\" dir=in action=allow protocol=TCP localport=8771 profile=private program=\"{Exe}\"", c[0].Args);
+        // mDNS: the agent answers the tablets' queries itself, so its UDP 5353 needs a rule too.
+        Assert.Equal(Path.Combine(sys, "netsh.exe"), c[1].File);
+        Assert.Equal($"advfirewall firewall add rule name=\"zob-sidepanel agent\" dir=in action=allow protocol=UDP localport=5353 profile=private program=\"{Exe}\"", c[1].Args);
+        Assert.Equal(c.Take(2), Installer.FirewallRules(Exe, 8771));
+        // Both rules share the name, so the one delete run before them on every install removes both.
+        Assert.Equal((Path.Combine(sys, "netsh.exe"), "advfirewall firewall delete rule name=\"zob-sidepanel agent\""), Installer.DeleteRulesCommand);
 
-        Assert.Equal(Path.Combine(sys, "schtasks.exe"), c[1].File);
-        Assert.Equal("/Create /TN \"zob-sidepanel agent\" /XML \"C:\\Temp\\task.xml\" /F", c[1].Args);
-        Assert.Equal(c[1], Installer.CreateTaskCommand(@"C:\Temp\task.xml"));
+        Assert.Equal(Path.Combine(sys, "schtasks.exe"), c[2].File);
+        Assert.Equal("/Create /TN \"zob-sidepanel agent\" /XML \"C:\\Temp\\task.xml\" /F", c[2].Args);
+        Assert.Equal(c[2], Installer.CreateTaskCommand(@"C:\Temp\task.xml"));
     }
 
     [Fact]
