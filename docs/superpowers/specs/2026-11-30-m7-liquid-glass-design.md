@@ -44,6 +44,7 @@ an image, and tunes the glass, from the PC editor; the editor itself follows the
 - Glass per widget, tinted glass, light appearance. The panel stays dark.
 - A native Android renderer (AndroidLiquidGlass needs Android 13; the panel is a WebView on Android 7).
 - Wallpapers downloaded from the internet. Generated or uploaded only.
+- A calendar. The owner may want one later (it would bring back the clock's "next event" line); not in M7.
 
 ## Anti-goals
 
@@ -121,8 +122,8 @@ an image, and tunes the glass, from the PC editor; the editor itself follows the
 - `makeWallpaper(name, width, height, seed)` returns a canvas; the four generators from the prototype,
   made deterministic for a given seed (the grain too). Drawn at the screen's device resolution.
 - Uploaded image: the editor scales it to cover the device's screen (from `/api/device`), encodes it as
-  JPEG quality 0.85 and sends the raw bytes to `PUT /wallpaper` (`Content-Type: image/jpeg`). This route is
-  served by `PanelServer` itself, outside `/api/` and its 1 MiB text body, with its own 3 MiB cap; the file
+  JPEG quality 0.92 and sends the raw bytes to `PUT /wallpaper` (`Content-Type: image/jpeg`). This route is
+  served by `PanelServer` itself, outside `/api/` and its 1 MiB text body, with its own 3 MiB cap (a 1920×1200 JPEG at quality 0.92 weighs about 0.5 to 1.5 MB; more pixels than the screen add nothing); the file
   lives next to the layout (`WallpaperStore`). Access: `GET /wallpaper` for the panel (loopback, same origin,
   so WebGL can read it) and for the paired editor; `PUT` and `DELETE` only from the paired editor over the LAN
   with `X-Sidepanel: 1`, never from loopback (other apps on the device can reach loopback). A body that is not
@@ -192,7 +193,8 @@ All widgets use the tokens, the icon set and title case for their titles. Conten
   cannot reach it from a desktop browser, so the editor gives them a **sample bridge**
   (`web/editor/sample-bridge.js`) that answers their calls with fixed, plausible data, and the preview looks
   like the tablet. Network widgets (weather, markets) fetch for real, as today.
-- **Add Widget** opens a gallery sheet with every widget type, its name and one line of description.
+- **Add Widget** opens a gallery sheet with every widget type: a live miniature of the widget rendered with
+  the sample bridge (owner's request: previews wherever possible), its name and one line of description.
 - Undo: the last 50 layout states in memory; Ctrl+Z, Ctrl+S, Delete work on the stage.
 - The pairing page uses the same look.
 
