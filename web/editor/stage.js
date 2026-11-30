@@ -59,6 +59,12 @@ export function createStage(ed, wrap) {
   const pageKey = () => JSON.stringify([ed.currentPage(), state.layout.pages.length, state.page]);
 
   function draw() {
+    drawFrame();
+    drawOverlay();
+  }
+
+  /** The tablet only: a field edit changes no geometry or name, and a drag may hold capture on an overlay box. */
+  function drawFrame() {
     if (frame) {
       const key = pageKey();
       const look = state.layout.settings.look;
@@ -66,7 +72,6 @@ export function createStage(ed, wrap) {
       else frame.setLook(look);
       renderedKey = key;
     }
-    drawOverlay();
   }
 
   function drawOverlay() {
@@ -142,5 +147,5 @@ export function createStage(ed, wrap) {
     });
   }
 
-  return { draw, drawOverlay, markSelected };
+  return { draw, drawFrame, drawOverlay, markSelected };
 }

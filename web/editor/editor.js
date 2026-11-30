@@ -179,7 +179,7 @@ const ed = {
     history.push(state.layout);
     state.message = null;
     fn();
-    stage.draw();
+    stage.drawFrame();
     drawToolbar();
   },
   /** Records the layout for undo before a change made in place (a drag); the caller redraws. */

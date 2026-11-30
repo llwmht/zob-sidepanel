@@ -51,7 +51,7 @@ export function usageWindows(usage) {
 
 /** Stale when the agent says so, or the probe answer is over 30 min old, or the claude-hud file over 10 min. */
 export function usageStale(usage, now) {
-  return usage.stale === true || now - Date.parse(usage.updatedAt) > (STALE_MS[usage.source] ?? Infinity);
+  return usage.stale === true || now - Date.parse(usage.updatedAt) > (Object.prototype.hasOwnProperty.call(STALE_MS, usage.source) ? STALE_MS[usage.source] : Infinity);
 }
 
 /** 850 → "850", 12345 → "12 k", 1234567 → "1.2 M". */
