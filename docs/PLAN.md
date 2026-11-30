@@ -195,7 +195,8 @@ Each milestone ends with something the owner can install and check on the tablet
 - **Release v1.0** (standalone base + Spotify + markets).
 
 **M6 — PC agent and connected mode**
-- Agent for Windows: tray icon, pairing, mDNS, WebSocket, settings page for macros.
+- Design: [docs/superpowers/specs/2026-11-29-m6-pc-agent-design.md](superpowers/specs/2026-11-29-m6-pc-agent-design.md); user docs in `docs/agent.md`.
+- Agent for Windows: tray icon, pairing, mDNS, HTTPS polling (not a WebSocket: the widgets already poll the bridge, so nothing new on the tablet), settings page for macros.
 - Widgets: CPU/GPU/RAM/temperature tiles and chart, Now playing (any PC player), Macro buttons,
   Computers (switch between paired PCs).
 - Claude Code widget (asked 2026-11-26), display only: usage, sessions waiting, permission requests

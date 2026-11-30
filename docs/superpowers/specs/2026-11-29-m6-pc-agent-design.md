@@ -138,7 +138,7 @@ added later if something needs sub-second updates.
   tests it on every push.
 - **Install and update** (builder-check call): run from anywhere (e.g. Downloads), the agent offers
   "Install". That one elevated step (one UAC prompt) copies the exe to
-  `%LOCALAPPDATA%\Programs\zob-sidepanel-agent\zob-agent.exe`, adds the Windows Firewall inbound rule
+  `%ProgramFiles%\zob-sidepanel-agent\zob-agent.exe`, adds the Windows Firewall inbound rule
   for its port on private networks only, and creates the "start at logon with highest privileges"
   scheduled task (can be turned off later from the tray). The hooks and the task always point at that
   fixed path. Updating = running a newer exe and choosing "Install" again: it asks the running copy to
@@ -318,3 +318,12 @@ placeholder in the editor preview.
 - 1-second hold for sleep/restart/shutdown; at most one macro per second.
 - Default-audio-output switching is the last item of the plan and is dropped if it proves fragile.
 - Hooks are installed from the agent's settings page by the owner's click, not silently.
+
+## Changes during implementation
+
+- Hooks (R6): no marker key in `settings.json` (Claude Code may reject unknown keys); our entries are recognised by their command ending in `zob-agent.exe" hook`.
+- Logon task (R8): created from XML, battery-safe (runs on battery, not stopped when unplugged) with no time limit.
+- Install path (R9): `%ProgramFiles%\zob-sidepanel-agent\zob-agent.exe`, not `%LOCALAPPDATA%\Programs` (an elevated logon task must not run a user-writable exe).
+- Loopback secrets (R10, R7): the settings secret is checked in middleware; updates quit the running copy through `/control/quit` with a `control.secret` file.
+- Discovery (R12): the tablet keeps an mDNS address map (lookups never block) and runs a short rediscovery burst at most every 5 minutes.
+- The hook endpoint accepts bodies up to 16 MB (tool output in `PostToolUse`); other loopback routes 64 KB.

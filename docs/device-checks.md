@@ -157,3 +157,25 @@ Debug build in place of the signed one (same port); layout backed up and restore
    28 Nov: other page, Settings and drawer checked (no Yahoo request for 3.5 minutes, then it resumed); night checked 29 Nov 00:01-00:05 (none); power button checked by the owner on 29 Nov.
 10. [x] Wi-Fi off: Spotify shows `Offline`, market rows `Offline`; Wi-Fi back: both recover by themselves. 29 Nov: checked by the owner.
 11. [x] From the PC with LAN editing on: `curl.exe -m 5 http://<tablet-ip>:8770/spotify/callback` → 403. 28 Nov: 403, with and without `code`.
+
+## M6
+
+Needs the agent (`zob-agent.exe`, see `docs/agent.md`) on the Windows PC and the tablet on the same Wi-Fi.
+
+1. [ ] Install: run the exe, tray, Install, accept the UAC prompt. The tray status says installed; `%ProgramFiles%\zob-sidepanel-agent\zob-agent.exe` exists; the scheduled task `zob-sidepanel agent` exists.
+2. [ ] Windows Firewall: the inbound rule `zob-sidepanel agent` (TCP 8771) is limited to the private profile only. Note whether Windows shows a firewall prompt when the agent first runs without Install.
+3. [ ] The scheduled task survives a switch to battery: unplug the laptop; the agent keeps running and the tablet still shows stats. Sign out and in: the agent starts by itself, elevated.
+4. [ ] Pairing from Settings, Computers: the PC appears (mDNS on the Shield K1, Android 7; if not, Pair by address works). Tray, Pair a device..., type the code: "Paired". A wrong code is refused; five wrong codes close the window.
+5. [ ] Stats live: CPU, GPU and RAM tiles update about every 2 s and the chart fills. Set `cpuTempWarn` low in the editor: the tile turns orange, then red from the threshold + 10; readable from two metres.
+6. [ ] CPU temperature and the PawnIO note: with the agent as administrator and PawnIO installed the CPU temperature shows. As a normal user the tile says "Run the agent as administrator for CPU temperature". As administrator without PawnIO it says "Install PawnIO for CPU temperature". GPU values show in every case.
+7. [ ] Claude hooks: settings page, Install Claude Code hooks; `~/.claude/settings.json` keeps the other hooks and the status line, and `settings.json.zob-backup` exists. With the live Claude Code (CLI and desktop app) check that the installed hooks really fire: a session appears on the tablet within a few seconds with the project folder name; a permission request shows as "permission: Bash" with the start of the command, then "working..." once answered and "waiting for you" after Stop. Claude Code is not slowed and shows no hook error, also with the agent quit. Remove hooks takes only our entries out.
+8. [ ] Usage bars: set claude-hud `display.externalUsageWritePath` to the agent's usage path (default `%USERPROFILE%\.claude\zob-usage.json`); the 5-hour and weekly bars show with reset times; after 10 minutes without a Claude Code session they grey out with their age.
+9. [ ] Now playing: play something in Chrome or Spotify on the PC; cover, title, artist, app and progress show; previous, play/pause and next act within about 2 s; the volume slider changes the PC volume.
+10. [ ] Macros: a `program` macro for Notepad launches it. The owner runs `ProgramMacroStartsNotepadUnelevated` from an elevated terminal (`ZOB_MANUAL=1`), or the equivalent through the installed agent, to confirm Notepad is not elevated. `url` and `keys` macros work. The mic toggle button shows muted in red and flips the Windows microphone mute. `lock` and `screensOff` work.
+11. [ ] Hold macros: `shutdown` (or `restart`) needs a 1 s hold (the ring fills); a short tap does nothing. `sleep`: check the PC really goes to sleep (SetSuspendState may need the shutdown privilege). A second macro within one second says "Too fast".
+12. [ ] Audio output: the `audioOutput` macro switches the default output device. If it fails, revert commit e52b495's behaviour to "Not available yet".
+13. [ ] Two PCs, if available: pair both; tapping the other PC in the Computers widget makes stats, now playing, macros and Claude Code follow it.
+14. [ ] PC off or unplugged: standalone widgets (clock, weather, Spotify, markets) keep working; the PC widgets say "<name> is offline" and recover by themselves when the PC is back. With no PC paired they say "Pair a computer in Settings".
+15. [ ] Revoke the tablet on the agent's settings page: the widgets say "Pair again (Settings)". Forget on the tablet removes the PC from the list.
+16. [ ] Polling stops on another page, at night and with the screen off: `adb logcat -s sidepanel` shows no request to the PC for 2 minutes.
+17. [ ] Update: run a newer exe and choose Install: the running copy quits, the file is replaced, the agent restarts and the tablet stays paired.

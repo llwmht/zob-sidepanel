@@ -4,7 +4,7 @@ Turn an old Android phone or tablet into an always-on widget panel next to your 
 
 zob-sidepanel replaces the Android home screen with pages of widgets: a clock, the weather, any web
 page, your music. It works on its own with just Wi-Fi and a charger. Later it will also pair with a
-small agent on your PC for hardware stats and macro buttons.
+small agent on your PC for hardware stats, what is playing, Claude Code sessions and macro buttons.
 
 **Status: early development.** Nothing is usable yet. The design and roadmap are in
 [docs/PLAN.md](docs/PLAN.md).
@@ -59,6 +59,25 @@ For scripted setups, a layout file can also be pushed to a debug build:
 
 Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`longitude`),
 `web-page` (any page that allows being framed).
+
+## Connected mode (Windows PC)
+
+An optional agent, `zob-agent.exe`, runs in the Windows tray and talks to the panel over HTTPS on your
+local network. Everything else keeps working when the PC is off. Widgets: `pc-stats` (CPU, GPU, RAM, with
+colour thresholds), `claude-code` (usage and sessions waiting for you), `pc-media` (what the PC plays, with
+volume), `macros` (buttons defined on the PC) and `computers` (switch between paired PCs). Install,
+pairing, macros and the API are in [docs/agent.md](docs/agent.md).
+
+Pair from the panel's Settings, **Computers**, with the code shown by the agent's tray menu, **Pair a
+device...**.
+
+Optional requirements:
+
+- [claude-hud](https://github.com/jarrodwatts/claude-hud) (MIT, version 0.15.2 or later) for the usage bars
+  of the Claude Code widget. Without it the session list still works. Any status line can write the file
+  instead (format in [docs/agent.md](docs/agent.md)).
+- [PawnIO](https://pawnio.eu/) for the CPU temperature, installed by you with its official installer; the
+  agent must also run as administrator (the installed logon task does).
 
 ## Credits
 
