@@ -1,0 +1,127 @@
+# M8 — Widget styles, starting with Markets
+
+Status: draft for the owner, 2026-11-30.
+Prototype: `protos/liquid-glass/markets.html` (not in git). Every style shown there at 4×4, 8×4, 3×4,
+6×2, 3×2 and 9×2 was approved ("Les 8").
+
+## Intent
+
+The owner wants each widget to come in several looks, and wants each look to adapt to any cell size and
+shape: a square, a wide strip, a tall column or a small cell. They pick the look per widget instance in the
+editor. Markets comes first. The style picker built for it is reused for every widget after it, one
+widget at a time.
+
+**Goals**
+- Markets gets 8 styles: List, Focus, Tiles, Spotlight, Compare, Charts, Range, Ticker.
+- Each style lays itself out from the cell's size in pixels, as the prototype does.
+- The inspector shows a style picker with a live thumbnail of each style at the widget's current size,
+  using sample data.
+- Changing the style is a normal edit: it shows on the stage at once and Ctrl+Z undoes it.
+
+**Non-goals**
+- History beyond today. The 1D, 1W, 1M and 1Y chips in Focus are dropped: the bridge only returns
+  today's 5-minute series (`range=1d&interval=5m`).
+- Styles for other widgets. They come later, one widget at a time.
+- A time axis. The series has no timestamps, and the trading hours differ between symbols (BTC trades
+  around the clock, MC.PA trades in Paris), so the 9:30–16:00 labels from the prototype are dropped.
+
+**Anti-goals**
+- A style that clips or overlaps its text at some size. Each style must stay readable at every size
+  from 2×1 to 12×8.
+- Anything slower on the tablet than today. Charts are only drawn again when the data or the cell size
+  changes.
+
+## Data (unchanged bridge)
+
+`markets.quotes` returns `{symbol, name?, price, previousClose, change, changePercent, currency, series}`.
+The styles derive everything from those fields:
+- **Change and %:** `change` and `changePercent`. The dashed baseline is `previousClose`.
+- **Percent line (Compare):** `(v − previousClose) / previousClose × 100` for each point, so the end of
+  each line equals the % that is shown. When `previousClose` is null, the first point is used instead.
+- **Day low, high and open (Range):** the minimum and maximum of `series` and its first point.
+- **Price format:** `formatPrice` (which carries the currency) and `formatChange`, as today.
+
+Each symbol's line spans its own session from left to right, so Compare lines are not aligned in time.
+That is acceptable for "how did each one do today".
+
+## The 8 styles
+
+The layouts follow the prototype. `u` is 1 vmin. Breakpoints are written in grid cells for readability,
+but the code works from the cell's pixel size: a "strip" is a cell that is low and wide, with a
+height of 2 cells or less and a width of 5 or more.
+
+| Style | Layout |
+|---|---|
+| **List** (default) | A title, then rows that fill the height: symbol, then a sparkline from 4 cells wide, then the name from 6 cells wide, then the price and a % pill. Two columns from 8 cells wide. A strip splits the list into side-by-side columns of symbol, price and pill, with no sparkline. |
+| **Focus** | The first symbol is shown large: its price, its change, and an area chart over a dashed previous-close line. In a large cell, chips for the other symbols run along the bottom, and tapping a chip focuses that symbol until the widget is shown again. A strip puts the figures on the left and the chart on the right. A small cell puts the figures over a full-bleed chart. |
+| **Tiles** | Today's % in large type on tiles tinted by the size of the move, in 3 steps (under 1 %, 1–2 %, over 2 %), sorted from best to worst. A grid fit keeps the tiles near 4:3. The price shows when a tile is roomy. The title is "Today's change". |
+| **Spotlight** | One symbol at a time in very large type, changing every 5 s, with page dots and a full-bleed area chart. A strip puts the chart on the right. |
+| **Compare** | All symbols as % lines on one chart, around a zero line. The labels sit at the line ends from 6 cells wide, and a legend replaces them below that. In a strip or a small cell, the lines become sorted bars on either side of zero. |
+| **Charts** | One small chart per symbol, fitted near 1.6:1. Each chart shows the symbol and %, plus the price when there is room. In narrow tiles the % moves under the symbol. |
+| **Range** | One row per symbol: a bar from the day's low to its high, a tick at the open, and a dot at the current price. When there is room, the low, current and high values show under the bar. Two columns from 8 cells wide, and a strip splits into columns. |
+| **Ticker** | In a wide cell (width/height ≥ 1.6), 1 to 3 lanes scroll sideways at different speeds. Otherwise the list rolls upward. |
+
+These rules hold for every style:
+- **Colors:** green and red mark up and down. The 6 Compare hues are `#64d2ff #ffd60a #bf5af2 #ff9f0a #ff375f #e5e5ea`,
+  repeating past 6.
+- **States:** the loading, empty ("Add symbols in the editor"), too-many, unavailable and "No data for X"
+  states are the same as today, whatever the style.
+- **Number of symbols:** up to 20 symbols, and each style shows as many as fit. List and Ticker scroll
+  or roll through the rest. Tiles and Charts show the first n that fit.
+- **Motion:** Spotlight's timer and Ticker's animation run only while `ctx.active()` is true. With the
+  system's reduce-motion setting on, Spotlight still changes symbol but without the fade, and Ticker
+  stops scrolling and shows a static list instead.
+
+## Editor: the style picker
+
+A new setting type, which every widget can use later:
+
+```json
+"style": { "type": "choice", "label": "Style", "default": "list",
+           "options": [["list", "List"], ["focus", "Focus"], …], "preview": true }
+```
+
+- `coerceSetting`: a `choice` keeps the value when it is one of the options, and falls back to the
+  default otherwise. A saved layout without `style` shows List.
+- **Inspector:**
+  - **With `preview: true`:** a grid of thumbnails, two per row, placed first in the widget's
+    settings. Each thumbnail is a `frame.html?mini` iframe that renders the widget at its current w × h
+    with that style and the sample bridge, cropped and scaled the same way the Add Widget gallery does
+    it. The name sits under the thumbnail. The selected thumbnail has the accent ring. Each thumbnail is a
+    button with `aria-pressed`, and arrow keys move between them.
+  - **Without `preview`:** a plain `<select>`.
+- The thumbnails are built when the widget is selected and when its size changes, and destroyed when
+  the inspector redraws for anything else. Only the selected widget's thumbnails exist at any time.
+- The sample bridge's `markets.quotes` already returns series, so the thumbnails need no new data.
+
+## Code shape
+
+- `web/widgets/markets/widget.js` keeps the data loop (refreshing every 60 s, only while active). It
+  calls `STYLES[style](root, quotes, {w, h, u})` again after new data and on a ResizeObserver, at most
+  once per frame. It no longer uses fitText: each style sizes its type in vmin, as the prototype does.
+- `web/widgets/markets/styles.js` holds the 8 layout functions. Each one returns DOM and registers its
+  SVG charts.
+- `web/widgets/markets/draw.js` holds the pure helpers: `smooth`, `linePath`, `fitGrid`, `pctSeries`,
+  `dayRange` and `tint`, all unit-tested.
+- `web/widgets/widgets.css` gets the styles' classes, under `.mk-*`.
+- Tests:
+  - `markets.test.js`: fitGrid at the six prototype sizes, pctSeries with a null previousClose, the
+    dayRange positions, and one test per style checking that it renders at 2×1, 3×2, 4×4, 9×2 and 12×8
+    with nothing wider than its cell (jsdom has no layout, so the size checks use the computed
+    breakpoints).
+  - `model.test.js`: choice coercion.
+  - `widgets.test.js`: accepts `choice` with options.
+- `docs/PLAN.md` (widget contract) mentions the `choice` type.
+
+## Left to the builder
+
+The exact type sizes in vmin can be tuned on the tablet, as long as the prototype's look holds. The same
+goes for the thumbnails' scale and the order of the 8 styles in the picker (the prototype's order by
+default).
+
+## Risks
+
+- **Weight:** 8 iframes for the thumbnails. A deferred M7 minor already found the gallery's 11 iframes
+  heavy. If the editor stutters, the fallback is thumbnails drawn once at 4×4, which are cheaper.
+- **Real data:** symbols with few points (a series that only just opened) or a flat line. `linePath`
+  must handle 0, 1 and constant series, as `sparklinePoints` does today.
