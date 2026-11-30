@@ -10,9 +10,9 @@ export function formatTemp(c) {
   return typeof c === 'number' ? Math.round(c) + ' °C' : '—';
 }
 
-/** (9.83, 16) → "9.8 / 16 GB". */
-export function formatGB(used, total) {
-  return used.toFixed(1) + ' / ' + Number(total.toFixed(1)) + ' GB';
+/** 9.83 → "9.8 GB", 16 → "16 GB". */
+export function formatGB(gb) {
+  return Number(gb.toFixed(1)) + ' GB';
 }
 
 /** The note under the CPU tile (e.g. "Run the agent as administrator…"), or ''. */
