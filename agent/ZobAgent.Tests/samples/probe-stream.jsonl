@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","cwd":"C:\Users\me\AppData\Local\Temp\zob-agent-probe","session_id":"s1","model":"claude-haiku"}
+{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.01,"resetsAt":1796026200,"status":"allowed"}}}}
+{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"ok"}]}}
+{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.03,"resetsAt":1796026200,"status":"allowed"},"seven_day":{"utilization":0.17,"resetsAt":1796446800,"status":"allowed"}}}}
+{"type":"result","subtype":"success","is_error":false,"result":"ok"}

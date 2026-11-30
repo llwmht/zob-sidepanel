@@ -73,9 +73,10 @@ device...**.
 
 Optional requirements:
 
-- [claude-hud](https://github.com/jarrodwatts/claude-hud) (MIT, version 0.15.2 or later) for the usage bars
-  of the Claude Code widget. Without it the session list still works. Any status line can write the file
-  instead (format in [docs/agent.md](docs/agent.md)).
+- [claude-hud](https://github.com/jarrodwatts/claude-hud) (MIT, version 0.15.2 or later) as an extra
+  source for the usage bars of the Claude Code widget. It is not needed: the agent gets the percentages
+  from a tiny hidden Claude Code request, or else counts this PC's tokens. Any status line can write the
+  file instead (format in [docs/agent.md](docs/agent.md)).
 - [PawnIO](https://pawnio.eu/) for the CPU temperature, installed by you with its official installer; the
   agent must also run as administrator (the installed logon task does).
 

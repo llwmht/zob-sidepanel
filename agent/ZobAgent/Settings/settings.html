@@ -33,6 +33,8 @@
   .device { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
   .device:first-child { border-top: 0; }
   .status { margin-left: 8px; font-size: 13px; }
+  .check { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 15px; margin-top: 14px; }
+  .check input { width: auto; margin: 0; }
 </style>
 </head>
 <body>
@@ -77,9 +79,14 @@
     <label for="usagePath">Usage file (5-hour and weekly limits)</label>
     <input id="usagePath">
     <div class="err" id="err-usagePath"></div>
-    <p class="dim">The usage bars come from <a href="https://github.com/jarrodwatts/claude-hud" target="_blank" rel="noreferrer noopener">claude-hud</a>
-      (optional, version 0.15.2 or later). Set its <code>display.externalUsageWritePath</code> setting to the same path.
-      Without it the session list still works, with no usage bars.</p>
+    <p class="dim">The usage bars come from the newer of a tiny Claude Code request (below) and
+      <a href="https://github.com/jarrodwatts/claude-hud" target="_blank" rel="noreferrer noopener">claude-hud</a>
+      (optional, version 0.15.2 or later: set its <code>display.externalUsageWritePath</code> setting to the same path).
+      With neither, the widget shows this PC's token counts instead of percentages.</p>
+    <label class="check"><input type="checkbox" id="usageProbe" role="switch">
+      Refresh usage with Claude Code (uses a tiny request every 30 min while the widget is shown)</label>
+    <div class="err" id="err-usageProbe"></div>
+    <p class="dim" id="probe-last"></p>
   </section>
 
   <div class="row">
@@ -126,6 +133,7 @@ async function load({ macros: withMacros = false, config = false } = {}) {
   if (config) {
     $("pcName").value = state.pcName;
     $("usagePath").value = state.usagePath;
+    $("usageProbe").checked = state.usageProbe;
   }
   renderStatus();
   renderDevices();
@@ -147,6 +155,9 @@ function renderStatus() {
   $("hooks-state").textContent = state.hooksInstalled ? "installed" : "not installed";
   $("hooks-state").className = state.hooksInstalled ? "ok" : "dim";
   $("hooks-path").textContent = state.claudeSettingsPath;
+  const p = state.lastProbe;
+  $("probe-last").textContent = p ? "Last request " + new Date(p.at).toLocaleString() + ": " + p.text : "No request yet.";
+  $("probe-last").className = p && !p.ok ? "warn" : "dim";
   const w = $("hooks-warning");
   w.hidden = state.installed;
   w.textContent = "The agent is not running from " + state.installPath + ". The hooks run that file, so install the agent first or they will do nothing.";
@@ -244,8 +255,8 @@ $("save-macros").onclick = async () => {
 };
 
 $("save-config").onclick = async () => {
-  const r = await api("PUT", "config", { pcName: $("pcName").value, usagePath: $("usagePath").value });
-  for (const k of ["pcName", "usagePath"]) $("err-" + k).textContent = (r.data && r.data.errors && r.data.errors[k]) || "";
+  const r = await api("PUT", "config", { pcName: $("pcName").value, usagePath: $("usagePath").value, usageProbe: $("usageProbe").checked });
+  for (const k of ["pcName", "usagePath", "usageProbe"]) $("err-" + k).textContent = (r.data && r.data.errors && r.data.errors[k]) || "";
   if (r.status === 200) { flash("config-status", "Saved", "ok"); load({ config: true }); }
   else flash("config-status", "Not saved", "err");
 };

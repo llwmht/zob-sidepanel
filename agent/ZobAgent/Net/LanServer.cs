@@ -113,9 +113,9 @@ public sealed class LanServer
             return Results.Json(new { token = devices.Add(dev), agentId = cfg.AgentId, name = cfg.PcName });
         });
 
-        a.MapGet("/state", () =>
+        a.MapGet("/state", (HttpContext c) =>
         {
-            var o = snapshots.Snapshot();
+            var o = snapshots.Snapshot(c.Request.Query["claude"] == "1"); // the tablet shows a Claude Code widget
             o["agent"] = new JsonObject { ["id"] = cfg.AgentId, ["name"] = cfg.PcName, ["version"] = Version, ["admin"] = IsAdmin };
             return Results.Content(o.ToJsonString(), "application/json");
         });

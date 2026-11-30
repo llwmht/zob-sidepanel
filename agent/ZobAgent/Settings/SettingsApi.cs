@@ -11,7 +11,8 @@ namespace ZobAgent;
 /// per-run secret: `?s=` (the URL the tray opens) or the X-Zob-Settings header (the page's own calls).</summary>
 public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore devices,
     Func<AgentConfig> config, Action<AgentConfig> saveConfig, string claudeSettingsPath, string installPath,
-    bool installed, bool admin, Func<double?> cpuTempC, Func<IReadOnlyList<string>> audioOutputs, Action<string>? log = null)
+    bool installed, bool admin, Func<double?> cpuTempC, Func<IReadOnlyList<string>> audioOutputs, Action<string>? log = null,
+    Func<JsonObject?>? usageProbe = null)
 {
     public const string SecretHeader = "X-Zob-Settings";
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
@@ -76,6 +77,8 @@ public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore de
         {
             pcName = c.PcName,
             usagePath = c.UsagePath,
+            usageProbe = c.UsageProbe,
+            lastProbe = Safe(() => usageProbe?.Invoke()),
             admin,
             installed,
             installPath,
@@ -127,12 +130,15 @@ public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore de
         string? Str(string k) => body[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : null;
         var name = Str("pcName");
         var usage = Str("usagePath");
+        bool? probe = body["usageProbe"] is null ? config().UsageProbe // older pages: keep the current value
+            : body["usageProbe"] is JsonValue pv && pv.TryGetValue<bool>(out var pb) ? pb : null;
         var errors = new Dictionary<string, string>();
         // 63: one DNS label (the mDNS instance name).
         if (name is not { Length: >= 1 and <= 63 } || name.Any(char.IsControl)) errors["pcName"] = "Name must be 1 to 63 characters";
         if (usage == null || !Path.IsPathFullyQualified(usage)) errors["usagePath"] = "Must be a full path, e.g. C:\\Users\\you\\.claude\\zob-usage.json";
+        if (probe == null) errors["usageProbe"] = "Must be true or false";
         if (errors.Count > 0) return Results.Json(new { errors }, statusCode: 400);
-        saveConfig(config() with { PcName = name!, UsagePath = usage! });
+        saveConfig(config() with { PcName = name!, UsagePath = usage!, UsageProbe = probe!.Value });
         return Results.Json(new { ok = true });
     }
 }

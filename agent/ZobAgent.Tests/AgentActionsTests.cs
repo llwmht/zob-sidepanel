@@ -75,6 +75,10 @@ public class AgentActionsTests : IDisposable
         Assert.Equal(["next"], media.Commands);
     }
 
+    UsageSources NoUsage() => new(new UsageProbe(() => DateTime.UtcNow, _ => Task.FromResult(""), _ => { }), false,
+        new UsageReader(Path.Combine(dir, "none.json"), () => DateTime.UtcNow), new TokenCounter(Path.Combine(dir, "no-projects"), () => DateTime.UtcNow),
+        () => DateTime.UtcNow);
+
     [Fact]
     public void FailingPartBecomesNull()
     {
@@ -82,10 +86,10 @@ public class AgentActionsTests : IDisposable
         new MacroStore(macros).Save([new Macro("l", "Lock", "lock", "lock")]);
         var stats = new StatsSampler(new FakeStats(), () => DateTime.UtcNow, true);
         var sessions = new SessionTracker(() => DateTime.UtcNow);
-        var usage = new UsageReader(Path.Combine(dir, "none.json"), () => DateTime.UtcNow);
+        var usage = NoUsage();
         using var snap = new AgentSnapshot(stats, new FakeMedia { Fail = true }, new FakeAudio { Fail = true }, sessions, usage, new MacroStore(macros));
         JsonObject o;
-        using (new FileStream(macros, FileMode.Open, FileAccess.Read, FileShare.None)) o = snap.Snapshot(); // macros.json unreadable
+        using (new FileStream(macros, FileMode.Open, FileAccess.Read, FileShare.None)) o = snap.Snapshot(false); // macros.json unreadable
         Assert.Equal(["claude", "macros", "media", "mic", "stats"], o.Select(kv => kv.Key).Order());
         Assert.Null(o["media"]);
         Assert.Null(o["macros"]);
@@ -94,7 +98,7 @@ public class AgentActionsTests : IDisposable
         Assert.Empty(o["claude"]!["sessions"]!.AsArray());
 
         using var snap2 = new AgentSnapshot(stats, new FakeMedia(), new FakeAudio(), sessions, usage, new MacroStore(macros));
-        var ok = snap2.Snapshot();
+        var ok = snap2.Snapshot(false);
         Assert.Equal(40, (int)ok["media"]!["volume"]!);
         Assert.True((bool)ok["mic"]!["muted"]!);
         Assert.Single(ok["macros"]!.AsArray());
@@ -105,8 +109,8 @@ public class AgentActionsTests : IDisposable
     {
         var stats = new StatsSampler(new FakeStats(), () => DateTime.UtcNow, true);
         using var snap = new AgentSnapshot(stats, new FakeMedia(), new FakeAudio { Fail = true }, new SessionTracker(() => DateTime.UtcNow),
-            new UsageReader(Path.Combine(dir, "none.json"), () => DateTime.UtcNow), new MacroStore(Path.Combine(dir, "macros.json")));
-        var o = snap.Snapshot();
+            NoUsage(), new MacroStore(Path.Combine(dir, "macros.json")));
+        var o = snap.Snapshot(false);
         Assert.Equal("Song", (string)o["media"]!["title"]!);
         Assert.Null(o["media"]!["volume"]);
     }
@@ -116,13 +120,13 @@ public class AgentActionsTests : IDisposable
     {
         var src = new FakeStats();
         using var snap = new AgentSnapshot(new StatsSampler(src, () => DateTime.UtcNow, true), new FakeMedia(), new FakeAudio(),
-            new SessionTracker(() => DateTime.UtcNow), new UsageReader(Path.Combine(dir, "none.json"), () => DateTime.UtcNow),
+            new SessionTracker(() => DateTime.UtcNow), NoUsage(),
             new MacroStore(Path.Combine(dir, "macros.json")));
-        snap.Snapshot();
+        snap.Snapshot(false);
         var until = DateTime.UtcNow.AddSeconds(2);
         while (Volatile.Read(ref src.Reads) == 0 && DateTime.UtcNow < until) Thread.Sleep(10);
         Assert.Equal(1, src.Reads); // well before the 5 s timer
-        snap.Snapshot();
+        snap.Snapshot(false);
         Thread.Sleep(200);
         Assert.Equal(1, src.Reads); // not idle any more: the timer does the next read
     }

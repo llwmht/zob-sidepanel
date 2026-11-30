@@ -76,8 +76,10 @@ default browser. The secret is new at every start; the page works only from this
 - **Paired devices**: each tablet with **Revoke**.
 - **Macros**: add, edit, reorder, delete; saved with **Save macros** (invalid entries are shown with the
   field).
-- **Claude Code**: **Install Claude Code hooks** / **Remove hooks**, whether they are installed, and the
-  usage file path (**Save PC name and usage file**) with the claude-hud setting to match.
+- **Claude Code**: **Install Claude Code hooks** / **Remove hooks**, whether they are installed, the
+  usage file path with the claude-hud setting to match, the switch **Refresh usage with Claude Code (uses a
+  tiny request every 30 min while the widget is shown)** with the time and result of the last request
+  (both saved with **Save PC name and usage file**).
 
 ## Macros
 
@@ -107,14 +109,16 @@ path other than `/pair`, `/state`, `/action`, `/media/cover` gets 404; a missing
 |---|---|
 | `GET /pair` | `{nonce}` while the pairing window is open, 404 otherwise |
 | `POST /pair` `{code, deviceName}` | `{token, agentId, name}` |
-| `GET /state` | `{agent: {id, name, version, admin}, stats, media, claude, macros, mic}` |
+| `GET /state` | `{agent: {id, name, version, admin}, stats, media, claude, macros, mic}`; `?claude=1` means a Claude Code widget is on screen (see Usage) |
 | `POST /action` | `{type: "macro", id}`, `{type: "media", action: "play"\|"pause"\|"next"\|"previous"}` or `{type: "volume", percent}` gives `{ok: true}` or `{ok: false, error}` |
 | `GET /media/cover?v=<media.coverVersion>` | the cover image |
 
 `stats` is `{cpu: {load, tempC, powerW, note?}, gpu: {name, load, tempC} or null, ram: {usedGB, totalGB},
 history: {cpuLoad[], cpuTemp[], gpuLoad[], gpuTemp[]}}`. `media` is `{app, title, artist, album, playing,
 positionMs, durationMs, coverVersion, volume, canPrevious, canNext}` or null. `claude` is `{usage, sessions:
-[{id, project, state: "permission"|"waiting"|"working", tool?, detail?, since}]}`. `macros` is
+[{id, project, state: "permission"|"waiting"|"working", tool?, detail?, since}]}`; `usage` is
+`{source: "probe"|"hud", fiveHour: {percent, resetsAt}, sevenDay, updatedAt, stale}`,
+`{source: "tokens", fiveHour: {tokens}, sevenDay: {tokens}, updatedAt, stale: false}` or null. `macros` is
 `[{id, name, icon, confirm, kind}]`. `mic` is `{muted}` or null.
 
 ## Claude Code hooks
@@ -137,10 +141,47 @@ command or file path); `Stop` and an `idle_prompt` notification mean waiting; `S
 session. The project is the last folder name of `cwd`. A session with no event for 30 minutes drops off,
 and an agent restart starts with an empty list.
 
-## Usage file
+## Usage
 
-The 5-hour and weekly percentages are only available to a Claude Code status line. The agent reads a JSON
-file (default `%USERPROFILE%\.claude\zob-usage.json`, changeable in the settings page):
+Three sources, best first:
+
+1. **Probe**: the agent runs Claude Code itself, hidden, and reads the 5-hour and weekly percentages from
+   the `rate_limit_event` line of its output. Each run is one tiny Haiku request on your subscription.
+2. **claude-hud file**, used instead when it is newer than the last probe (below).
+3. **Local token count**, when neither gives a fresh percentage: the widget shows token counts for this PC
+   instead of percentages.
+
+A probe result is fresh for 30 minutes, the file for 10. When nothing is fresh and there are no token
+counts, the newer stale percentage is shown greyed with its age (`stale: true`).
+
+### Probe
+
+```
+claude.exe -p ok --output-format stream-json --verbose --model haiku --setting-sources project,local --no-session-persistence --strict-mcp-config
+```
+
+- `-p ok --output-format stream-json --verbose`: one JSON object per line, among them the
+  `rate_limit_event` (stream-json needs `--verbose` with `-p`).
+- `--model haiku`: the cheapest request.
+- `--setting-sources project,local`: no user settings, so none of your hooks (ours included, or the probe
+  would show up as a session) or plugins load.
+- `--no-session-persistence`: no saved session.
+- `--strict-mcp-config`: no MCP servers start.
+
+It runs in `%TEMP%\zob-agent-probe` (empty, a fixed name so Claude Code's per-folder leftover is one
+folder), with `claude.exe` from `PATH`, else `%USERPROFILE%\.local\bin\claude.exe`. It runs only when the
+switch is on, a tablet has asked for `/state?claude=1` (a Claude Code widget on screen) in the last
+2 minutes, no run is in flight, and the last attempt is at least 30 minutes old. The tablet does not poll
+at night, so the probe does not run then. Timeout 60 s. A non-elevated agent starts it directly with no
+window and kills it on timeout. An elevated agent starts it as the logged-in user through Explorer,
+hidden, as `cmd.exe /c` with the output sent to `usage-probe.jsonl` in the data folder (deleted after
+reading); such a run is not killed if it hangs. A failure (`claude not found`, not logged in, timeout,
+no `rate_limit_event`) is logged once until the next success, and the next source is used.
+
+### claude-hud file
+
+The agent reads a JSON file (default `%USERPROFILE%\.claude\zob-usage.json`, changeable in the settings
+page):
 
 ```json
 {"updated_at": "2026-11-30T09:12:00Z",
@@ -150,15 +191,25 @@ file (default `%USERPROFILE%\.claude\zob-usage.json`, changeable in the settings
 
 The optional [claude-hud](https://github.com/jarrodwatts/claude-hud) plugin (MIT, version 0.15.2 or later)
 writes it when its `display.externalUsageWritePath` setting is the same path. Any other status line may
-write the same format instead. A file older than 10 minutes is shown greyed with its age; with no file the
-widget shows no usage bars and the session list still works.
+write the same format instead.
+
+### Token count
+
+The agent sums, over `%USERPROFILE%\.claude\projects\**\*.jsonl` (written by CLI and desktop app
+sessions alike), the assistant lines whose `timestamp` is in the last 5 hours / 7 days:
+`input_tokens + output_tokens + cache_creation_input_tokens` of `message.usage` (cache reads excluded),
+each `message.id` once (a streamed reply repeats its usage, a resumed session copies earlier messages).
+Each file is read from where the last read stopped (a file that shrank is read again); files not written
+in 7 days are skipped; the sums are recomputed at most once a minute. Usage from other devices is not
+counted.
 
 ## Files
 
-`%APPDATA%\zob-sidepanel-agent\`: `config.json` (agent id, PC name, port, usage path), `macros.json`,
-`devices.json` (paired tablets: name, token hash, date), the certificate and its DPAPI-protected key,
-`hook.secret`, `control.secret`, and `agent.log` (macro runs, refusals, pairing attempts with the device
-name and address but never the code or token, device revokes; one old file `agent.log.1` is kept).
+`%APPDATA%\zob-sidepanel-agent\`: `config.json` (agent id, PC name, port, usage path, usage probe
+switch), `macros.json`, `devices.json` (paired tablets: name, token hash, date), the certificate and its
+DPAPI-protected key, `hook.secret`, `control.secret`, `usage-probe.jsonl` for a moment during a probe of an
+elevated agent, and `agent.log` (macro runs, refusals, pairing attempts with the device name and address
+but never the code or token, device revokes, probe failures; one old file `agent.log.1` is kept).
 
 ## Security
 

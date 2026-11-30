@@ -124,6 +124,21 @@ public class SettingsApiTests : IDisposable
     }
 
     [Fact]
+    public async Task SettingsPutConfigUsageProbe()
+    {
+        var r = await Send(HttpMethod.Put, "/settings/api/config", Secret, """{"pcName":"PC","usagePath":"C:\\u.json","usageProbe":"no"}""");
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.NotNull(JsonNode.Parse(await r.Content.ReadAsStringAsync())!["errors"]!["usageProbe"]);
+        Assert.True(config.UsageProbe);
+
+        r = await Send(HttpMethod.Put, "/settings/api/config", Secret, """{"pcName":"PC","usagePath":"C:\\u.json","usageProbe":false}""");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.False(config.UsageProbe);
+        var state = JsonNode.Parse(await (await Send(HttpMethod.Get, "/settings/api/state", Secret)).Content.ReadAsStringAsync())!;
+        Assert.False((bool)state["usageProbe"]!);
+    }
+
+    [Fact]
     public async Task RevokeDeviceRemovesIt()
     {
         devices.Add("tablet A");
