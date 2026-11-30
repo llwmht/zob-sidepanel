@@ -56,6 +56,11 @@ class App : Application() {
             spotifyPlayer.transfer(id, p.optBoolean("play"))
         },
         "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
+        "pc.list" to { _ -> pcLink.list() },
+        "pc.select" to { p -> pcLink.select(p.optString("id")) },
+        "pc.state" to { _ -> pcLink.state() },
+        "pc.action" to { p -> pcLink.action(p) },
+        "pc.cover" to { p -> pcLink.cover(p.optString("v")) },
     )
 
     /** The Spotify client id from the saved layout (`settings.spotify.clientId`), null when unset or malformed. */
@@ -67,6 +72,11 @@ class App : Application() {
     }
 
     private val spotifyPlayer by lazy { SpotifyPlayer(UrlConnectionHttp(), spotifyAuth) }
+    // shortcut: resolve gives no address until mDNS discovery lands (Task 12).
+    private val pcLink by lazy {
+        val store = PcStore(PrefsKeyValue(getSharedPreferences("pcs", Context.MODE_PRIVATE)), KeystoreCipher("pc"))
+        PcLink(store, httpFor = { pc -> PinnedHttp(pc.fingerprint) }, resolve = { null }, now = System::currentTimeMillis)
+    }
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     override fun onCreate() {
