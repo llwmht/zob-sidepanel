@@ -71,6 +71,7 @@
 
 /* Markets */
 .mk { position: relative; justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
+.mk b { font-weight: 600; } /* <b> would otherwise be bold (700), outside the 300-600 weights */
 .mk-row { display: flex; align-items: center; gap: 1.4vmin; min-width: 0; }
 .mk-fill { flex: 1; }
 .mk-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

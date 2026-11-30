@@ -21,6 +21,11 @@ const price = (q) => (typeof q.price === 'number' ? formatPrice(q.price, q.curre
 const base = (q) => (typeof q.previousClose === 'number' ? q.previousClose : undefined);
 const sym = (q) => esc(q.symbol);
 const vals = (q) => withPrice(q.series, q.price);
+// A cell one unit high: symbol, price and % on one line (the price is left out at 2 wide, where it does not fit).
+const oneLine = (q, gw, cls = '') => {
+  const x = chg(q);
+  return `<div class="mk-row${cls}" style="flex:1"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-fill"></span>${gw > 2 ? `<span class="mk-px">${price(q)}</span>` : ''}<span class="mk-v ${x.cls}">${x.pct}</span></div>`;
+};
 
 // Cell size in grid units plus a chart registry; chart callbacks get a gradient id 'mk' + style + i.
 function setup(box, name) {
@@ -37,11 +42,12 @@ export const STYLES = {
   // Rows fit the height; two columns from 8 wide; a short wide cell becomes side-by-side columns, no curves.
   list(quotes, box) {
     const c = setup(box, 'list'), { gw, gh, h, u } = c;
-    if (gh <= 2 && gw >= 5) {
-      const cols = Math.floor(gw / 3), per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor(h / (5.6 * u)))), rh = h / per;
+    if (gh === 1 || (gh <= 2 && gw >= 5)) { // one cell high: one-line rows with no title, as a strip
+      const cols = Math.max(1, Math.floor(gw / 3)), per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor(h / (5.6 * u)))), rh = h / per;
       const ms = quotes.slice(0, cols * per);
       const html = `<div class="mk-strip">${Array.from({ length: cols }, (_, k) => `<div>${ms.slice(k * per, k * per + per).map((q) => {
         const x = chg(q);
+        if (gw <= 2) return `<div class="mk-li" style="grid-template-columns:1fr auto;height:${rh}px"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-v ${x.cls}">${x.pct}</span></div>`;
         return `<div class="mk-li" style="grid-template-columns:1fr auto auto;height:${rh}px"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-px">${price(q)}</span><span class="mk-pill ${x.cls}">${x.pct}</span></div>`;
       }).join('')}</div>`).join('')}</div>`;
       return { html, charts: c.charts };
@@ -70,7 +76,9 @@ export const STYLES = {
     const mini = (m, i) => { const y = chg(m); return `<div class="${i === fi ? 'on' : ''}" data-focus="${i}"><b class="mk-ell">${sym(m)}</b><i class="${y.cls}">${y.pct}</i></div>`; };
     const others = (k) => quotes.map((m, i) => [m, i]).filter(([, i]) => i !== fi).slice(0, k).map(([m, i]) => mini(m, i)).join('');
     let html;
-    if (gh <= 2 && gw >= 5) {
+    if (gh === 1) {
+      html = oneLine(q, gw);
+    } else if (gh <= 2 && gw >= 5) {
       html = `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;flex:none">
         <span class="w-title">${sym(q)}</span><span class="w-big" style="font-size:5.4vmin">${price(q)}</span><span class="${x.cls}" style="font-weight:600">${x.text}</span></div>
         ${area({ dot: 3.5 })}${gw >= 8 ? `<div class="mk-minis" style="grid-template-columns:1fr;margin:0;flex:none;width:16vmin;align-content:center">${others(2)}</div>` : ''}</div>`;
@@ -96,10 +104,11 @@ export const STYLES = {
   tiles(quotes, box, view) {
     const c = setup(box, 'tiles'), { gh, w, h, u } = c, titleH = gh >= 3 ? 4 * u : 0, g = fitGrid(quotes.length, w, h - titleH, u, 1.33, 10, 7.5);
     const ms = quotes.slice(0, g.n).sort(byChange), roomy = g.th > 11 * u && g.tw > 18 * u;
-    const size = Math.max(2, Math.min(g.th / u * 0.36, g.tw / u * 0.2, 6.4));
+    const size = Math.max(2, Math.min(g.th / u * 0.36, g.tw / u * 0.2, 6.4)), low = g.th < 7.5 * u; // too low for two lines
     const fill = (x, q) => (x.dir === 'up' ? `rgba(48,209,88,${tint(q.changePercent)})` : x.dir === 'down' ? `rgba(255,69,58,${tint(q.changePercent)})` : 'var(--fill)');
     const html = `${titleH ? `<div class="w-title" style="margin-bottom:1vmin">${periodLabel(view.period, 'tiles')}</div>` : ''}<div class="mk-tiles" style="grid-template-columns:repeat(${g.c},1fr);grid-template-rows:repeat(${g.r},1fr)">${ms.map((q) => {
       const x = chg(q);
+      if (low) return `<div class="mk-tile" style="background:${fill(x, q)};justify-content:center;padding-top:0;padding-bottom:0"><div class="mk-row"><b class="mk-ell">${sym(q)}</b><span class="mk-fill"></span><b>${x.pct}</b></div></div>`;
       return `<div class="mk-tile" style="background:${fill(x, q)}"><div class="mk-row"><b class="mk-ell">${sym(q)}</b><span class="mk-fill"></span>${roomy ? `<span style="font-size:2vmin;opacity:.8">${price(q)}</span>` : ''}</div>
         <span class="w-big" style="margin-top:auto;font-size:${size}vmin;font-weight:500">${x.pct}</span></div>`;
     }).join('')}</div>`;
@@ -110,10 +119,13 @@ export const STYLES = {
   spotlight(quotes, box, view) {
     const c = setup(box, 'spotlight'), { gw, gh, w, h, u } = c, k = (view.tick || 0) % quotes.length, q = quotes[k], x = chg(q);
     const spot = view.reduceMotion ? '' : ' mk-spot';
-    const dots = `<div class="mk-dots">${quotes.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</div>`;
+    // A dot and its gap take 1.6vmin; when they do not all fit the width, there are no dots.
+    const dots = quotes.length * 1.6 * u <= w ? `<div class="mk-dots">${quotes.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</div>` : '';
     const size = Math.max(2, Math.min(h / u * 0.32, w / u * 0.16, 11));
     let html;
-    if (gh <= 2 && gw >= 5) {
+    if (gh === 1) {
+      html = oneLine(q, gw, spot);
+    } else if (gh <= 2 && gw >= 5) {
       html = `<div class="mk-row${spot}" style="flex:1;gap:3vmin"><div style="flex:none"><div class="w-title"><span>${sym(q)}</span>${q.name ? ' · ' + esc(q.name) : ''}</div><div class="w-big" style="font-size:${size}vmin">${price(q)}</div>
         <div class="${x.cls}" style="font-weight:600">${x.text}</div></div>${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.3, base: base(q), width: 2.4, dot: 3.5, id }).svg, '', 'align-self:stretch')}</div>${dots}`;
     } else {
@@ -129,19 +141,22 @@ export const STYLES = {
   compare(quotes, box, view) {
     const c = setup(box, 'compare'), { gw, gh, h, u } = c, title = periodLabel(view.period, 'compare');
     const hue = (i) => HUES[i % HUES.length];
-    const sorted = quotes.slice().sort(byChange), max = Math.max(0, ...quotes.filter(known).map((q) => Math.abs(q.changePercent))) || 1;
-    const bars = (list) => `<div class="mk-bars" style="grid-template-columns:${gw <= 3 ? '7vmin' : '9vmin'} 1fr 7.6vmin">${list.map((q) => {
+    const first = (n) => quotes.slice(0, n).sort(byChange); // the first n symbols, best to worst
+    const top = (list) => Math.max(0, ...list.filter(known).map((q) => Math.abs(q.changePercent))) || 1;
+    const bars = (list, max = top(list)) => `<div class="mk-bars" style="grid-template-columns:${gw <= 3 ? '7vmin' : '9vmin'} 1fr 7.6vmin">${list.map((q) => {
       const x = chg(q), f = known(q) ? Math.abs(q.changePercent) / max * 50 : 0;
       return `<span class="mk-sym mk-ell">${sym(q)}</span><div class="mk-bar"><b style="background:${x.col};${q.changePercent > 0 ? `left:50%;width:${f}%` : `right:50%;width:${f}%`}"></b></div><span class="mk-v ${x.cls}">${x.pct}</span>`;
     }).join('')}</div>`;
     if (gh <= 2 || gw <= 3) {
-      const n = Math.max(2, Math.min(quotes.length, Math.floor((h - (gh >= 3 ? 4 * u : 0)) / (3.6 * u))));
+      const n = Math.max(1, Math.min(quotes.length, Math.floor((h - (gh >= 3 ? 4 * u : 0)) / (3.6 * u))));
       if (gh <= 2 && gw >= 6) { // two columns of bars
-        const half = Math.ceil(Math.min(6, n * 2) / 2);
-        return { html: `<div class="mk-row" style="flex:1;gap:3vmin;align-items:stretch">${bars(sorted.slice(0, half))}${bars(sorted.slice(half, half * 2))}</div>`, charts: c.charts };
+        const half = Math.ceil(Math.min(6, n * 2) / 2), ms = first(half * 2), m = top(ms); // one scale for both columns
+        return { html: `<div class="mk-row" style="flex:1;gap:3vmin;align-items:stretch">${bars(ms.slice(0, half), m)}${bars(ms.slice(half), m)}</div>`, charts: c.charts };
       }
-      return { html: `${gh >= 3 ? `<div class="w-title">${title}</div>` : ''}${bars(sorted.slice(0, n))}`, charts: c.charts };
+      return { html: `${gh >= 3 ? `<div class="w-title">${title}</div>` : ''}${bars(first(n))}`, charts: c.charts };
     }
+    // As many lines as their end labels fit in height, and at most one per hue.
+    quotes = quotes.slice(0, Math.min(HUES.length, Math.max(1, Math.floor((h - 4 * u) / (2.5 * u)))));
     const pcts = quotes.map(pctSeries), flat = pcts.flat(), lo = Math.min(0, ...flat), hi = Math.max(0, ...flat);
     const fs = 2 * u; // labels keep the 2vmin text floor
     const html = `<div class="mk-row"><span class="w-title">${title}</span></div>

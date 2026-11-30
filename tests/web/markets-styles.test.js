@@ -114,3 +114,40 @@ test('rangeDot: the dot sits where the price is between low and high', () => {
   const bare = [{ symbol: 'X', price: null, previousClose: null, change: null, changePercent: null, series: [] }];
   assert.ok(STYLES.range(bare, boxFor(4, 4), VIEW).html.includes('left:50%'));
 });
+
+const MANY = Array.from({ length: 20 }, (_, i) => ({ ...QUOTES[i % 6], symbol: 'S' + i, changePercent: i, change: i })); // later = better
+
+test('list at 2x1: one-line rows with a positive height and no title', () => {
+  const html = STYLES.list(QUOTES, boxFor(2, 1), VIEW).html;
+  assert.ok(!html.includes('w-title'));
+  const hs = [...html.matchAll(/class="mk-li" style="[^"]*height:([\d.]+)px/g)].map((m) => +m[1]);
+  assert.ok(hs.length >= 1 && hs.every((x) => x > 0), String(hs));
+});
+
+test('one cell high: Focus and Spotlight use one line, with no big figures and no dots', () => {
+  for (const gw of [2, 3, 4, 9]) for (const s of ['focus', 'spotlight']) {
+    const html = STYLES[s](QUOTES, boxFor(gw, 1), VIEW).html;
+    assert.ok(!html.includes('w-big') && !html.includes('mk-dots') && html.includes('>AAPL<'), `${s} ${gw}x1`);
+  }
+  assert.ok(!STYLES.spotlight(MANY, boxFor(2, 2), VIEW).html.includes('mk-dots'), '20 dots do not fit 2 wide');
+});
+
+test('compare shows the first n symbols, and at most 6 lines', () => {
+  const html = STYLES.compare(MANY, boxFor(3, 2), VIEW).html;
+  const shown = [...html.matchAll(/>S(\d+)</g)].map((m) => +m[1]);
+  assert.ok(shown.length >= 1 && shown.every((i) => i < shown.length), String(shown));
+  const strip = [...STYLES.compare(MANY, boxFor(9, 2), VIEW).html.matchAll(/>S(\d+)</g)].map((m) => +m[1]);
+  assert.ok(strip.every((i) => i < strip.length), String(strip));
+  for (const [gw, gh] of [[4, 4], [12, 8]]) {
+    const out = STYLES.compare(MANY, boxFor(gw, gh), VIEW);
+    const svg = out.charts[0](600, 300);
+    assert.ok((svg.match(/<circle/g) || []).length <= 12, 'at most 6 lines'); // two circles per line end
+    assert.ok(!/>S([6-9]|1\d)</.test(out.html + svg), `${gw}x${gh} draws only S0-S5`);
+  }
+});
+
+test('the CSS gives <b> in Markets a 600 weight', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../../web/widgets/widgets.css', import.meta.url), 'utf8');
+  assert.match(css, /\.mk b\s*\{\s*font-weight:\s*600;/);
+});
