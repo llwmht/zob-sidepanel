@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionLine, usageBar, usageStale, usageWindows, formatAge } from '../../web/widgets/claude-code/format.js';
+import { sessionLine, usageBar, usageStale, usageWindows, formatAge, formatTokens } from '../../web/widgets/claude-code/format.js';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 const ago = (s) => new Date(NOW - s * 1000).toISOString();
@@ -29,10 +29,19 @@ test('usageBar labels and stale', () => {
   assert.equal(usageBar({ ...at(soon.toISOString()), stale: true }, NOW).stale, true);
 });
 
-test('usageStale', () => {
-  assert.equal(usageStale({ updatedAt: ago(60) }, NOW), false);
-  assert.equal(usageStale({ updatedAt: ago(700) }, NOW), true);
-  assert.equal(usageStale({ updatedAt: ago(1), stale: true }, NOW), true);
+test('usageStale per source', () => {
+  assert.equal(usageStale({ source: 'hud', updatedAt: ago(60) }, NOW), false);
+  assert.equal(usageStale({ source: 'hud', updatedAt: ago(700) }, NOW), true);
+  assert.equal(usageStale({ source: 'probe', updatedAt: ago(700) }, NOW), false);
+  assert.equal(usageStale({ source: 'probe', updatedAt: ago(1900) }, NOW), true);
+  assert.equal(usageStale({ source: 'tokens', updatedAt: ago(99999) }, NOW), false);
+  assert.equal(usageStale({ source: 'hud', updatedAt: ago(1), stale: true }, NOW), true);
+});
+
+test('formatTokens', () => {
+  assert.equal(formatTokens(850), '850');
+  assert.equal(formatTokens(12345), '12 k');
+  assert.equal(formatTokens(1234567), '1.2 M');
 });
 
 test('usageBar without a reset time has an empty label', () => {

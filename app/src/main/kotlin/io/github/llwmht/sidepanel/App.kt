@@ -64,7 +64,7 @@ class App : Application() {
         "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
         "pc.list" to { _ -> pcLink.list() },
         "pc.select" to { p -> pcLink.select(p.optString("id")) },
-        "pc.state" to { _ -> pcLink.state() },
+        "pc.state" to { p -> pcLink.state(p.optBoolean("claude")) },
         "pc.action" to { p -> pcLink.action(p) },
         "pc.cover" to { p -> pcLink.cover(p.optString("v")) },
     )

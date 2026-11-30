@@ -3,7 +3,7 @@
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_MS = 24 * 3600 * 1000;
-const STALE_MS = 10 * 60 * 1000;
+const STALE_MS = { probe: 30 * 60 * 1000, hud: 10 * 60 * 1000 }; // tokens: counted locally, never stale
 
 /** Milliseconds → "<1 min", "3 min", "2 h". */
 export function formatAge(ms) {
@@ -43,7 +43,12 @@ export function usageWindows(usage) {
   return [['5 h', usage.fiveHour], ['Week', usage.sevenDay]].filter(([, u]) => u);
 }
 
-/** The usage snapshot is stale when the agent says so or its file is older than 10 minutes. */
+/** Stale when the agent says so, or the probe answer is over 30 min old, or the claude-hud file over 10 min. */
 export function usageStale(usage, now) {
-  return usage.stale === true || now - Date.parse(usage.updatedAt) > STALE_MS;
+  return usage.stale === true || now - Date.parse(usage.updatedAt) > (STALE_MS[usage.source] ?? Infinity);
+}
+
+/** 850 → "850", 12345 → "12 k", 1234567 → "1.2 M". */
+export function formatTokens(n) {
+  return n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(n);
 }
