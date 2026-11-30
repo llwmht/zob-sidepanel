@@ -46,6 +46,16 @@ class BridgeDispatcherTest {
         assertEquals(7, r.getInt("id")); assertEquals("offline", r.getString("error"))
     }
 
+    @Test fun methodRunsOnItsOwnExecutor() {
+        val other = mutableListOf<Runnable>()
+        val d = BridgeDispatcher(emptyMap(), mapOf("pc.state" to { _ -> 1 }, "slow" to { _ -> 2 }), Executor { queued += it },
+            executorFor = { m -> if (m == "pc.state") Executor { other += it } else Executor { queued += it } })
+        d.handle("""{"id":8,"method":"pc.state"}""") {}
+        d.handle("""{"id":9,"method":"slow"}""") {}
+        assertEquals(1, other.size)
+        assertEquals(1, queued.size)
+    }
+
     @Test fun invalidMessageNeverReachesExecutor() {
         var out: String? = null
         bg.handle("{{") { out = it }

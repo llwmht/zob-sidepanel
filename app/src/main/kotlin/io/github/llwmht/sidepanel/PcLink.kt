@@ -5,6 +5,8 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.io.encoding.Base64
 
 /**
@@ -12,6 +14,7 @@ import kotlin.io.encoding.Base64
  * [httpFor] gives a client pinned to the PC's fingerprint, one per request; [resolve] finds a PC's current
  * address by agent id (mDNS), null when unknown; it must not block (it reads what discovery last saw). [rediscover]
  * asks for a short mDNS run when it gave nothing new, so a later poll may find the PC; it must not block either.
+ * [background] runs the probes [list] starts (the `pc.*` pool, not the UI thread).
  * The token and fingerprint never leave this class.
  */
 class PcLink(
@@ -20,12 +23,15 @@ class PcLink(
     private val resolve: (agentId: String) -> String?,
     private val rediscover: () -> Unit,
     private val now: () -> Long,
+    private val background: Executor,
 ) {
-    /** The last answer for one PC; its monitor makes `state()` callers wait for the request in flight. */
+    /** The last answer for one PC; [busy] while its `/state` request is in flight (callers meanwhile get [result]). */
     private class Link {
         @Volatile var result: JSONObject? = null
-        @Volatile var at = 0L
+        @Volatile var at = -PROBE_MS // never answered: due for a probe at once
         @Volatile var online = false
+        @Volatile var probedAt = -PROBE_MS
+        val busy = AtomicBoolean(false)
     }
 
     /** A network failure after which [resolve] gave a new address: not cached, the next poll goes there. */
@@ -33,10 +39,21 @@ class PcLink(
 
     private val links = ConcurrentHashMap<String, Link>()
 
-    /** `[{id, name, online, selected}]`; `online` from the last answer, no network. */
+    /**
+     * `[{id, name, online, selected}]`; `online` from the latest answer, no network on this thread. PCs not asked
+     * for 30 s are probed on [background], one after another, so later calls see them.
+     */
     fun list(): JSONArray {
         val sel = store.selected()
-        return JSONArray(store.list().map {
+        val pcs = store.list()
+        val due = pcs.filter { pc ->
+            val link = link(pc)
+            synchronized(link) {
+                (now() - maxOf(link.at, link.probedAt) >= PROBE_MS).also { if (it) link.probedAt = now() }
+            }
+        }
+        if (due.isNotEmpty()) background.execute { due.forEach { state(it) } }
+        return JSONArray(pcs.map {
             JSONObject().put("id", it.id).put("name", it.name).put("online", links[it.id]?.online == true).put("selected", it.id == sel)
         })
     }
@@ -44,11 +61,15 @@ class PcLink(
     fun select(id: String) = store.select(id)
 
     /** The selected PC's snapshot with `online: true` and its `name`, or `{online: false, error}`. Never throws. */
-    fun state(): JSONObject {
-        val pc = selectedPc() ?: return offline(NO_PC)
+    fun state(): JSONObject = selectedPc()?.let { state(it) } ?: offline(NO_PC)
+
+    /** One request in flight per PC; a caller that finds one in flight gets the last answer at once, never waits. */
+    private fun state(pc: PairedPc): JSONObject {
         val link = link(pc)
-        synchronized(link) {
-            link.result?.let { if (now() - link.at < if (link.online) CACHE_MS else RETRY_MS) return it }
+        cached(link)?.let { return it }
+        if (!link.busy.compareAndSet(false, true)) return link.result ?: offline("Connecting to ${pc.name}")
+        try {
+            cached(link)?.let { return it } // the request that just ended answered it
             var moved = false
             val r = try {
                 val res = call(pc, "GET", "/state", null)
@@ -61,10 +82,15 @@ class PcLink(
                 moved = e is Moved
                 offline(errorOf(pc, e))
             }
-            record(link, r, moved) // stamped after the reply, so callers that waited on it are served from it
+            record(link, r, moved)
             return r
+        } finally {
+            link.busy.set(false)
         }
     }
+
+    private fun cached(link: Link): JSONObject? =
+        link.result?.takeIf { now() - link.at < if (link.online) CACHE_MS else RETRY_MS }
 
     /** Forwards `type`, `id`, `action` (strings) and `percent` (number) only. Answers `{ok, error?}`. */
     fun action(params: JSONObject): JSONObject {
@@ -159,6 +185,7 @@ class PcLink(
         const val NO_PC = "Pair a computer in Settings"
         const val CACHE_MS = 1000L
         const val RETRY_MS = 5000L
+        const val PROBE_MS = 30_000L
         val VERSION = Regex("[0-9a-f]{1,64}")
         val IMAGE = Regex("image/[a-z0-9.+-]+")
     }

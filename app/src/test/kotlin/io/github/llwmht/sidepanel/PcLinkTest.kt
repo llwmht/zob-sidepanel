@@ -23,8 +23,12 @@ class PcLinkTest {
     private var t = 0L
     private var resolved: (String) -> String? = { null }
     private var bursts = 0
-    private val link = PcLink(store, httpFor = { http }, resolve = { resolved(it) }, rediscover = { bursts++ }, now = { t })
+    private val queued = mutableListOf<Runnable>()
+    private val link = PcLink(store, httpFor = { http }, resolve = { resolved(it) }, rediscover = { bursts++ }, now = { t },
+        background = { queued += it })
     private val snapshot = """{"agent":{"id":"a1","name":"Desk"},"stats":{},"media":null}"""
+
+    private fun runQueued() { val q = queued.toList(); queued.clear(); q.forEach { it.run() } }
 
     private fun pair(id: String = "a1", name: String = "Desk", address: String = "192.168.1.10") =
         store.add(PairedPc(id, name, address, 8771, "f".repeat(64)), "tok-$id")
@@ -63,21 +67,34 @@ class PcLinkTest {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         http.respond = { entered.countDown(); release.await(5, TimeUnit.SECONDS); HttpResult(200, snapshot) }
-        val results = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
-        val a = Thread { results += link.state() }.apply { start() }
+        var first: JSONObject? = null
+        val a = Thread { first = link.state() }.apply { start() }
         assertTrue(entered.await(5, TimeUnit.SECONDS))
-        val b = Thread { results += link.state() }.apply { start() }
-        // b must be waiting on the in-flight request, not served from a cache filled before it asked.
-        val deadline = System.currentTimeMillis() + 5000
-        while (b.state != Thread.State.BLOCKED && b.state != Thread.State.WAITING) {
-            if (System.currentTimeMillis() > deadline) fail("second caller never waited")
-            Thread.sleep(5)
-        }
+        // A second caller does not wait for the request in flight: with no answer yet, it says so at once.
+        val second = link.state()
+        assertFalse(second.getBoolean("online"))
+        assertEquals("Connecting to Desk", second.getString("error"))
         release.countDown()
-        a.join(5000); b.join(5000)
+        a.join(5000)
+        assertTrue(first!!.getBoolean("online"))
         assertEquals(1, http.requests.size)
-        assertEquals(2, results.size)
-        assertTrue(results.all { it.getBoolean("online") })
+    }
+
+    @Test
+    fun callerDuringRequestGetsLastAnswer() {
+        pair()
+        http.then(200, snapshot)
+        val old = link.state()
+        t = 2000
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        http.respond = { entered.countDown(); release.await(5, TimeUnit.SECONDS); HttpResult(200, snapshot) }
+        val a = Thread { link.state() }.apply { start() }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        assertEquals(old.toString(), link.state().toString())
+        release.countDown()
+        a.join(5000)
+        assertEquals(2, http.requests.size)
     }
 
     @Test
@@ -199,6 +216,7 @@ class PcLinkTest {
         assertEquals(2, before.length())
         assertFalse(before.getJSONObject(0).getBoolean("online"))
         assertTrue(http.requests.isEmpty())
+        queued.clear() // the first list's probes (listProbesPcs)
         http.then(200, snapshot)
         link.state()
         val after = link.list()
@@ -225,5 +243,39 @@ class PcLinkTest {
         assertNull(link.cover("cd34"))
         try { link.cover("../x"); fail("expected a bad version to be refused") } catch (e: IllegalArgumentException) {}
         assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun listProbesPcsInTheBackgroundEvery30s() {
+        pair()
+        pair("a2", "Laptop", "192.168.1.11")
+        http.respond = { r -> if ("192.168.1.11" in r.url) HttpResult(200, snapshot) else throw ConnectException("refused") }
+        assertFalse(link.list().getJSONObject(1).getBoolean("online"))
+        assertTrue(http.requests.isEmpty()) // never on the caller's thread
+        assertEquals(1, queued.size) // one task, the PCs one after another
+        runQueued()
+        assertEquals(listOf("https://192.168.1.10:8771/state", "https://192.168.1.11:8771/state"), http.requests.map { it.url })
+        assertEquals("Bearer tok-a2", http.requests[1].headers["Authorization"])
+        val l = link.list()
+        assertFalse(l.getJSONObject(0).getBoolean("online"))
+        assertTrue(l.getJSONObject(1).getBoolean("online"))
+        // Not again within 30 s, even with list polled every 5 s.
+        t = 29_999
+        link.list()
+        assertTrue(queued.isEmpty())
+        t = 30_000
+        link.list()
+        runQueued()
+        assertEquals(4, http.requests.size)
+    }
+
+    @Test
+    fun listDoesNotProbeAPcAnsweredRecently() {
+        pair()
+        http.then(200, snapshot)
+        link.state()
+        t = 29_999
+        link.list()
+        assertTrue(queued.isEmpty())
     }
 }

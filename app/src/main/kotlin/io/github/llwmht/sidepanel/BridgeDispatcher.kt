@@ -5,13 +5,15 @@ import java.util.concurrent.Executor
 
 /**
  * Turns one bridge request into one reply. Wire format: see docs/bridge.md.
- * [handlers] run on the caller's thread (the UI thread); [background] handlers (network calls) run on [executor].
+ * [handlers] run on the caller's thread (the UI thread); [background] handlers (network calls) run on
+ * [executorFor] of their method, [executor] by default.
  * Never throws: bad input and failing handlers become error replies.
  */
 class BridgeDispatcher(
     private val handlers: Map<String, (JSONObject) -> Any?>,
     private val background: Map<String, (JSONObject) -> Any?> = emptyMap(),
     private val executor: Executor = Executor { it.run() },
+    private val executorFor: (method: String) -> Executor = { executor },
 ) {
 
     fun handle(message: String?, reply: (String) -> Unit) {
@@ -24,7 +26,7 @@ class BridgeDispatcher(
         val params = req.optJSONObject("params") ?: JSONObject()
         handlers[method]?.let { return reply(run(id, it, params)) }
         val slow = background[method] ?: return reply(reply(id, "error", "unknown method: $method"))
-        executor.execute { reply(run(id, slow, params)) }
+        executorFor(method).execute { reply(run(id, slow, params)) }
     }
 
     private fun run(id: Any, handler: (JSONObject) -> Any?, params: JSONObject): String =

@@ -40,6 +40,12 @@ class App : Application() {
     /** Runs the bridge methods that make network calls, off the UI thread. */
     val background: ExecutorService = Executors.newFixedThreadPool(3)
 
+    /** The `pc.*` methods' own threads: a PC that stops answering must not hold up Spotify, markets or pairing. */
+    val pcBackground: ExecutorService = Executors.newFixedThreadPool(3)
+
+    /** Where a background bridge method runs. */
+    fun executorFor(method: String): ExecutorService = if (method.startsWith("pc.")) pcBackground else background
+
     /** Bridge methods answered from [background]. Table: docs/bridge.md. */
     fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = mapOf(
         "spotify.state" to { _ -> spotifyPlayer.state() },
@@ -77,7 +83,7 @@ class App : Application() {
     val pcDiscovery by lazy { PcDiscovery(this) }
     val pcLink by lazy {
         PcLink(pcStore, httpFor = { pc -> PinnedHttp(pc.fingerprint) }, resolve = pcDiscovery::resolve,
-            rediscover = pcDiscovery::burst, now = System::currentTimeMillis)
+            rediscover = pcDiscovery::burst, now = System::currentTimeMillis, background = pcBackground)
     }
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 

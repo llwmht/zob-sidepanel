@@ -31,7 +31,8 @@ A message that is not JSON or has no `id` or `method` gets `{"id": null, "error"
 `bridge.js` rejects a call with no reply after 5 seconds (`bridge timeout: <method>`).
 
 Methods marked "background" make network calls: the app answers them from a background thread, so
-replies may arrive in a different order than the calls. The 5-second timeout still applies; the app's
+replies may arrive in a different order than the calls. The `pc.*` methods have their own threads, so a
+computer that stops answering does not delay the others. The 5-second timeout still applies; the app's
 own network timeouts are shorter.
 
 ## Methods
@@ -55,9 +56,9 @@ own network timeouts are shorter.
 | `spotify.volume` (background) | `{percent: number}` (clamped to 0–100) | null |
 | `spotify.transfer` (background) | `{deviceId: string, play: boolean}` | null; moves playback to that device |
 | `markets.quotes` (background) | `{symbols: string[]}` (at most 20; letters, digits, `. - ^ =`, up to 20 characters each) | one row per symbol, in order: `{symbol, name?, price, previousClose, change, changePercent, currency, series: number[]}`, or `{symbol, error}` for a symbol that failed. `previousClose`, `change` and `changePercent` are null when unknown. Data from Yahoo's chart endpoint (no key), cached one minute per symbol |
-| `pc.list` (background) | – | `[{id, name, online, selected}]`, the paired computers; `online` is from the last `pc.state` answer (no network) |
+| `pc.list` (background) | – | `[{id, name, online, selected}]`, the paired computers; `online` is the latest answer from that computer; a computer not asked for 30 seconds is probed in the background (`GET /state`), the call itself makes no network request |
 | `pc.select` (background) | `{id: string}` | null; the computer `pc.state`, `pc.action` and `pc.cover` talk to (an unknown id is ignored) |
-| `pc.state` (background) | – | the selected computer's snapshot (spec "Agent API": `{agent, stats, media, claude, macros, mic}`) plus `online: true` and `name`; otherwise `{online: false, error}`. Never an error reply. Cached one second per computer; one request at a time per computer; a computer that failed is asked again at most every 5 seconds |
+| `pc.state` (background) | – | the selected computer's snapshot (spec "Agent API": `{agent, stats, media, claude, macros, mic}`) plus `online: true` and `name`; otherwise `{online: false, error}`. Never an error reply. Cached one second per computer; one request at a time per computer, and a call made while one is in flight gets the last answer at once (`{online: false, error: "Connecting to <name>"}` before the first); a computer that failed is asked again at most every 5 seconds |
 | `pc.action` (background) | `{type: "macro", id}`, `{type: "media", action: "play"\|"pause"\|"next"\|"previous"}` or `{type: "volume", percent}` | `{ok: true}` or `{ok: false, error}`. Only `type`, `id`, `action` (strings) and `percent` (number) are sent on |
 | `pc.cover` (background) | `{v: string}` (`media.coverVersion`, lowercase hex, at most 64 characters) | the cover as a `data:image/...;base64,` URL, or null when the computer has none for that version; an error reply when it is offline (`<name> is offline`), has revoked this tablet or changed certificate (`Pair again (Settings)`), answers oddly (`Unexpected answer from the computer`), or `v` is not a valid version (`Bad cover version`) |
 
