@@ -251,6 +251,32 @@ Nothing else exists on the LAN listener. Requests bodies are capped (4 KB) and p
   Code widget, in the agent's settings page, and in the docs. The file format the agent expects is
   documented in the repo (`{updated_at, five_hour: {used_percentage, resets_at}, seven_day: {…}}`), so
   any other status line can write it instead. Nothing from claude-hud is copied into the repo.
+- **Usage, revised 2026-11-30 (owner's decision).** claude-hud only writes while an interactive CLI
+  session runs, and the owner mostly uses the Claude desktop app, so the file is usually stale. Checked
+  on the owner's PC (Claude Code 2.1.322): `claude -p "ok" --output-format stream-json --verbose
+  --model haiku` emits a `rate_limit_event` whose `rate_limit_info.unifiedWindows` holds
+  `five_hour` and `seven_day` with `utilization` (0–1) and `resetsAt` (epoch seconds): the real
+  percentages, the same numbers claude-hud shows. One such call costs a tiny Haiku request against the
+  subscription. Sources, best first:
+  1. **Probe**: the agent runs that command itself, hidden (no window), at most once every 30 minutes,
+     only while a tablet has asked for `/state` with a Claude Code widget on screen in the last 2
+     minutes (the widget says so in its poll), never at night (the tablet does not poll then), with a
+     60-second timeout. It must not trigger the owner's hooks (ours included, or the probe would show
+     up as a session), must not create a saved session, and must run in an empty temporary folder.
+     `--bare` is not usable (it ignores the subscription login); the builder finds the flag set that
+     does this (e.g. `--setting-sources` without `user`, `--no-session-persistence`) and checks it on
+     the owner's PC. Runs as the logged-in user even when the agent is elevated (same rule as program
+     macros). A failure (no `claude` on PATH, not logged in, timeout, no `rate_limit_event`) is logged
+     once and the next source is used; the probe retries at the normal interval.
+  2. **claude-hud file**, when it is newer than the last probe.
+  3. **Local token count**, when neither gives a percentage: the agent sums the tokens of the
+     assistant messages in `%USERPROFILE%\.claude\projects\**\*.jsonl` (written by CLI and desktop
+     sessions alike) over the last 5 hours and 7 days, and the widget shows them as token counts
+     ("1.2 M tokens · 5 h"), not as a percentage. Read incrementally (remember each file's size), so a
+     poll never rereads gigabytes. Usage from other devices is not counted; the widget says "this PC".
+  The widget shows the source's age as today; a probe result counts as fresh for 30 minutes. The
+  agent's settings page gets a switch "Refresh usage with Claude Code (uses a tiny request every 30
+  min while the widget is shown)", on by default, and shows the last probe time and result.
 
 ### Tablet: native side
 
