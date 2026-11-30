@@ -22,7 +22,8 @@ class PcLinkTest {
     private val http = FakeHttp()
     private var t = 0L
     private var resolved: (String) -> String? = { null }
-    private val link = PcLink(store, httpFor = { http }, resolve = { resolved(it) }, now = { t })
+    private var bursts = 0
+    private val link = PcLink(store, httpFor = { http }, resolve = { resolved(it) }, rediscover = { bursts++ }, now = { t })
     private val snapshot = """{"agent":{"id":"a1","name":"Desk"},"stats":{},"media":null}"""
 
     private fun pair(id: String = "a1", name: String = "Desk", address: String = "192.168.1.10") =
@@ -121,14 +122,13 @@ class PcLinkTest {
     }
 
     @Test
-    fun readTimeoutDoesNotResolve() {
+    fun readTimeoutResolvesToo() {
         pair()
-        var asked = 0
-        resolved = { asked++; "192.168.1.20" }
+        resolved = { "192.168.1.20" }
         http.respond = { throw SocketTimeoutException("Read timed out") }
         assertEquals("Desk is offline", link.state().getString("error"))
-        assertEquals(0, asked)
-        assertEquals("192.168.1.10", store.list().single().address)
+        assertEquals("192.168.1.20", store.list().single().address)
+        assertEquals(0, bursts)
     }
 
     @Test
@@ -163,6 +163,7 @@ class PcLinkTest {
         http.respond = { throw ConnectException("refused") }
         assertEquals("Desk is offline", link.state().getString("error"))
         assertEquals(1, http.requests.size)
+        assertEquals(1, bursts) // nothing new: ask for a short mDNS run
     }
 
     @Test

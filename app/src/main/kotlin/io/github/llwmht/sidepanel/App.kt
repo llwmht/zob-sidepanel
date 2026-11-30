@@ -72,10 +72,12 @@ class App : Application() {
     }
 
     private val spotifyPlayer by lazy { SpotifyPlayer(UrlConnectionHttp(), spotifyAuth) }
-    // shortcut: resolve gives no address until mDNS discovery lands (Task 12).
-    private val pcLink by lazy {
-        val store = PcStore(PrefsKeyValue(getSharedPreferences("pcs", Context.MODE_PRIVATE)), KeystoreCipher("pc"))
-        PcLink(store, httpFor = { pc -> PinnedHttp(pc.fingerprint) }, resolve = { null }, now = System::currentTimeMillis)
+    /** The one store of paired PCs, shared by [pcLink] and Settings so neither undoes the other's writes. */
+    val pcStore by lazy { PcStore(PrefsKeyValue(getSharedPreferences("pcs", Context.MODE_PRIVATE)), KeystoreCipher("pc")) }
+    val pcDiscovery by lazy { PcDiscovery(this) }
+    val pcLink by lazy {
+        PcLink(pcStore, httpFor = { pc -> PinnedHttp(pc.fingerprint) }, resolve = pcDiscovery::resolve,
+            rediscover = pcDiscovery::burst, now = System::currentTimeMillis)
     }
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
