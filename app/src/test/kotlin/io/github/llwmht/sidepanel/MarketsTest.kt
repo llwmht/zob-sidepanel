@@ -1,5 +1,6 @@
 package io.github.llwmht.sidepanel
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,5 +111,64 @@ class MarketsTest {
         assertTrue("took $ms ms", ms < 4800)
         assertEquals("Timed out", rows.getJSONObject(1).getString("error"))
         assertFalse(rows.getJSONObject(0).has("error"))
+    }
+
+    private fun url(i: Int) = http.requests[i].url
+
+    @Test fun rangeUrl() {
+        for ((id, iv) in listOf("5d" to "30m", "1mo" to "1d", "1y" to "1d")) {
+            quotes.quotes(listOf("AAPL"), QuoteRange.of(id))
+            assertTrue(http.requests.last().url.contains("range=$id&interval=$iv"))
+        }
+    }
+
+    @Test fun unknownRangeIsDay() {
+        assertEquals(QuoteRange.D1, QuoteRange.of("10y"))
+        assertEquals(QuoteRange.D1, QuoteRange.of(null))
+        assertEquals(QuoteRange.D1, QuoteRange.of(""))
+    }
+
+    @Test fun cachePerRange() {
+        quotes.quotes(listOf("AAPL")); quotes.quotes(listOf("AAPL"), QuoteRange.M1)
+        assertEquals(2, http.requests.size)
+        quotes.quotes(listOf("AAPL")); quotes.quotes(listOf("AAPL"), QuoteRange.M1)
+        assertEquals(2, http.requests.size)
+        clock += 61_000
+        quotes.quotes(listOf("AAPL")); quotes.quotes(listOf("AAPL"), QuoteRange.M1)
+        assertEquals(3, http.requests.size)
+        assertTrue(url(2).contains("range=1d"))
+        clock += 30 * 60_000 + 1_000
+        quotes.quotes(listOf("AAPL"), QuoteRange.M1)
+        assertEquals(4, http.requests.size)
+        assertTrue(url(3).contains("range=1mo"))
+    }
+
+    @Test fun errorsCachedOneMinute() {
+        quotes.quotes(listOf("ZZZ"), QuoteRange.Y1)
+        clock += 59_000
+        quotes.quotes(listOf("ZZZ"), QuoteRange.Y1)
+        assertEquals(1, http.requests.size)
+        clock += 2_000
+        quotes.quotes(listOf("ZZZ"), QuoteRange.Y1)
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test fun thinKeepsLast() {
+        val big = JSONArray().apply { for (i in 0 until 1000) put(i.toDouble()) }
+        val t = thin(big)
+        assertTrue(t.length() <= 300)
+        assertEquals(0.0, t.getDouble(0), 0.0)
+        assertEquals(999.0, t.getDouble(t.length() - 1), 0.0)
+        val small = JSONArray().apply { for (i in 0 until 10) put(i.toDouble()) }
+        assertEquals(small.toString(), thin(small).toString())
+    }
+
+    @Test fun periodChangeFromChartPreviousClose() {
+        val doc = JSONObject(aapl)
+        val meta = doc.getJSONObject("chart").getJSONArray("result").getJSONObject(0).getJSONObject("meta")
+        meta.put("regularMarketPrice", 110.0).put("chartPreviousClose", 100.0).put("previousClose", 50.0)
+        val q = parseChart(doc.toString())
+        assertEquals(10.0, q.getDouble("change"), 1e-9)
+        assertEquals(10.0, q.getDouble("changePercent"), 1e-9)
     }
 }
