@@ -1,6 +1,7 @@
 // PC now playing: what the media panel of the selected computer shows, with controls and volume.
 // Same layout as the Spotify widget; data comes from the app (`pc.state`, `pc.action`, `pc.cover`).
 import { fitText } from '../fit.js';
+import { icon } from '../../shared/icons.js';
 import { formatMs, progressNow } from '../spotify/format.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
 
@@ -16,8 +17,9 @@ function el(tag, cls, text) {
   return e;
 }
 
-function button(cls, text, label) {
-  const b = el('button', 'sp-btn ' + cls, text);
+function button(cls, iconName, label) {
+  const b = el('button', 'sp-btn ' + cls);
+  b.innerHTML = icon(iconName);
   b.type = 'button';
   b.setAttribute('aria-label', label);
   return b;
@@ -26,7 +28,7 @@ function button(cls, text, label) {
 export function mount(cell, ctx) {
   const root = el('div', 'w sp pm');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075);
+  const unfit = fitText(cell, root, 0.075, 2.2);
 
   const top = el('div', 'sp-top');
   const cover = el('img', 'sp-cover');
@@ -44,9 +46,9 @@ export function mount(cell, ctx) {
   top.append(cover, info);
 
   const controls = el('div', 'sp-controls');
-  const prev = button('sp-prev', '⏮︎', 'Previous');
-  const playPause = button('sp-play', '▶︎', 'Play');
-  const next = button('sp-next', '⏭︎', 'Next');
+  const prev = button('sp-prev', 'previous', 'Previous');
+  const playPause = button('sp-play', 'play', 'Play');
+  const next = button('sp-next', 'next', 'Next');
   const volume = el('input', 'sp-volume');
   volume.type = 'range';
   volume.min = '0';
@@ -106,7 +108,7 @@ export function mount(cell, ctx) {
     prev.disabled = !(m && m.canPrevious);
     next.disabled = !(m && m.canNext);
     const playing = !!(m && m.playing);
-    playPause.textContent = playing ? '⏸︎' : '▶︎';
+    playPause.innerHTML = icon(playing ? 'pause' : 'play');
     playPause.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     volume.hidden = !(m && typeof m.volume === 'number');
     if (!volume.hidden && !draggingVolume) volume.value = String(m.volume);
@@ -150,7 +152,7 @@ export function mount(cell, ctx) {
         stop();
         clearInterval(timer);
         root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'PC now playing (shows on the device)'));
+        root.appendChild(el('div', 'w-muted', 'PC Now Playing (shows on the device)'));
         return;
       }
       state = { online: false, error: 'PC unavailable' };

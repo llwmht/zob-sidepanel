@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { holdState, glyph, pointInRect } from '../../web/widgets/macros/widget.js';
+import { ICON_NAMES } from '../../web/shared/icons.js';
+import { holdState, macroIcon, pointInRect } from '../../web/widgets/macros/widget.js';
 
 test('holdState fires at 1000 ms only', () => {
   assert.deepEqual(holdState(0, 0), { progress: 0, fire: false });
@@ -10,9 +11,14 @@ test('holdState fires at 1000 ms only', () => {
   assert.deepEqual(holdState(0, 5000), { progress: 1, fire: true });
 });
 
-test('glyph falls back for unknown icons', () => {
-  assert.notEqual(glyph('lock'), glyph('nope'));
-  assert.equal(glyph('toString'), glyph('nope'));
+test('macroIconMapsToSet', () => {
+  for (const n of ['app', 'web', 'keys', 'lock', 'moon', 'restart', 'power', 'screen', 'mic', 'speaker', 'folder', 'music', 'star', 'nope']) {
+    assert.ok(ICON_NAMES.includes(macroIcon(n)), n);
+  }
+  assert.equal(macroIcon('lock'), 'lock');
+  assert.equal(macroIcon('nope'), 'keyboard');
+  assert.equal(macroIcon('toString'), 'keyboard');
+  assert.equal(macroIcon(undefined), 'keyboard');
 });
 
 test('pointInRect', () => {

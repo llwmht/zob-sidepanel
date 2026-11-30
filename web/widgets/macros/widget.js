@@ -1,18 +1,16 @@
 // Macros: a grid of the selected PC's macros. `confirm` ones need a 1 s hold (a ring fills).
 // Data and actions go through the app (`pc.state`, `pc.action`, docs/bridge.md).
 import { fitText } from '../fit.js';
+import { icon, ICON_NAMES } from '../../shared/icons.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
 
 const POLL_MS = 5000;
 const HOLD_MS = 1000;
 const FLASH_MS = 3000;
 
-// Icon names the agent sends -> plain glyphs (no assets). Unknown names get the generic one.
-const GLYPHS = {
-  app: '▣', web: '🌐', keys: '⌨', lock: '🔒', moon: '☾', restart: '↻', power: '⏻',
-  screen: '🖵', mic: '🎤', speaker: '🔊', folder: '📁', music: '♪', star: '★',
-};
-const GENERIC = '●';
+// The agent's macro icon names that differ from the icon set's; any other name must be in the set.
+const ALIASES = { app: 'pages', web: 'link', keys: 'keyboard', music: 'headphones' };
+const GENERIC = 'keyboard';
 
 /** Hold progress 0..1 and whether the hold is long enough to fire. */
 export function holdState(startedAt, now) {
@@ -25,8 +23,10 @@ export function pointInRect(x, y, r) {
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
-export function glyph(icon) {
-  return Object.prototype.hasOwnProperty.call(GLYPHS, icon) ? GLYPHS[icon] : GENERIC;
+/** The icon-set name for a macro's icon; unknown names get a keyboard. */
+export function macroIcon(name) {
+  const n = Object.prototype.hasOwnProperty.call(ALIASES, name) ? ALIASES[name] : name;
+  return ICON_NAMES.includes(n) ? n : GENERIC;
 }
 
 function el(tag, cls, text) {
@@ -39,15 +39,17 @@ function el(tag, cls, text) {
 export function mount(cell, ctx) {
   const root = el('div', 'w mac');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.07);
+  const title = el('div', 'w-title', 'Shortcuts');
+  const unfit = fitText(cell, root, 0.06, 2.2);
   const message = el('div', 'mac-message w-muted', 'Loading…');
   const grid = el('div', 'mac-grid');
   const note = el('div', 'mac-note');
-  root.append(message, grid, note);
+  root.append(title, message, grid, note);
 
   let stop = () => {};
   let key = null; // the macros list the grid was built from
   let micBtn = null;
+  let micGlyph = null;
   let flashTimer = null;
   let cancelHold = null;
 
@@ -61,7 +63,7 @@ export function mount(cell, ctx) {
   const run = async (m) => {
     try {
       const r = await ctx.bridge.call('pc.action', { type: 'macro', id: m.id });
-      if (r && r.ok) flash('✓'); else flash((r && r.error) || 'Failed', true);
+      if (r && r.ok) flash('Done'); else flash((r && r.error) || 'Failed', true);
     } catch (e) {
       flash(e && e.message ? e.message : String(e), true);
     }
@@ -116,14 +118,17 @@ export function mount(cell, ctx) {
     if (cancelHold) cancelHold();
     grid.textContent = '';
     micBtn = null;
+    micGlyph = null;
     for (const m of macros) {
-      const b = el('button', 'mac-btn' + (m.confirm ? ' mac-confirm' : ''));
+      const b = el('button', 'w-key mac-btn' + (m.confirm ? ' mac-confirm is-hold' : ''));
       b.type = 'button';
       b.setAttribute('aria-label', m.name + (m.confirm ? ' (hold to run)' : ''));
-      b.append(el('span', 'mac-icon', glyph(m.icon)), el('span', 'mac-name', m.name));
+      const g = el('span', 'w-key-glyph');
+      g.innerHTML = icon(macroIcon(m.icon));
+      b.append(g, el('span', 'mac-name', m.name));
       if (m.confirm) attachHold(b, m);
       else b.addEventListener('click', () => run(m));
-      if (m.kind === 'micToggle') micBtn = b;
+      if (m.kind === 'micToggle') { micBtn = b; micGlyph = g; }
       grid.appendChild(b);
     }
   };
@@ -136,7 +141,11 @@ export function mount(cell, ctx) {
     // Rebuilt only when the list changes, so a poll never cancels a hold in progress.
     const next = JSON.stringify(macros);
     if (next !== key) { key = next; build(macros); }
-    if (micBtn) micBtn.classList.toggle('mac-muted', !!(state.mic && state.mic.muted));
+    if (micBtn) {
+      const muted = !!(state.mic && state.mic.muted);
+      micBtn.classList.toggle('is-off', muted);
+      micGlyph.innerHTML = icon(muted ? 'mic-off' : 'mic');
+    }
   };
 
   stop = pollWhileActive(ctx, POLL_MS, async () => {

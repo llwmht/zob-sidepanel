@@ -14,7 +14,7 @@ function el(tag, cls, text) {
 export function mount(cell, ctx) {
   const root = el('div', 'w cmp');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075);
+  const unfit = fitText(cell, root, 0.075, 2.2);
   let stop = () => {};
 
   const render = (list) => {
@@ -26,7 +26,9 @@ export function mount(cell, ctx) {
     for (const pc of list) {
       const b = el('button', 'cmp-row' + (pc.selected ? ' cmp-selected' : ''));
       b.type = 'button';
-      b.append(el('span', 'cmp-dot ' + (pc.online ? 'cmp-on' : 'cmp-off')), el('span', 'cmp-name', pc.name));
+      const text = el('span', 'cmp-text');
+      text.append(el('span', 'cmp-name', pc.name), el('span', 'cmp-state w-muted', pc.online ? (pc.selected ? 'Connected' : 'Online · tap to switch') : 'Offline'));
+      b.append(el('span', 'cmp-dot ' + (pc.online ? 'cmp-on' : 'cmp-off')), text);
       b.addEventListener('click', async () => {
         try { await ctx.bridge.call('pc.select', { id: pc.id }); } catch (e) { /* the next poll shows the real state */ }
         stop.now();
