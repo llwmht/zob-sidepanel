@@ -11,7 +11,8 @@ test('temperature levels', () => {
 test('formatting', () => {
   assert.equal(formatTemp(null), '—');
   assert.equal(formatTemp(71.6), '72 °C');
-  assert.equal(formatGB(9.83, 16), '9.8 / 16 GB');
+  assert.equal(formatGB(9.83), '9.8 GB');
+  assert.equal(formatGB(16), '16 GB');
 });
 
 test('sparkPath skips nulls and honours a fixed range', () => {

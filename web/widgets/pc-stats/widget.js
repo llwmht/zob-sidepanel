@@ -81,7 +81,9 @@ export function mount(cell, ctx) {
     cpu.note.textContent = cpuNote(s);
     if (s.gpu) paint(gpu, s.gpu.tempC, gpuWarn, s.gpu.load);
     else { gpu.main.textContent = '—'; gpu.main.className = 'pcs-main w-big'; gpu.sub.textContent = ''; }
-    ram.main.textContent = formatGB(s.ram.usedGB, s.ram.totalGB);
+    // Used on the big line and the total below, like the load under CPU / GPU: "14.5 / 25.9 GB" didn't fit.
+    ram.main.textContent = formatGB(s.ram.usedGB);
+    ram.sub.textContent = 'of ' + formatGB(s.ram.totalGB);
     const h = s.history || {};
     cpuLine.setAttribute('d', sparkPath(h.cpuTemp || [], CHART_W, CHART_H, CHART_RANGE));
     gpuLine.setAttribute('d', sparkPath(h.gpuTemp || [], CHART_W, CHART_H, CHART_RANGE));
