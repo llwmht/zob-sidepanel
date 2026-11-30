@@ -102,9 +102,10 @@ function frames(g, w, h) {
 
 const WALLPAPERS = { strands, chrome, bloom, frames };
 
-/** A wallpaper canvas of w x h device pixels; deterministic for a given name and seed, grain included. */
-export function makeWallpaper(name, w, h, seed) {
-  const c = document.createElement('canvas');
+/** A wallpaper canvas of w x h device pixels; deterministic for a given name and seed, grain included.
+ * `doc` is the document to draw with (defaults to the global one). */
+export function makeWallpaper(name, w, h, seed, doc) {
+  const c = (doc || document).createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
   const r = rng(seed === undefined ? 7 : seed);
