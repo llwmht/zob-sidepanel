@@ -12,10 +12,12 @@ export function parseSymbols(text) {
 
 const num = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Two decimals below 10,000, none from 10,000 up ("$59,274"). */
 export function formatPrice(price, currency) {
-  if (currency === 'USD') return '$' + num(price);
-  if (currency === 'EUR') return num(price) + ' €';
-  return num(price) + (currency ? ' ' + currency : '');
+  const v = Math.abs(price) >= 10000 ? Math.round(price).toLocaleString('en-US') : num(price);
+  if (currency === 'USD') return '$' + v;
+  if (currency === 'EUR') return v + ' €';
+  return v + (currency ? ' ' + currency : '');
 }
 
 /** Change and percent with a real minus sign; dir drives the colour. */

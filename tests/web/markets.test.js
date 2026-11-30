@@ -11,7 +11,7 @@ test('symbols are split, uppercased and deduplicated', () => {
 test('prices', () => {
   assert.equal(formatPrice(189.5, 'USD'), '$189.50');
   assert.equal(formatPrice(712.3, 'EUR'), '712.30 €');
-  assert.equal(formatPrice(64000, 'USD'), '$64,000.00');
+  assert.equal(formatPrice(64000, 'USD'), '$64,000');
   assert.equal(formatPrice(712.3, 'GBp'), '712.30 GBp');
 });
 

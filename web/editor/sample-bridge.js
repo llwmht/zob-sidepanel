@@ -36,7 +36,12 @@ function quote(symbol, range) {
   const [price, , currency] = q;
   const pct = q[1] * mult;
   const previousClose = price / (1 + pct / 100);
-  const s = series(n, previousClose, previousClose * 0.004 * mult, h);
+  // A wiggle that fades out over a drift from previousClose to price, so the last point lands near price.
+  const swing = previousClose * 0.004 * mult;
+  const s = Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1);
+    return previousClose + (price - previousClose) * t + swing * (Math.sin(i / 3 + h) + 0.4 * Math.sin(i * 1.7 + h)) * (1 - 0.9 * t);
+  });
   s.push(price);
   return { symbol, price, previousClose, change: price - previousClose, changePercent: pct, currency, series: s };
 }

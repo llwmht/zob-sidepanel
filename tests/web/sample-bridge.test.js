@@ -58,6 +58,8 @@ test('markets.quotes series follows the range', async () => {
   for (const range of ['1d', '5d', '1mo', '1y']) {
     const [row] = await sampleBridge.call('markets.quotes', { symbols: ['AAPL'], range });
     assert.equal(row.series[row.series.length - 1], row.price, range);
+    const lastGenerated = row.series[row.series.length - 2]; // no cliff before the price
+    assert.ok(Math.abs(lastGenerated - row.price) / row.price < 0.01, range);
     by[range] = row.series;
   }
   assert.deepEqual([by['1d'].length, by['5d'].length, by['1mo'].length, by['1y'].length], [41, 61, 23, 251]);
