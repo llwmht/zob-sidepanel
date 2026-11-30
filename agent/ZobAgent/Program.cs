@@ -18,12 +18,16 @@ static class Program
                 () => File.ReadAllText(AgentPaths.HookSecretFile),
                 HookCommand.CreateHandler());
         if (args.Length > 0 && args[0] == "--install") return Install();
+        if (args.Length > 0 && args[0] == "--enable-startup") return EnableStartup();
         return RunTray();
     }
 
     // Separate methods so the hook path never JIT-compiles anything that touches WinForms, Kestrel or LHM.
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Install() => Installer.Run();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int EnableStartup() => Installer.EnableStartup();
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int RunTray()

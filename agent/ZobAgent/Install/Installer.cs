@@ -65,13 +65,33 @@ public static class Installer
         return new XDeclaration("1.0", "UTF-16", null) + Environment.NewLine + task;
     }
 
-    /// <summary>Writes the task XML for the current user to a temp file (UTF-16, as schtasks expects).</summary>
-    public static string WriteTaskXml(string exePath)
+    /// <summary>A fresh name in the install folder, which only administrators can write: unelevated code
+    /// cannot swap the file between our write and schtasks reading it.</summary>
+    public static string NewTaskXmlPath() => Path.Combine(Path.GetDirectoryName(AgentPaths.InstallPath)!,
+        "task-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant() + ".xml");
+
+    // Elevated only. Writes the task XML (UTF-16, as schtasks expects) to a new file, creates the task, deletes the file.
+    static int CreateTask(string exePath)
     {
         using var id = WindowsIdentity.GetCurrent();
-        var file = Path.Combine(Path.GetTempPath(), "zob-sidepanel-agent-task.xml");
-        File.WriteAllText(file, TaskXml(exePath, id.Name), Encoding.Unicode);
-        return file;
+        var file = NewTaskXmlPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        using (var f = new FileStream(file, FileMode.CreateNew, FileAccess.Write)) // never reuse an existing file
+        using (var w = new StreamWriter(f, Encoding.Unicode))
+            w.Write(TaskXml(exePath, id.Name));
+        try
+        {
+            var (exe, args) = CreateTaskCommand(file);
+            return RunHidden(exe, args);
+        }
+        finally { File.Delete(file); }
+    }
+
+    /// <summary>`zob-agent.exe --enable-startup`, run elevated from the tray's "Start with Windows".</summary>
+    public static int EnableStartup()
+    {
+        try { return CreateTask(AgentPaths.InstallPath); }
+        catch (Exception) { return 1; }
     }
 
     public static (string File, string Args) DeleteTaskCommand => (Schtasks, $"/Delete /TN \"{RuleName}\" /F");
@@ -171,9 +191,9 @@ public static class Installer
             if (!RunningFromInstallPath) CopyWithRetry(Environment.ProcessPath!, target);
             var port = AgentConfig.LoadOrCreate(AgentPaths.DataDir).Port;
             RunHidden(Netsh, $"advfirewall firewall delete rule name=\"{RuleName}\""); // an update would add a duplicate rule otherwise
-            foreach (var (file, args) in Commands(target, port, WriteTaskXml(target)))
-                if (RunHidden(file, args) is var code and not 0)
-                    throw new InvalidOperationException($"{Path.GetFileName(file)} failed (exit code {code}).");
+            var (netsh, ruleArgs) = Commands(target, port, "")[0];
+            if (RunHidden(netsh, ruleArgs) is var code and not 0) throw new InvalidOperationException($"netsh failed (exit code {code}).");
+            if (CreateTask(target) is var taskCode and not 0) throw new InvalidOperationException($"schtasks failed (exit code {taskCode}).");
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! })?.Dispose();
             return 0;
         }

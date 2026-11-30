@@ -61,7 +61,8 @@ sealed class TrayApp : ApplicationContext
 
     void ToggleStartWithWindows()
     {
-        var (file, args) = startWithWindows.Checked ? Installer.DeleteTaskCommand : Installer.CreateTaskCommand(Installer.WriteTaskXml(AgentPaths.InstallPath));
+        // On: the installed (administrator-only) copy writes the task XML itself, elevated.
+        var (file, args) = startWithWindows.Checked ? Installer.DeleteTaskCommand : (AgentPaths.InstallPath, "--enable-startup");
         if (!Installer.RunElevated(file, args)) icon.ShowBalloonTip(5000, Title, "Start with Windows was not changed.", ToolTipIcon.Warning);
         Refresh();
     }
