@@ -4,7 +4,7 @@ html, body {
   overflow: hidden;
   background: #000;
   color: #e8e8e8;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font);
   user-select: none;
 }
 
@@ -72,8 +72,8 @@ canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display:
   height: 100%;
   padding: 1em;
   box-sizing: border-box;
-  color: #ff9b8a;
-  background: #1a0f0d;
+  color: var(--label-2);
+  text-shadow: var(--text-shadow);
   font-size: 2.2vmin;
   text-align: center;
 }

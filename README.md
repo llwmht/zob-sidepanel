@@ -86,6 +86,9 @@ Inspired by [phonebox](https://github.com/ersinkoc/phonebox) by Ersin Koç (MIT 
 an old phone into a desk panel driven by a PC agent. zob-sidepanel takes the widget-panel idea and
 makes standalone use the default.
 
+The panel and editor are set in [Inter](https://rsms.me/inter/) by Rasmus Andersson (SIL Open Font
+License 1.1, see `web/shared/fonts/OFL.txt`).
+
 ## License
 
 [MIT](LICENSE)

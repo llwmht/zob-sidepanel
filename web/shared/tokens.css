@@ -1,0 +1,26 @@
+/* Design tokens and the Inter font, shared by the panel and the editor. */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/InterVariable.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --label: #ffffff;
+  --label-2: rgba(235, 235, 245, .66);
+  --label-3: rgba(235, 235, 245, .42);
+  --fill: rgba(255, 255, 255, .1);
+  --fill-strong: rgba(255, 255, 255, .14);
+  --green: #30d158;
+  --orange: #ff9f0a;
+  --red: #ff453a;
+  --blue: #0a84ff;
+  --cyan: #64d2ff;
+  --text-shadow: 0 1px 3px rgba(0, 0, 0, .45), 0 0 12px rgba(0, 0, 0, .25);
+  --gap: 2vmin;
+  --pane-r: 3.4vmin;
+  --pane-pad: 2.6vmin;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
