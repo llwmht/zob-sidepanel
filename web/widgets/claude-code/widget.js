@@ -2,7 +2,7 @@
 // the app (`pc.state`, docs/bridge.md) and the widget polls only while it is on screen.
 import { fitText } from '../fit.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
-import { sessionLine, usageBar, usageStale, usageWindows, formatAge } from './format.js';
+import { sessionLine, usageBar, usageStale, usageWindows, formatAge, formatTokens } from './format.js';
 
 const POLL_MS = 2000;
 
@@ -25,6 +25,10 @@ function bar(name, u, stale, age) {
   return row;
 }
 
+function tokenRow(name, u) {
+  return el('div', 'cc-bar', name + ' · ' + formatTokens(u.tokens) + ' tokens');
+}
+
 export function mount(cell, ctx) {
   const root = el('div', 'w cc');
   cell.appendChild(root);
@@ -45,7 +49,10 @@ export function mount(cell, ctx) {
     list.textContent = '';
     if (!c) return;
     const now = Date.now();
-    if (c.usage) {
+    if (c.usage && c.usage.source === 'tokens') {
+      for (const [name, u] of usageWindows(c.usage)) bars.appendChild(tokenRow(name, u));
+      bars.appendChild(el('div', 'cc-reset w-muted', 'this PC'));
+    } else if (c.usage) {
       const stale = usageStale(c.usage, now);
       const age = formatAge(now - Date.parse(c.usage.updatedAt));
       for (const [name, u] of usageWindows(c.usage)) bars.appendChild(bar(name, u, stale, age));
@@ -67,7 +74,7 @@ export function mount(cell, ctx) {
   let stop = () => {};
   stop = pollWhileActive(ctx, POLL_MS, async () => {
     try {
-      render(await ctx.bridge.call('pc.state'));
+      render(await ctx.bridge.call('pc.state', { claude: true }));
     } catch (e) {
       if (isBridgeUnavailable(e)) {
         // Editor preview in a desktop browser: no app, so a placeholder.

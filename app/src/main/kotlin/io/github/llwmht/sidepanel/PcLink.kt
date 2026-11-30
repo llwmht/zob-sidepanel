@@ -39,6 +39,9 @@ class PcLink(
 
     private val links = ConcurrentHashMap<String, Link>()
 
+    /** When the Claude Code widget last asked; `/state` carries `?claude=1` for [CLAUDE_MS] after, so the agent reads usage. */
+    @Volatile private var claudeAt = -CLAUDE_MS
+
     /**
      * `[{id, name, online, selected}]`; `online` from the latest answer, no network on this thread. PCs not asked
      * for 30 s are probed on [background], one after another, so later calls see them.
@@ -62,7 +65,10 @@ class PcLink(
     fun select(id: String) = store.select(id)
 
     /** The selected PC's snapshot with `online: true` and its `name`, or `{online: false, error}`. Never throws. */
-    fun state(): JSONObject = selectedPc()?.let { state(it) } ?: offline(NO_PC)
+    fun state(claude: Boolean = false): JSONObject {
+        if (claude) claudeAt = now()
+        return selectedPc()?.let { state(it) } ?: offline(NO_PC)
+    }
 
     /** One request in flight per PC; a caller that finds one in flight gets the last answer at once, never waits. */
     private fun state(pc: PairedPc): JSONObject {
@@ -73,7 +79,7 @@ class PcLink(
             cached(link)?.let { return it } // the request that just ended answered it
             var moved = false
             val r = try {
-                val res = call(pc, "GET", "/state", null)
+                val res = call(pc, "GET", if (now() - claudeAt < CLAUDE_MS) "/state?claude=1" else "/state", null)
                 when (res.status) {
                     200 -> JSONObject(res.body).put("online", true).put("name", pc.name)
                     401 -> offline(PinnedHttp.PAIR_AGAIN)
@@ -187,6 +193,7 @@ class PcLink(
         const val CACHE_MS = 1000L
         const val RETRY_MS = 5000L
         const val PROBE_MS = 30_000L
+        const val CLAUDE_MS = 10_000L
         val VERSION = Regex("[0-9a-f]{1,64}")
         val IMAGE = Regex("image/[a-z0-9.+-]+")
     }

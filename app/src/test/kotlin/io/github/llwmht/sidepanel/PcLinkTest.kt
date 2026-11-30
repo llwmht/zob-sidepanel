@@ -62,6 +62,26 @@ class PcLinkTest {
     }
 
     @Test
+    fun claudeFlagSentWithin10s() {
+        pair()
+        http.then(200, snapshot).then(200, snapshot).then(200, snapshot)
+        link.state(claude = true)
+        t = 1000
+        link.state() // the widget's mark still holds
+        assertEquals(listOf("https://192.168.1.10:8771/state?claude=1", "https://192.168.1.10:8771/state?claude=1"), http.requests.map { it.url })
+    }
+
+    @Test
+    fun claudeFlagNotSentAfter10s() {
+        pair()
+        http.then(200, snapshot).then(200, snapshot)
+        link.state(claude = true)
+        t = 10_000
+        link.state()
+        assertEquals(listOf("https://192.168.1.10:8771/state?claude=1", "https://192.168.1.10:8771/state"), http.requests.map { it.url })
+    }
+
+    @Test
     fun oneRequestInFlightPerPc() {
         pair()
         val entered = CountDownLatch(1)

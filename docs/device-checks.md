@@ -180,3 +180,4 @@ Needs the agent (`zob-agent.exe`, see `docs/agent.md`) on the Windows PC and the
 16. [ ] Polling stops on another page, at night and with the screen off: `adb logcat -s sidepanel` shows no request to the PC for 2 minutes.
 17. [ ] Update: run a newer exe and choose Install: the running copy quits, the file is replaced, the agent restarts and the tablet stays paired.
 18. [ ] Address heal: give the PC a new IP address (renew the DHCP lease, or reconnect it to the network so it gets another one). Within a few minutes (the tablet searches by mDNS at most every 5 minutes while the PC fails) the PC widgets on the tablet are back online by themselves, without pairing again.
+19. [ ] Usage without claude-hud: with claude-hud absent, the Claude Code widget shows a real % (or local token counts and `this PC`) within a minute of appearing; it stops asking when you leave the page.
