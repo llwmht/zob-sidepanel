@@ -61,7 +61,7 @@ class App : Application() {
             require(id.isNotEmpty()) { "deviceId missing" }
             spotifyPlayer.transfer(id, p.optBoolean("play"))
         },
-        "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
+        "markets.quotes" to { p -> quotes.quotes(p.optJSONArray("symbols")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList(), QuoteRange.of(p.optString("range"))) },
         "pc.list" to { _ -> pcLink.list() },
         "pc.select" to { p -> pcLink.select(p.optString("id")) },
         "pc.state" to { p -> pcLink.state(p.optBoolean("claude")) },

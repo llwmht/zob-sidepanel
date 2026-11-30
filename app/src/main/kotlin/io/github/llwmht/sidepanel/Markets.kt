@@ -15,6 +15,22 @@ private val SYMBOL = Regex("""[A-Za-z0-9.\-^=]{1,20}""")
 
 class QuoteException(message: String) : Exception(message)
 
+/** Chart range a quote covers, with Yahoo's interval for it and how long a row stays cached. */
+enum class QuoteRange(val id: String, val interval: String, val cacheMs: Long) {
+    D1("1d", "5m", 60_000), D5("5d", "30m", 300_000), M1("1mo", "1d", 1_800_000), Y1("1y", "1d", 1_800_000);
+
+    companion object {
+        fun of(id: String?): QuoteRange = entries.firstOrNull { it.id == id } ?: D1
+    }
+}
+
+/** At most [max] points, evenly picked; first and last point are kept. */
+fun thin(series: JSONArray, max: Int = 300): JSONArray {
+    val n = series.length()
+    if (n <= max) return series
+    return JSONArray().apply { for (k in 0 until max) put(series.get(k * (n - 1) / (max - 1))) }
+}
+
 /** Trims, uppercases, drops empties and duplicates (order kept). More than 20 is an error. */
 fun normalizeSymbols(input: List<String>): List<String> {
     val out = input.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.distinct()
@@ -51,48 +67,48 @@ fun parseChart(json: String): JSONObject {
         .put("change", change ?: JSONObject.NULL)
         .put("changePercent", if (change != null && prev != null && prev != 0.0) change / prev * 100 else JSONObject.NULL)
         .put("currency", meta.optString("currency"))
-        .put("series", series)
+        .put("series", thin(series))
 }
 
 /**
  * Quotes from Yahoo's chart endpoint (no key). Only symbols matching [SYMBOL] reach the URL. Every row,
- * errors included, is cached for a minute so several widgets or reloads do not multiply requests.
+ * errors included, is cached (by range; errors for a minute) so several widgets or reloads do not multiply requests.
  */
 class Quotes(private val http: Http, private val now: () -> Long, private val pool: ExecutorService) {
-    private class Entry(val at: Long, val row: JSONObject)
+    private class Entry(val at: Long, val ttl: Long, val row: JSONObject)
     private val cache = HashMap<String, Entry>()
 
-    fun quotes(symbols: List<String>): JSONArray {
+    fun quotes(symbols: List<String>, range: QuoteRange = QuoteRange.D1): JSONArray {
         val list = normalizeSymbols(symbols)
         val rows = arrayOfNulls<JSONObject>(list.size)
         val toFetch = mutableListOf<Int>()
         synchronized(cache) {
             list.forEachIndexed { i, s ->
-                val hit = cache[s]
+                val hit = cache["$s|${range.id}"]
                 when {
                     !SYMBOL.matches(s) -> rows[i] = error(s, "Invalid symbol")
-                    hit != null && now() - hit.at < CACHE_MS -> rows[i] = hit.row
+                    hit != null && now() - hit.at < hit.ttl -> rows[i] = hit.row
                     else -> toFetch += i
                 }
             }
         }
         if (toFetch.isNotEmpty()) {
-            val futures = pool.invokeAll(toFetch.map { i -> Callable { fetch(list[i]) } }, DEADLINE_MS, TimeUnit.MILLISECONDS)
+            val futures = pool.invokeAll(toFetch.map { i -> Callable { fetch(list[i], range) } }, DEADLINE_MS, TimeUnit.MILLISECONDS)
             toFetch.forEachIndexed { n, i ->
                 val row = try { futures[n].get() } catch (e: CancellationException) { null } catch (e: ExecutionException) { null }
                 if (row == null) {
                     rows[i] = error(list[i], "Timed out")
                 } else {
                     rows[i] = row
-                    synchronized(cache) { cache[list[i]] = Entry(now(), row) }
+                    synchronized(cache) { cache["${list[i]}|${range.id}"] = Entry(now(), if (row.has("error")) ERROR_MS else range.cacheMs, row) }
                 }
             }
         }
         return JSONArray().apply { rows.forEach { put(it) } }
     }
 
-    private fun fetch(symbol: String): JSONObject {
-        val url = "https://query1.finance.yahoo.com/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") + "?range=1d&interval=5m"
+    private fun fetch(symbol: String, range: QuoteRange): JSONObject {
+        val url = "https://query1.finance.yahoo.com/v8/finance/chart/" + URLEncoder.encode(symbol, "UTF-8") + "?range=${range.id}&interval=${range.interval}"
         return try {
             val r = http.get(url, mapOf("User-Agent" to "Mozilla/5.0"))
             try {
@@ -108,7 +124,8 @@ class Quotes(private val http: Http, private val now: () -> Long, private val po
     private fun error(symbol: String, message: String) = JSONObject().put("symbol", symbol).put("error", message)
 
     companion object {
-        const val CACHE_MS = 60_000L
+        /** Error rows are retried after a minute. */
+        const val ERROR_MS = 60_000L
         /** Below the bridge's 5 s timeout. */
         const val DEADLINE_MS = 4500L
     }
