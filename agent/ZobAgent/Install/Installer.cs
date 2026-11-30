@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Routing;
 namespace ZobAgent;
 
 /// <summary>`zob-agent.exe --install` (elevated): quit the running copy, copy this exe to the install path,
-/// firewall rule (private networks) and logon task, start the installed copy. Also the quit endpoint it calls.</summary>
+/// firewall rules (private networks) and logon task, start the installed copy. Also the quit endpoint it calls.</summary>
 public static class Installer
 {
     public const string RuleName = "zob-sidepanel agent";
@@ -37,10 +37,17 @@ public static class Installer
         string.Equals(Path.GetFullPath(Environment.ProcessPath!), AgentPaths.InstallPath, StringComparison.OrdinalIgnoreCase);
 
     public static IReadOnlyList<(string File, string Args)> Commands(string exePath, int port, string taskXmlFile) =>
+        [.. FirewallRules(exePath, port), CreateTaskCommand(taskXmlFile)];
+
+    /// <summary>The LAN port, and UDP 5353 for the in-process mDNS responder; both named <see cref="RuleName"/>.</summary>
+    public static IReadOnlyList<(string File, string Args)> FirewallRules(string exePath, int port) =>
     [
         (Netsh, $"advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=TCP localport={port} profile=private program=\"{exePath}\""),
-        CreateTaskCommand(taskXmlFile),
+        (Netsh, $"advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=UDP localport=5353 profile=private program=\"{exePath}\""),
     ];
+
+    /// <summary>Deletes every rule named <see cref="RuleName"/> (both of <see cref="FirewallRules"/>).</summary>
+    public static (string File, string Args) DeleteRulesCommand => (Netsh, $"advfirewall firewall delete rule name=\"{RuleName}\"");
 
     public static (string File, string Args) CreateTaskCommand(string taskXmlFile) => (Schtasks, $"/Create /TN \"{RuleName}\" /XML \"{taskXmlFile}\" /F");
 
@@ -190,9 +197,9 @@ public static class Installer
             var target = AgentPaths.InstallPath;
             if (!RunningFromInstallPath) CopyWithRetry(Environment.ProcessPath!, target);
             var port = AgentConfig.LoadOrCreate(AgentPaths.DataDir).Port;
-            RunHidden(Netsh, $"advfirewall firewall delete rule name=\"{RuleName}\""); // an update would add a duplicate rule otherwise
-            var (netsh, ruleArgs) = Commands(target, port, "")[0];
-            if (RunHidden(netsh, ruleArgs) is var code and not 0) throw new InvalidOperationException($"netsh failed (exit code {code}).");
+            RunHidden(DeleteRulesCommand.File, DeleteRulesCommand.Args); // an update would add duplicate rules otherwise
+            foreach (var (netsh, ruleArgs) in FirewallRules(target, port))
+                if (RunHidden(netsh, ruleArgs) is var code and not 0) throw new InvalidOperationException($"netsh failed (exit code {code}).");
             if (CreateTask(target) is var taskCode and not 0) throw new InvalidOperationException($"schtasks failed (exit code {taskCode}).");
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! })?.Dispose();
             return 0;

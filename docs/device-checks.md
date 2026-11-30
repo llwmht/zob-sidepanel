@@ -163,7 +163,7 @@ Debug build in place of the signed one (same port); layout backed up and restore
 Needs the agent (`zob-agent.exe`, see `docs/agent.md`) on the Windows PC and the tablet on the same Wi-Fi.
 
 1. [ ] Install: run the exe, tray, Install, accept the UAC prompt. The tray status says installed; `%ProgramFiles%\zob-sidepanel-agent\zob-agent.exe` exists; the scheduled task `zob-sidepanel agent` exists.
-2. [ ] Windows Firewall: the inbound rule `zob-sidepanel agent` (TCP 8771) is limited to the private profile only. Note whether Windows shows a firewall prompt when the agent first runs without Install.
+2. [ ] Windows Firewall: the two inbound rules `zob-sidepanel agent` (TCP 8771 and UDP 5353) are limited to the private profile only, for the installed exe; after a second Install there are still exactly two. Note whether Windows shows a firewall prompt when the agent first runs without Install.
 3. [ ] The scheduled task survives a switch to battery: unplug the laptop; the agent keeps running and the tablet still shows stats. Sign out and in: the agent starts by itself, elevated.
 4. [ ] Pairing from Settings, Computers: the PC appears (mDNS on the Shield K1, Android 7; if not, Pair by address works). Tray, Pair a device..., type the code: "Paired". A wrong code is refused; five wrong codes close the window.
 5. [ ] Stats live: CPU, GPU and RAM tiles update about every 2 s and the chart fills. Set `cpuTempWarn` low in the editor: the tile turns orange, then red from the threshold + 10; readable from two metres.
@@ -179,3 +179,4 @@ Needs the agent (`zob-agent.exe`, see `docs/agent.md`) on the Windows PC and the
 15. [ ] Revoke the tablet on the agent's settings page: the widgets say "Pair again (Settings)". Forget on the tablet removes the PC from the list.
 16. [ ] Polling stops on another page, at night and with the screen off: `adb logcat -s sidepanel` shows no request to the PC for 2 minutes.
 17. [ ] Update: run a newer exe and choose Install: the running copy quits, the file is replaced, the agent restarts and the tablet stays paired.
+18. [ ] Address heal: give the PC a new IP address (renew the DHCP lease, or reconnect it to the network so it gets another one). Within a few minutes (the tablet searches by mDNS at most every 5 minutes while the PC fails) the PC widgets on the tablet are back online by themselves, without pairing again.

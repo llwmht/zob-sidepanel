@@ -18,8 +18,9 @@ Windows**, **Install** (only while not installed), **Reset pairing…**, **Quit*
 
 - copies the exe to `%ProgramFiles%\zob-sidepanel-agent\zob-agent.exe` (only administrators can write
   there: the logon task runs elevated, so it must not run a file a normal process could replace);
-- adds the Windows Firewall inbound rule `zob-sidepanel agent` for the agent's TCP port (8771) on
-  **private networks only**, for that program;
+- adds two Windows Firewall inbound rules named `zob-sidepanel agent`, for the agent's TCP port (8771)
+  and for UDP 5353 (the agent answers the tablets' mDNS queries itself), on **private networks only**,
+  for that program;
 - creates the scheduled task `zob-sidepanel agent`: at logon of the current user, highest privileges,
   not stopped on battery, no time limit;
 - starts the installed copy.
