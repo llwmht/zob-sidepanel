@@ -1,19 +1,25 @@
 package io.github.llwmht.sidepanel
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.IOException
 
 /** Opens the system screen where the owner picks the home app. */
 fun openHomeSettings(context: Context) {
@@ -30,6 +36,11 @@ class SettingsActivity : Activity() {
     private lateinit var adminState: TextView
     private lateinit var spotifyState: TextView
     private lateinit var spotifyConnect: Button
+    private lateinit var pcList: LinearLayout
+    private lateinit var foundList: LinearLayout
+    /** Agents discovery reported while this screen is open, by agent id (or name), with their button. */
+    private val found = HashMap<String, Button>()
+    private val seen = HashSet<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +63,31 @@ class SettingsActivity : Activity() {
                     spotifyState.text = "No browser found. Install one to sign in to Spotify."
                 }
             }
+        }
+        pcList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        foundList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val addError = label("", 14f, Color.GRAY)
+        val address = EditText(this).apply {
+            hint = "192.168.1.10 or 192.168.1.10:8771"
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val addPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            addView(label("Found on this network (the computer must run zob-agent):", 14f, Color.GRAY))
+            addView(foundList)
+            addView(label("Not listed? Type its address:", 14f, Color.GRAY))
+            addView(address)
+            addView(Button(context).apply {
+                text = "Pair by address"
+                setOnClickListener {
+                    val hp = parseHostPort(address.text.toString())
+                    addError.text = if (hp == null) "Type an address like 192.168.1.10 or 192.168.1.10:8771." else ""
+                    if (hp != null) pairDialog(hp.first, hp.second, hp.first)
+                }
+            })
+            addView(addError)
         }
         // Scrolls: in landscape the Spotify section is below the fold.
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(LinearLayout(context).apply {
@@ -95,6 +131,14 @@ class SettingsActivity : Activity() {
                 text = "Disconnect Spotify"
                 setOnClickListener { app.spotifyAuth.disconnect(); showSpotifyState() }
             })
+            addView(label("Computers"))
+            addView(label("Shows stats, media, Claude Code and macros of a PC running zob-agent. Pair it once with the code it shows.", 14f, Color.GRAY))
+            addView(pcList)
+            addView(Button(context).apply {
+                text = "Add a computer"
+                setOnClickListener { addPanel.visibility = if (addPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+            })
+            addView(addPanel)
         }) })
     }
 
@@ -102,6 +146,92 @@ class SettingsActivity : Activity() {
         super.onResume()
         showAdminState()
         showSpotifyState()
+        found.clear()
+        foundList.removeAllViews()
+        showPcs()
+        app.pcDiscovery.start(::onFound)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        app.pcDiscovery.stop()
+    }
+
+    private fun onFound(pc: FoundPc) {
+        pc.id?.let { seen += it }
+        val b = found.getOrPut(pc.id ?: "name:${pc.name}") { Button(this).also { foundList.addView(it) } }
+        b.text = "${pc.name} (${pc.address})"
+        b.setOnClickListener { pairDialog(pc.address, pc.port, pc.name) }
+        showPcs()
+    }
+
+    /** Paired PCs; online from the panel's last poll, or seen by discovery while this screen is open. */
+    private fun showPcs() {
+        val polled = app.pcLink.list().let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            .filter { it.optBoolean("online") }.map { it.optString("id") }.toSet()
+        pcList.removeAllViews()
+        val pcs = app.pcStore.list()
+        if (pcs.isEmpty()) pcList.addView(TextView(this).apply { text = "No computer paired."; setTextColor(Color.GRAY) })
+        for (pc in pcs) pcList.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(context).apply {
+                text = "${pc.name}: " + if (pc.id in polled || pc.id in seen) "online" else "offline"
+                textSize = 16f
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(context).apply {
+                text = "Forget"
+                setOnClickListener { app.pcStore.forget(pc.id); showPcs() }
+            })
+        })
+    }
+
+    /** Asks for the code shown on the PC and pairs; the dialog stays open with the reason when it fails. */
+    private fun pairDialog(address: String, port: Int, title: String) {
+        val code = EditText(this).apply {
+            hint = "Code shown on the computer, e.g. K7QF3-MZP9T"
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val result = TextView(this)
+        val pad = (resources.displayMetrics.density * 24).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(code)
+            addView(result)
+        }
+        val d = AlertDialog.Builder(this).setTitle("Pair with $title").setView(box)
+            .setPositiveButton("Pair", null).setNegativeButton("Close", null).show()
+        val pair = d.getButton(AlertDialog.BUTTON_POSITIVE)
+        pair.setOnClickListener {
+            val typed = code.text.toString()
+            if (!Regex("[A-Za-z2-7]{10}").matches(typed.replace("-", "").replace(" ", ""))) {
+                result.text = "Type the 10-character code shown on the computer."
+                return@setOnClickListener
+            }
+            pair.isEnabled = false
+            result.text = "Pairing..."
+            app.background.execute {
+                val error = try {
+                    val (pc, token) = PcPairing(::PinnedHttp).pair(address, port, typed, Build.MODEL)
+                    app.pcStore.add(pc, token)
+                    null
+                } catch (e: PcException) {
+                    e.message ?: PcPairing.UNEXPECTED
+                } catch (e: IOException) {
+                    "$address unreachable"
+                } catch (e: Exception) {
+                    PcPairing.UNEXPECTED
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    showPcs()
+                    if (!d.isShowing) return@runOnUiThread
+                    if (error == null) d.dismiss() else { result.text = error; pair.isEnabled = true }
+                }
+            }
+        }
     }
 
     private fun showSpotifyState() {

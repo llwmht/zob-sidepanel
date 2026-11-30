@@ -4,23 +4,21 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.encoding.Base64
 
 /**
  * Forwards the panel's `pc.*` bridge calls to the selected paired PC (spec "Tablet: native side").
  * [httpFor] gives a client pinned to the PC's fingerprint, one per request; [resolve] finds a PC's current
- * address by agent id (mDNS), null when unknown; it must not block (it reads what discovery last saw).
+ * address by agent id (mDNS), null when unknown; it must not block (it reads what discovery last saw). [rediscover]
+ * asks for a short mDNS run when it gave nothing new, so a later poll may find the PC; it must not block either.
  * The token and fingerprint never leave this class.
  */
 class PcLink(
     private val store: PcStore,
     private val httpFor: (PairedPc) -> Http,
     private val resolve: (agentId: String) -> String?,
+    private val rediscover: () -> Unit,
     private val now: () -> Long,
 ) {
     /** The last answer for one PC; its monitor makes `state()` callers wait for the request in flight. */
@@ -30,7 +28,7 @@ class PcLink(
         @Volatile var online = false
     }
 
-    /** A connect failure after which [resolve] gave a new address: not cached, the next poll goes there. */
+    /** A network failure after which [resolve] gave a new address: not cached, the next poll goes there. */
     private class Moved(cause: IOException) : IOException(cause)
 
     private val links = ConcurrentHashMap<String, Link>()
@@ -133,8 +131,8 @@ class PcLink(
     }
 
     /**
-     * One request with the PC's token, never retried (a bridge call must end within 5 s). After a connect failure,
-     * [resolve] (non-blocking) may give a new address: it is stored for the next call.
+     * One request with the PC's token, never retried (a bridge call must end within 5 s). After a network failure,
+     * [resolve] (non-blocking) may give a new address: it is stored for the next call; otherwise [rediscover].
      */
     private fun call(pc: PairedPc, method: String, path: String, body: String?): HttpResult {
         val token = store.token(pc.id) ?: throw PcException(PinnedHttp.PAIR_AGAIN)
@@ -143,18 +141,11 @@ class PcLink(
         try {
             return httpFor(pc).request(method, url(pc, path), headers, body)
         } catch (e: IOException) {
-            if (!isConnectFailure(e)) throw e
-            val fresh = resolve(pc.id)?.takeIf { it != pc.address } ?: throw e
+            val fresh = resolve(pc.id)?.takeIf { it != pc.address } ?: run { rediscover(); throw e }
             store.updateAddress(pc.id, fresh)
             throw Moved(e)
         }
     }
-
-    // shortcut: a connect timeout is told from a read timeout by its message ("connect timed out" on the JVM,
-    // "failed to connect" on Android); upgrade if a platform words it otherwise.
-    private fun isConnectFailure(e: IOException) =
-        e is ConnectException || e is NoRouteToHostException || e is UnknownHostException ||
-            (e is SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) == true)
 
     private fun url(pc: PairedPc, path: String): String {
         val host = if (':' in pc.address) "[${pc.address}]" else pc.address
