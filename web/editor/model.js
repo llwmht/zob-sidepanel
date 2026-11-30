@@ -80,6 +80,7 @@ export function coerceSetting(spec, raw) {
     const n = typeof raw === 'number' ? raw : parseFloat(String(raw).trim());
     return isFinite(n) ? n : (spec.default === undefined ? null : spec.default);
   }
+  if (spec.type === 'choice') return spec.options.some(([v]) => v === raw) ? raw : spec.default;
   return String(raw === undefined || raw === null ? '' : raw).trim();
 }
 

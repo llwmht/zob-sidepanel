@@ -53,6 +53,19 @@ test('sample data has every field the widgets read', async () => {
   assert.ok((await sampleBridge.call('pc.list')).some((c) => c.selected));
 });
 
+test('markets.quotes series follows the range', async () => {
+  const by = {};
+  for (const range of ['1d', '5d', '1mo', '1y']) {
+    const [row] = await sampleBridge.call('markets.quotes', { symbols: ['AAPL'], range });
+    assert.equal(row.series[row.series.length - 1], row.price, range);
+    by[range] = row.series;
+  }
+  assert.deepEqual([by['1d'].length, by['5d'].length, by['1mo'].length, by['1y'].length], [41, 61, 23, 251]);
+  assert.notDeepEqual(by['1y'].slice(0, 41), by['1d']);
+  const [dflt] = await sampleBridge.call('markets.quotes', { symbols: ['AAPL'], range: 'bogus' });
+  assert.deepEqual(dflt.series, by['1d']);
+});
+
 test('actions do nothing and succeed', async () => {
   assert.deepEqual(await sampleBridge.call('pc.action', { type: 'macro', id: 'sleep' }), { ok: true });
   for (const name of SPOTIFY_ACTIONS) assert.equal(await sampleBridge.call(name, {}), null);

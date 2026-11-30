@@ -99,7 +99,8 @@ storage, versioned with a `schema` number, exportable and importable as a file.
 `widget.js`, an ES module exporting `mount(el, ctx)` and returning an `unmount` function. `ctx` gives
 the widget its settings, a `fetch` that goes through the shell (so cross-origin APIs work and secrets
 never reach widget code), a `subscribe(source, cb)` for live data, and `sidepanel` actions. The editor
-builds each widget's settings form from the manifest schema.
+builds each widget's settings form from the manifest schema; a `choice` setting lists `options` as
+`[value, label]` pairs, and `preview: true` makes the editor show live thumbnails.
 
 **Editor.** A page served by the device: drag, resize, add, remove, configure, reorder pages. Changes
 are pushed to the panel over a WebSocket and shown live; "Save" persists them.
