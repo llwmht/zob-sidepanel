@@ -35,7 +35,7 @@ class AccessPolicyTest {
     @Test fun badSessionIs401() = assertEquals(401, AccessPolicy.decide(req(cookie = "sp_session=bad"), true, valid))
 
     @Test fun pairingPathsNeedNoSession() {
-        for (p in listOf("/editor/pair.html", "/editor/pair.js", "/editor/editor.css")) {
+        for (p in listOf("/editor/pair.html", "/editor/pair.js", "/editor/editor.css", "/shared/tokens.css", "/shared/fonts/InterVariable.woff2", "/shared/wallpapers.js")) {
             assertNull(p, AccessPolicy.decide(req(path = p, cookie = null), true, valid))
         }
         assertNull(AccessPolicy.decide(req(method = "POST", path = "/api/pair", cookie = null, x = "1"), true, valid))
