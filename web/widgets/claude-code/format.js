@@ -25,13 +25,22 @@ export function sessionLine(s, now) {
   };
 }
 
-/** A usage window {percent, resetsAt, stale?} → bar data; "resets 16:40", or "resets Mon" when over 24 h away. */
+/**
+ * A usage window {percent, resetsAt, stale?} → bar data; "resets 16:40", or "resets Mon" when over 24 h away,
+ * empty when resetsAt is missing or not a date.
+ */
 export function usageBar(u, now = Date.now()) {
-  const at = new Date(u.resetsAt);
-  const label = at.getTime() - now > DAY_MS
-    ? 'resets ' + DAYS[at.getDay()]
+  const t = typeof u.resetsAt === 'string' ? Date.parse(u.resetsAt) : NaN;
+  const at = new Date(t);
+  const label = isNaN(t) ? ''
+    : t - now > DAY_MS ? 'resets ' + DAYS[at.getDay()]
     : 'resets ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
   return { percent: Math.max(0, Math.min(100, Math.round(u.percent))), label, stale: !!u.stale };
+}
+
+/** The bars to draw, [name, window]; a window the agent sent as null is left out. */
+export function usageWindows(usage) {
+  return [['5 h', usage.fiveHour], ['Week', usage.sevenDay]].filter(([, u]) => u);
 }
 
 /** The usage snapshot is stale when the agent says so or its file is older than 10 minutes. */
