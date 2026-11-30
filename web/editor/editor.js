@@ -16,9 +16,11 @@ const state = {
   panel: 'page', // page | widget | wallpaper | glass | display | spotify
   catalog: [], device: { width: 1920, height: 1200 },
   savedJson: '', previewing: false, connected: false, message: null,
+  wallVersion: 0, // bumped after an upload so the same /wallpaper URL loads again
 };
 const history = createHistory();
 let stage = null;
+let framePending = false;
 
 async function api(method, path, body) {
   const opts = { method, headers: {} };
@@ -53,7 +55,8 @@ function defaultSettings(manifest) {
   return out;
 }
 
-const typing = (el) => !!el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
+// Sliders and switches keep no text of their own: Ctrl+Z and Delete still act on the layout there.
+const typing = (el) => !!el && ((/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !/^(range|checkbox)$/.test(el.type)) || el.isContentEditable);
 
 /** Blurs the field being edited so its change event commits before the inspector is rebuilt. */
 function commitField() {
@@ -76,7 +79,7 @@ function drawBackdrop() {
   const gen = wp.kind === 'image' ? { name: 'strands', seed: 7 } : wp;
   const url = makeWallpaper(gen.name, 640, 400, gen.seed, document).toDataURL('image/jpeg', 0.8);
   // An uploaded image covers the generated one; when there is none (404) the generated one shows.
-  $('backdrop').style.backgroundImage = (wp.kind === 'image' ? 'url("/wallpaper"), ' : '') + 'url("' + url + '")';
+  $('backdrop').style.backgroundImage = (wp.kind === 'image' ? 'url("/wallpaper?v=' + state.wallVersion + '"), ' : '') + 'url("' + url + '")';
 }
 
 function item(iconName, text, meta, on, onClick) {
@@ -175,13 +178,24 @@ const ed = {
    * A field's own edit: recorded for undo and shown on the stage, but the sidebar and inspector are not
    * rebuilt, so Tab moves on and a click that made the field commit (blur) still lands.
    */
-  edit(fn) {
-    history.push(state.layout);
+  edit(fn, more) {
+    if (!more) history.push(state.layout); // `more`: the same gesture goes on (a slider drag), one undo step
     state.message = null;
     fn();
-    stage.drawFrame();
-    drawToolbar();
+    if (!more) { stage.drawFrame(); drawToolbar(); return; }
+    // A slider fires on every pointer move; the glass redraws at most once per frame.
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => { framePending = false; stage.drawFrame(); drawToolbar(); });
   },
+  /** After an upload or removal of the image: the backdrop and the stage load /wallpaper again. */
+  reloadWallpaper() {
+    state.wallVersion++;
+    backdropKey = '';
+    drawBackdrop();
+    stage.reloadWallpaper();
+  },
+  api,
   /** Records the layout for undo before a change made in place (a drag); the caller redraws. */
   beginChange() {
     history.push(state.layout);
