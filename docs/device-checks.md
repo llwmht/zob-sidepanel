@@ -202,7 +202,7 @@ Markets styles. Tablet with the debug build, editor open on the PC and paired; M
 
 1. [ ] Each of the 8 styles (List, Focus, Tiles, Spotlight, Compare, Charts, Range, Ticker) at 4x4, 9x2 and 3x2: pick each in the editor and Save. Every style fills its cell, nothing is cut or overlaps, and the text is readable at two metres.
 2. [ ] Period Month on Compare: set Period to Month. The lines for all symbols start and end at the same x positions and are aligned with each other, and the labels say Month.
-3. [ ] Focus 1Y chip: tap 1D, 1W, 1M and 1Y; each chip redraws the chart and the change. With Wi-Fi off, 1Y shows "Unavailable"; it disappears after about 3 s. Wi-Fi back on, 1Y works again by itself.
+3. [ ] Focus 1Y chip: tap 1D, 1W, 1M and 1Y; each chip redraws the chart and the change. Then on a symbol never shown on 1Y in the last 30 min (the 1Y rows stay cached that long), turn Wi-Fi off before tapping 1Y: "Unavailable" shows for about 3 s and the chip goes back to the previous period. Wi-Fi back on, wait about a minute (offline rows stay cached 60 s), tap 1Y again: the year chart shows.
 4. [ ] Ticker smooth for 1 minute: the Ticker scrolls without stutter or jumps for a full minute, and the loop point is not visible. It stops moving while its page is not shown.
 5. [ ] Reduce motion: turn on "Remove animations" in the Android settings (Developer options, animation scales off; or Accessibility where the device has it). Spotlight no longer fades between symbols and Ticker becomes a static list; turn it off and the motion is back.
 6. [ ] Editor picker stays responsive: open the Markets inspector in the editor with the 8 live thumbnails; the picker opens at once, scrolling and picking a style do not lag, and the stage follows the choice.

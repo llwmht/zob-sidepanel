@@ -35,11 +35,17 @@ export function mount(cell, ctx) {
   let rows = null; // null until the first reply
   let focused = null; // Focus's symbol, kept by name so it survives a symbol failing on another range
   let dead = false;
+  const t0 = Date.now(); // Ticker: the tape's clock, so a re-render resumes it instead of restarting
+  let shown = null; // Spotlight: the symbol last rendered, so a refresh or resize does not replay the fade
 
   const render = () => {
     if (dead || !rows) return;
     if (!rows.length) { body.replaceChildren(title()); return; }
     view.focus = Math.max(0, rows.findIndex((q) => q.symbol === focused));
+    view.elapsed = (Date.now() - t0) / 1000;
+    const spot = rows[view.tick % rows.length].symbol;
+    view.fade = spot !== shown;
+    shown = spot;
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
     const { html, charts } = STYLES[style](rows, box, view);
     body.innerHTML = html;
@@ -85,7 +91,7 @@ export function mount(cell, ctx) {
     const t = e.target.closest('[data-focus], [data-range]');
     if (!t || !rows) return;
     if (t.dataset.focus !== undefined) { focused = (rows[Number(t.dataset.focus)] || {}).symbol; render(); return; }
-    const range = t.dataset.range, prev = view.chipPeriod, sym = focused || (rows[0] || {}).symbol;
+    const range = t.dataset.range, prev = view.chipPeriod, sym = (rows[view.focus] || rows[0] || {}).symbol;
     view.chipPeriod = range;
     render();
     let results = null;

@@ -39,6 +39,11 @@ test('escapes: symbols and names are escaped', () => {
     assert.ok(!all.includes('AT&T "x"'), `${s} ${gw}x${gh}`);
     assert.ok(all.includes('&lt;B&amp;&gt;'), `${s} ${gw}x${gh}`);
   }
+  const c = [{ ...QUOTES[0], currency: '<i>' }];
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
+    const out = STYLES[s](c, boxFor(gw, gh), VIEW);
+    assert.ok(!(out.html + out.charts.map((f) => f(200, 80)).join('')).includes('<i>'), `currency ${s} ${gw}x${gh}`);
+  }
 });
 
 test('manySmall: 20 quotes in a 2x1 cell show at least one symbol', () => {
@@ -100,6 +105,20 @@ test('spotlightRotates: tick 1 shows the second symbol', () => {
   assert.ok(!html.includes('>AAPL<'));
   assert.ok(html.includes('mk-spot'));
   assert.ok(!STYLES.spotlight(QUOTES, boxFor(4, 4), { ...VIEW, reduceMotion: true }).html.includes('mk-spot'));
+});
+
+test('spotlightNoFade: no fade when the shown symbol did not change', () => {
+  for (const [gw, gh] of SIZES) assert.ok(!STYLES.spotlight(QUOTES, boxFor(gw, gh), { ...VIEW, fade: false }).html.includes('mk-spot'), `${gw}x${gh}`);
+});
+
+test('tickerElapsed: the tape and the roll resume at the elapsed time', () => {
+  assert.ok(STYLES.ticker(QUOTES, boxFor(9, 2), { ...VIEW, elapsed: 40 }).html.includes('animation-delay:-10s'), 'lane 0 lasts 30 s');
+  assert.ok(STYLES.ticker(QUOTES, boxFor(3, 4), { ...VIEW, elapsed: 30 }).html.includes('animation-delay:-6s'), 'roll lasts 24 s');
+});
+
+test('tickerFills: one or two symbols repeat so a copy has at least 6 items', () => {
+  const html = STYLES.ticker(QUOTES.slice(0, 1), boxFor(12, 2), VIEW).html;
+  assert.ok((html.match(/class="mk-tk"/g) || []).length >= 12);
 });
 
 test('tickerReduced: with reduced motion Ticker renders like List', () => {

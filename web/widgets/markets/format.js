@@ -27,17 +27,6 @@ export function formatChange(change, pct) {
   return { text: sign(change) + ' (' + sign(pct) + '%)', dir: change > 0 ? 'up' : change < 0 ? 'down' : 'flat' };
 }
 
-/** SVG polyline points for a series in a w × h box; a flat series is a line at mid-height. */
-export function sparklinePoints(series, w, h) {
-  if (!series || series.length === 0) return '';
-  if (series.length === 1) series = [series[0], series[0]];
-  const min = Math.min(...series);
-  const max = Math.max(...series);
-  const step = w / (series.length - 1);
-  const r = (v) => Math.round(v * 100) / 100;
-  return series.map((v, i) => r(i * step) + ',' + r(max === min ? h / 2 : h - ((v - min) / (max - min)) * h)).join(' ');
-}
-
 /** Splits quotes into rows to show and the symbols that returned an error. */
 export function groupResults(results) {
   const rows = [];
