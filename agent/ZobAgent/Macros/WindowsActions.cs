@@ -5,7 +5,7 @@ using System.Security.Principal;
 
 namespace ZobAgent;
 
-public class WindowsActions(AudioControl audio) : IWindowsActions
+public class WindowsActions(AudioControl audio, AudioOutputs outputs) : IWindowsActions
 {
     static bool Elevated
     {
@@ -88,7 +88,10 @@ public class WindowsActions(AudioControl audio) : IWindowsActions
 
     public void MicToggle() => audio.ToggleMic();
 
-    public void AudioOutput(string deviceName) => throw new InvalidOperationException("Not available yet");
+    public void AudioOutput(string deviceName)
+    {
+        if (outputs.SetDefault(deviceName) is { Ok: false } r) throw new InvalidOperationException(r.Error);
+    }
 
     [DllImport("user32.dll", SetLastError = true)] static extern bool LockWorkStation();
     [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
