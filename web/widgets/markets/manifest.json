@@ -3,6 +3,14 @@
   "description": "Prices and daily change for your watchlist",
   "defaultSize": { "w": 4, "h": 4 },
   "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "list", "preview": true,
+      "options": [["list", "List"], ["focus", "Focus"], ["tiles", "Tiles"], ["spotlight", "Spotlight"], ["compare", "Compare"], ["charts", "Charts"], ["range", "Range"], ["ticker", "Ticker"]]
+    },
+    "period": {
+      "type": "choice", "label": "Period", "default": "1d",
+      "options": [["1d", "Day"], ["5d", "Week"], ["1mo", "Month"], ["1y", "Year"]]
+    },
     "symbols": { "type": "string", "default": "AAPL, SPY, QQQ, BTC-USD", "label": "Symbols", "placeholder": "AAPL, BTC-USD" }
   }
 }

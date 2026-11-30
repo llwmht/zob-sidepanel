@@ -25,13 +25,18 @@ const QUOTES = {
   'BTC-USD': [59274, -1.12, 'USD'], 'EURUSD=X': [1.0842, -0.08, 'USD'], MSFT: [512.3, 1.04, 'USD'],
 };
 
-function quote(symbol) {
+// Points and swing per range; pct scales with the swing so a longer period looks plausible.
+const RANGES = { '1d': [40, 1], '5d': [60, 2.5], '1mo': [22, 5], '1y': [250, 12] };
+
+function quote(symbol, range) {
   let h = 0;
   for (const c of symbol) h = (h * 31 + c.charCodeAt(0)) % 997;
   const q = QUOTES[symbol] || [20 + h / 3, ((h % 41) - 20) / 10, 'USD'];
-  const [price, pct, currency] = q;
+  const [n, mult] = RANGES[range] || RANGES['1d'];
+  const [price, , currency] = q;
+  const pct = q[1] * mult;
   const previousClose = price / (1 + pct / 100);
-  const s = series(40, previousClose, previousClose * 0.004, h);
+  const s = series(n, previousClose, previousClose * 0.004 * mult, h);
   s.push(price);
   return { symbol, price, previousClose, change: price - previousClose, changePercent: pct, currency, series: s };
 }
@@ -79,7 +84,7 @@ function pcState() {
 
 const ANSWERS = {
   battery: () => ({ level: 76, charging: true }),
-  'markets.quotes': (p) => ((p && p.symbols) || []).map(quote),
+  'markets.quotes': (p) => ((p && p.symbols) || []).map((s) => quote(s, p && p.range)),
   'spotify.state': () => ({
     connected: true, playing: true,
     track: { title: 'Phantom', artists: 'EsDeeKid', album: 'Rebel', imageUrl: COVER, durationMs: TRACK_MS },

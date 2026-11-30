@@ -78,6 +78,10 @@ test('coerceSetting follows the manifest type', () => {
   assert.equal(coerceSetting({ type: 'number', default: 5 }, 'abc'), 5);
   assert.equal(coerceSetting({ type: 'number', default: null }, ''), null);
   assert.equal(coerceSetting({ type: 'string' }, '  hi '), 'hi');
+  const choice = { type: 'choice', default: 'list', options: [['list', 'List'], ['tiles', 'Tiles']] };
+  assert.equal(coerceSetting(choice, 'tiles'), 'tiles');
+  assert.equal(coerceSetting(choice, 'nope'), 'list');
+  assert.equal(coerceSetting(choice, undefined), 'list');
 });
 
 test('historyUndoes', () => {
