@@ -1,0 +1,116 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { STYLES, STYLE_NAMES } from '../../web/widgets/markets/styles.js';
+import { boxFor } from '../../web/widgets/markets/draw.js';
+
+const mk = (symbol, name, price, pct, k) => {
+  const previousClose = price / (1 + pct / 100);
+  const series = Array.from({ length: 40 }, (_, i) => previousClose + Math.sin(i / 5 + k) * price * 0.01 + (price - previousClose) * i / 39);
+  return { symbol, name, price, previousClose, change: price - previousClose, changePercent: pct, currency: 'USD', series };
+};
+const QUOTES = [
+  mk('AAPL', 'Apple', 358.54, 0.83, 1), mk('SPY', 'S&P 500 ETF', 728.32, 1.62, 2), mk('QQQ', 'Nasdaq 100', 650.99, 2.69, 3),
+  mk('BTC-USD', 'Bitcoin', 59754, -0.33, 4), mk('MC.PA', 'LVMH', 395.9, -1.26, 5), mk('NVDA', 'Nvidia', 182.1, 3.12, 6),
+];
+const VIEW = { period: '1d', tick: 0, focus: 0 };
+const SIZES = [[2, 1], [3, 2], [4, 4], [3, 4], [6, 2], [9, 2], [8, 4], [12, 8]];
+
+const clean = (out, where) => {
+  for (const s of [out.html, ...out.charts.map((c) => c(200, 80))]) {
+    assert.doesNotMatch(s, /NaN|undefined/, where);
+  }
+};
+
+test('STYLE_NAMES lists the 8 styles', () => {
+  assert.deepEqual(STYLE_NAMES, ['list', 'focus', 'tiles', 'spotlight', 'compare', 'charts', 'range', 'ticker']);
+  assert.deepEqual(Object.keys(STYLES).sort(), [...STYLE_NAMES].sort());
+});
+
+test('allSizes: every style renders at every size with no NaN or undefined', () => {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) clean(STYLES[s](QUOTES, boxFor(gw, gh), VIEW), `${s} ${gw}x${gh}`);
+});
+
+test('escapes: symbols and names are escaped', () => {
+  const q = [{ ...QUOTES[0], symbol: '<B&>', name: 'AT&T "x"' }];
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
+    const out = STYLES[s](q, boxFor(gw, gh), VIEW);
+    const all = out.html + out.charts.map((c) => c(200, 80)).join('');
+    assert.ok(!all.includes('<B&>'), `${s} ${gw}x${gh}`);
+    assert.ok(!all.includes('AT&T "x"'), `${s} ${gw}x${gh}`);
+    assert.ok(all.includes('&lt;B&amp;&gt;'), `${s} ${gw}x${gh}`);
+  }
+});
+
+test('manySmall: 20 quotes in a 2x1 cell show at least one symbol', () => {
+  const many = Array.from({ length: 20 }, (_, i) => ({ ...QUOTES[i % 6], symbol: 'S' + i }));
+  for (const s of STYLE_NAMES) {
+    const out = STYLES[s](many, boxFor(2, 1), VIEW);
+    assert.match(out.html, /S\d+/, s);
+    clean(out, s);
+  }
+});
+
+test('oneQuote, emptySeries: one quote with an empty series renders in every style', () => {
+  const one = [{ ...QUOTES[0], series: [] }];
+  const bare = [{ symbol: 'X', price: null, previousClose: null, change: null, changePercent: null, currency: 'USD', series: [] }];
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
+    clean(STYLES[s](one, boxFor(gw, gh), VIEW), `${s} ${gw}x${gh}`);
+    const out = STYLES[s](bare, boxFor(gw, gh), VIEW);
+    clean(out, `bare ${s} ${gw}x${gh}`);
+    assert.doesNotMatch(out.html, /w-up|w-down/, `bare ${s} is neutral`);
+  }
+});
+
+test('listStrip: a wide strip lists 6 symbols with no charts; 4x4 has charts', () => {
+  const strip = STYLES.list(QUOTES, boxFor(9, 2), VIEW).html;
+  for (const q of QUOTES) assert.ok(strip.includes(q.symbol), q.symbol);
+  assert.ok(!strip.includes('mk-chart'));
+  assert.ok(STYLES.list(QUOTES, boxFor(4, 4), VIEW).html.includes('mk-chart'));
+});
+
+test('tilesSorted: tiles go from best to worst % and the title follows the period', () => {
+  const html = STYLES.tiles(QUOTES, boxFor(8, 4), VIEW).html;
+  const order = ['NVDA', 'QQQ', 'SPY', 'AAPL', 'BTC-USD', 'MC.PA'].map((s) => html.indexOf('>' + s + '<'));
+  assert.ok(order.every((p) => p >= 0), String(order));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(STYLES.tiles(QUOTES, boxFor(8, 4), { ...VIEW, period: '1mo' }).html.includes('This month'));
+});
+
+test('tiles: a quote with no change sorts last and is not tinted', () => {
+  const q = [{ ...QUOTES[0], symbol: 'NUL', change: null, changePercent: null }, ...QUOTES.slice(1, 3)];
+  const html = STYLES.tiles(q, boxFor(8, 4), VIEW).html;
+  assert.ok(html.indexOf('>NUL<') > html.indexOf('>SPY<'));
+  assert.ok(html.includes('—'));
+  assert.match(html, /background:var\(--fill\)"><div class="mk-row"><b[^>]*>NUL</);
+});
+
+test('focusChips: period chips, the on chip and the error line', () => {
+  const html = STYLES.focus(QUOTES, boxFor(8, 4), VIEW).html;
+  assert.ok(html.includes('data-range="5d"'));
+  assert.match(html, /class="on" data-range="1d"/);
+  assert.ok(html.includes('data-focus="1"'));
+  assert.match(STYLES.focus(QUOTES, boxFor(8, 4), { ...VIEW, chipPeriod: '1y' }).html, /class="on" data-range="1y"/);
+  assert.ok(STYLES.focus(QUOTES, boxFor(8, 4), { ...VIEW, chipError: true }).html.includes('Unavailable'));
+  assert.ok(STYLES.focus(QUOTES, boxFor(8, 4), { ...VIEW, focus: 2 }).html.includes('QQQ · Nasdaq 100'));
+});
+
+test('spotlightRotates: tick 1 shows the second symbol', () => {
+  const html = STYLES.spotlight(QUOTES, boxFor(4, 4), { ...VIEW, tick: 1 }).html;
+  assert.ok(html.includes('>SPY<'));
+  assert.ok(!html.includes('>AAPL<'));
+  assert.ok(html.includes('mk-spot'));
+  assert.ok(!STYLES.spotlight(QUOTES, boxFor(4, 4), { ...VIEW, reduceMotion: true }).html.includes('mk-spot'));
+});
+
+test('tickerReduced: with reduced motion Ticker renders like List', () => {
+  const v = { ...VIEW, reduceMotion: true };
+  assert.equal(STYLES.ticker(QUOTES, boxFor(9, 2), v).html, STYLES.list(QUOTES, boxFor(9, 2), v).html);
+  assert.ok(STYLES.ticker(QUOTES, boxFor(9, 2), VIEW).html.includes('mk-lane'));
+});
+
+test('rangeDot: the dot sits where the price is between low and high', () => {
+  const q = [{ ...QUOTES[0], series: [10, 8, 12], price: 11 }];
+  assert.ok(STYLES.range(q, boxFor(4, 4), VIEW).html.includes('left:75%'));
+  const bare = [{ symbol: 'X', price: null, previousClose: null, change: null, changePercent: null, series: [] }];
+  assert.ok(STYLES.range(bare, boxFor(4, 4), VIEW).html.includes('left:50%'));
+});
