@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   moveWidget, resizeWidget, findFreeSpot, addWidget, removeWidget,
-  addPage, removePage, movePage, coerceSetting,
+  addPage, removePage, movePage, coerceSetting, createHistory,
 } from '../../web/editor/model.js';
 
 const w = (over = {}) => ({ id: 'a', type: 'clock', x: 2, y: 2, w: 4, h: 3, settings: {}, ...over });
@@ -78,4 +78,34 @@ test('coerceSetting follows the manifest type', () => {
   assert.equal(coerceSetting({ type: 'number', default: 5 }, 'abc'), 5);
   assert.equal(coerceSetting({ type: 'number', default: null }, ''), null);
   assert.equal(coerceSetting({ type: 'string' }, '  hi '), 'hi');
+});
+
+test('historyUndoes', () => {
+  const h = createHistory();
+  assert.equal(h.canUndo, false);
+  assert.equal(h.undo(), null);
+  const layout = { pages: [{ id: 'p1', widgets: [w()] }] };
+  h.push(layout);
+  layout.pages[0].widgets[0].x = 9; // later edits must not reach the saved copy
+  h.push(layout);
+  assert.equal(h.canUndo, true);
+  assert.equal(h.undo().pages[0].widgets[0].x, 9);
+  assert.equal(h.undo().pages[0].widgets[0].x, 2);
+  assert.equal(h.canUndo, false);
+  assert.equal(h.undo(), null);
+});
+
+test('historyCapsAt50', () => {
+  const h = createHistory();
+  for (let i = 0; i < 60; i++) h.push({ n: i });
+  let n = 0;
+  let last = null;
+  while (h.canUndo) { last = h.undo(); n++; }
+  assert.equal(n, 50);
+  assert.equal(last.n, 10);
+  const small = createHistory(2);
+  small.push({ n: 1 }); small.push({ n: 2 }); small.push({ n: 3 });
+  assert.equal(small.undo().n, 3);
+  assert.equal(small.undo().n, 2);
+  assert.equal(small.undo(), null);
 });

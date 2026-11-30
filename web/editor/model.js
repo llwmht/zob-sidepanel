@@ -82,3 +82,16 @@ export function coerceSetting(spec, raw) {
   }
   return String(raw === undefined || raw === null ? '' : raw).trim();
 }
+
+/** Undo stack of layout copies, the oldest dropped past `limit`. push() before every change. */
+export function createHistory(limit = 50) {
+  const stack = [];
+  return {
+    push(layout) {
+      stack.push(JSON.parse(JSON.stringify(layout)));
+      if (stack.length > limit) stack.shift();
+    },
+    undo() { return stack.length ? stack.pop() : null; },
+    get canUndo() { return stack.length > 0; },
+  };
+}

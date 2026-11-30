@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { sampleBridge } from '../../web/editor/sample-bridge.js';
+import { pcView } from '../../web/widgets/pc-shared.js';
+
+function files(dir) {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? files(p) : [p];
+  });
+}
+
+// Spotify actions go through the widget's act(method) helper, so the grep cannot see them.
+const SPOTIFY_ACTIONS = ['spotify.play', 'spotify.pause', 'spotify.next', 'spotify.previous', 'spotify.seek', 'spotify.volume', 'spotify.transfer'];
+
+test('sampleBridgeAnswersEveryWidgetCall', async () => {
+  const names = new Set(SPOTIFY_ACTIONS);
+  for (const p of files('web/widgets').filter((f) => f.endsWith('.js'))) {
+    for (const m of readFileSync(p, 'utf8').matchAll(/bridge\.call\(\s*['"]([^'"]+)['"]/g)) names.add(m[1]);
+  }
+  assert.ok(names.has('pc.state') && names.has('battery') && names.has('markets.quotes'));
+  for (const name of names) {
+    await assert.doesNotReject(sampleBridge.call(name, { symbols: ['AAPL'], v: 'a1', id: 'x', type: 'macro' }), name);
+  }
+  await assert.rejects(sampleBridge.call('nope'));
+});
+
+test('sample data has every field the widgets read', async () => {
+  const s = await sampleBridge.call('pc.state', { claude: true });
+  assert.equal(pcView(s).kind, 'ok');
+  assert.equal(typeof s.name, 'string');
+  for (const k of ['cpu', 'gpu', 'ram', 'history']) assert.ok(s.stats[k], k);
+  assert.equal(typeof s.stats.ram.usedGB, 'number');
+  assert.ok(s.stats.history.cpuTemp.length > 10);
+  assert.equal(typeof s.media.positionMs, 'number');
+  assert.match(s.media.coverVersion, /^[0-9a-f]{1,64}$/);
+  assert.ok(s.claude.usage.fiveHour && s.claude.usage.sevenDay);
+  assert.ok(Date.parse(s.claude.usage.updatedAt) <= Date.now());
+  assert.ok(s.claude.sessions.length > 0);
+  assert.ok(s.macros.some((m) => m.kind === 'micToggle'));
+  assert.equal(typeof s.mic.muted, 'boolean');
+  assert.match(await sampleBridge.call('pc.cover', { v: s.media.coverVersion }), /^data:image\//);
+  const sp = await sampleBridge.call('spotify.state');
+  assert.equal(sp.connected, true);
+  assert.match(sp.track.imageUrl, /^data:image\//);
+  const rows = await sampleBridge.call('markets.quotes', { symbols: ['AAPL', 'ZZZ'] });
+  assert.deepEqual(rows.map((r) => r.symbol), ['AAPL', 'ZZZ']);
+  assert.ok(rows.every((r) => typeof r.price === 'number' && r.series.length > 1));
+  const b = await sampleBridge.call('battery');
+  assert.ok(b.level >= 0 && b.level <= 100);
+  assert.ok((await sampleBridge.call('pc.list')).some((c) => c.selected));
+});
+
+test('actions do nothing and succeed', async () => {
+  assert.deepEqual(await sampleBridge.call('pc.action', { type: 'macro', id: 'sleep' }), { ok: true });
+  for (const name of SPOTIFY_ACTIONS) assert.equal(await sampleBridge.call(name, {}), null);
+});

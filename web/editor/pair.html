@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pair with zob-sidepanel</title>
+  <title>Pair the Editor</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="editor.css">
   <script type="module" src="pair.js"></script>
 </head>
 <body class="pair">
-  <form id="pair-form">
-    <h1>zob-sidepanel</h1>
-    <p>Enter the code shown on the device.</p>
-    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required autofocus>
+  <div id="backdrop"></div>
+  <form id="pair-form" class="pair-card mat">
+    <h1>Pair the Editor</h1>
+    <p>Enter the code shown on the tablet</p>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required autofocus aria-label="Pairing code">
     <button type="submit">Pair</button>
-    <p id="pair-error" class="error" hidden></p>
+    <p id="pair-error" class="error" role="alert" hidden></p>
   </form>
 </body>
 </html>

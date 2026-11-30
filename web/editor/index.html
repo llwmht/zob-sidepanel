@@ -3,62 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>zob-sidepanel editor</title>
+  <title>Side Panel Editor</title>
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="editor.css">
-  <link rel="stylesheet" href="../widgets/widgets.css">
   <script type="module" src="editor.js"></script>
 </head>
 <body>
-  <div class="app">
-    <header>
-      <h1>zob-sidepanel</h1>
-      <div class="tabs" id="tabs"></div>
-      <button id="add-page" type="button">+ Page</button>
-    </header>
+  <div id="backdrop"></div>
 
-    <aside>
-      <h2>Page</h2>
-      <div class="field"><label for="duration">Shown for (seconds)</label><input id="duration" type="number" min="5" step="1"></div>
-      <div class="field" style="flex-direction:row;gap:6px">
-        <button id="page-left" type="button" title="Move page left">←</button>
-        <button id="page-right" type="button" title="Move page right">→</button>
-        <button id="remove-page" type="button">Remove page</button>
-      </div>
-      <h2>Rotation</h2>
-      <label class="field check"><input id="rotate" type="checkbox"> Rotate pages</label>
-      <div class="field"><label for="pause">Pause after a touch (seconds)</label><input id="pause" type="number" min="0" step="1"></div>
-      <h2>Night</h2>
-      <label class="field check"><input id="night-on" type="checkbox"> Night mode</label>
-      <div class="field" style="flex-direction:row;gap:6px">
-        <label class="field" style="flex:1">From<input id="night-from" type="time"></label>
-        <label class="field" style="flex:1">To<input id="night-to" type="time"></label>
-      </div>
-      <div class="field"><label for="night-mode">At night</label>
-        <select id="night-mode">
-          <option value="dim">Dimmed clock</option>
-          <option value="off">Screen off (allow it on the device: Settings)</option>
-        </select>
-      </div>
-      <label class="field check"><input id="burn-in" type="checkbox"> Burn-in guard (shift a few pixels)</label>
-      <h2>Spotify</h2>
-      <div class="field"><label for="spotify-client-id">Client id</label><input id="spotify-client-id" type="text" autocomplete="off" spellcheck="false"></div>
-      <p class="muted">Create an app on the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a>.
-        Redirect URI to register: <code>http://127.0.0.1:8770/spotify/callback</code>. Then connect from Settings on the device.</p>
-      <h2>Add a widget</h2>
-      <div class="palette" id="palette"></div>
-    </aside>
+  <nav class="sidebar mat" aria-label="Layout">
+    <div class="brand">Side Panel</div>
+    <div class="group">
+      <h3>Pages</h3>
+      <div class="list" id="pages"></div>
+    </div>
+    <div class="group">
+      <h3>Tablet</h3>
+      <div class="list" id="tablet-items"></div>
+    </div>
+  </nav>
 
-    <main><div class="stage" id="stage"></div></main>
-
-    <aside class="right" id="inspector"><p class="muted">Select a widget to change its settings.</p></aside>
-
-    <footer>
-      <button id="preview" type="button">Preview on device</button>
-      <button id="discard" type="button">Discard preview</button>
-      <button id="save" type="button" class="primary">Save</button>
-      <span id="status" class="muted"></span>
-    </footer>
+  <div class="toolbar mat" role="toolbar" aria-label="Editor">
+    <button class="tb" id="add-widget" type="button" title="Add Widget"></button>
+    <button class="tb" id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+    <span class="sep"></span>
+    <span class="status" id="status" role="status"></span>
+    <button class="tb" id="discard" type="button" title="Show the saved layout on the tablet again" hidden>Discard Preview</button>
+    <button class="tb" id="preview" type="button" title="Show these changes on the tablet without saving"></button>
+    <button class="tb prominent" id="save" type="button" title="Save (Ctrl+S)">Save</button>
   </div>
+
+  <main class="stagewrap" id="stagewrap"></main>
+
+  <aside class="inspector mat" id="inspector" aria-label="Inspector"></aside>
 </body>
 </html>

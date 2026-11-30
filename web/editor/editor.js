@@ -1,20 +1,39 @@
-// Browser editor: edits the layout of pages and widgets, previews it on the device and saves it.
-import { parseLayout, GRID } from '../panel/layout.js';
-import { renderPage } from '../shared/render.js';
-import { bridge } from '../shared/bridge.js';
-import {
-  moveWidget, resizeWidget, addWidget, removeWidget, addPage, removePage, movePage, coerceSetting,
-} from './model.js';
+// Browser editor: edits the layout of pages and widgets, previews it on the tablet and saves it.
+// This file holds the state, the API calls, the sidebar, the toolbar and the keyboard; the stage, the
+// inspector and the widget gallery live in their own modules and get the `ed` object below.
+import { parseLayout } from '../panel/layout.js';
+import { makeWallpaper } from '../shared/wallpapers.js';
+import { icon } from '../shared/icons.js';
+import { addWidget, removeWidget, addPage, createHistory } from './model.js';
+import { createStage } from './stage.js';
+import { drawInspector } from './inspector.js';
+import { openGallery } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { layout: null, page: 0, selected: null, catalog: [], unmount: null };
+
+const state = {
+  layout: null, page: 0, selected: null,
+  panel: 'page', // page | widget | wallpaper | glass | display | spotify
+  catalog: [], device: { width: 1920, height: 1200 },
+  savedJson: '', previewing: false, connected: false, message: null,
+};
+const history = createHistory();
+let stage = null;
 
 async function api(method, path, body) {
   const opts = { method, headers: {} };
   if (method !== 'GET') opts.headers['X-Sidepanel'] = '1';
   if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = body; }
-  const res = await fetch(path, opts);
-  if (res.status === 401) { location.href = 'pair.html'; throw new Error('not paired'); }
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch (e) {
+    state.connected = false;
+    drawToolbar();
+    throw new Error('Cannot reach the tablet');
+  }
+  state.connected = true;
+  if (res.status === 401) { location.href = 'pair.html'; throw new Error('Not paired'); }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'HTTP ' + res.status);
@@ -22,208 +41,170 @@ async function api(method, path, body) {
   return res.status === 204 ? null : res.json();
 }
 
-function status(text, bad) {
-  $('status').textContent = text;
-  $('status').className = bad ? 'error' : 'muted';
-}
-
 const currentPage = () => state.layout.pages[state.page];
 const manifestOf = (type) => (state.catalog.find((c) => c.type === type) || {}).manifest || { name: type, settings: {} };
 
-/* ---------- canvas ---------- */
-
-function place(el, w) {
-  el.style.gridColumn = (w.x + 1) + ' / span ' + w.w;
-  el.style.gridRow = (w.y + 1) + ' / span ' + w.h;
-}
-
-function drawPreview() {
-  if (state.unmount) state.unmount();
-  const preview = $('stage').querySelector('.preview');
-  state.unmount = renderPage(preview, currentPage(),
-    (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge, active: () => true }));
-}
-
-function drawOverlay() {
-  const overlay = $('stage').querySelector('.overlay');
-  overlay.textContent = '';
-  for (const w of currentPage().widgets) {
-    const box = document.createElement('div');
-    box.className = 'box' + (w.id === state.selected ? ' selected' : '');
-    box.dataset.id = w.id;
-    place(box, w);
-    const label = document.createElement('span');
-    label.className = 'label';
-    label.textContent = manifestOf(w.type).name;
-    const grip = document.createElement('div');
-    grip.className = 'grip';
-    box.append(label, grip);
-    overlay.appendChild(box);
-    wireDrag(box, w.id, false);
-    wireDrag(grip, w.id, true);
+/** A setting's starting value from its manifest; empty defaults are left out, as before. */
+function defaultSettings(manifest) {
+  const out = {};
+  for (const [key, spec] of Object.entries(manifest.settings || {})) {
+    if (spec.default !== undefined && spec.default !== null && spec.default !== '') out[key] = spec.default;
   }
+  return out;
 }
 
-/** Drag a box to move it, or its grip to resize it; snaps to grid cells. */
-function wireDrag(el, id, resizing) {
-  el.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    select(id);
-    el.setPointerCapture(e.pointerId);
-    const rect = $('stage').getBoundingClientRect();
-    const cellW = rect.width / GRID.cols;
-    const cellH = rect.height / GRID.rows;
-    const page = currentPage();
-    const start = page.widgets.find((w) => w.id === id);
-    const x0 = e.clientX;
-    const y0 = e.clientY;
-    const onMove = (ev) => {
-      const dx = (ev.clientX - x0) / cellW;
-      const dy = (ev.clientY - y0) / cellH;
-      const next = resizing ? resizeWidget(start, start.w + dx, start.h + dy) : moveWidget(start, start.x + dx, start.y + dy);
-      page.widgets = page.widgets.map((w) => (w.id === id ? next : w));
-      for (const sel of ['.overlay .box.selected', '.preview .cell[data-widget-id="' + CSS.escape(id) + '"]']) {
-        const target = $('stage').querySelector(sel);
-        if (target) place(target, next);
-      }
-    };
-    // A drag ends on release, and also when the pointer is lost (window switch, cancelled touch).
-    const ends = ['pointerup', 'pointercancel', 'lostpointercapture'];
-    const onUp = () => {
-      el.removeEventListener('pointermove', onMove);
-      for (const t of ends) el.removeEventListener(t, onUp);
-      drawOverlay();
-    };
-    el.addEventListener('pointermove', onMove);
-    for (const t of ends) el.addEventListener(t, onUp);
-  });
+function status(text, bad) {
+  state.message = text ? { text, bad: !!bad } : null;
+  drawToolbar();
 }
 
-function drawStage(device) {
-  const stage = $('stage');
-  stage.textContent = '';
-  const main = stage.parentElement;
-  const ratio = device.width / device.height;
-  const fit = () => {
-    const w = Math.min(main.clientWidth - 32, (main.clientHeight - 32) * ratio);
-    stage.style.width = w + 'px';
-    stage.style.height = (w / ratio) + 'px';
-  };
-  fit();
-  window.addEventListener('resize', fit);
-  const guides = document.createElement('div');
-  guides.className = 'grid guides';
-  for (let i = 0; i < GRID.cols * GRID.rows; i++) guides.appendChild(document.createElement('div'));
-  const preview = document.createElement('div');
-  preview.className = 'grid preview';
-  const overlay = document.createElement('div');
-  overlay.className = 'grid overlay';
-  overlay.addEventListener('pointerdown', () => select(null));
-  stage.append(guides, preview, overlay);
+/* ---------- drawing ---------- */
+
+let backdropKey = '';
+function drawBackdrop() {
+  const wp = state.layout.settings.look.wallpaper;
+  const key = JSON.stringify(wp);
+  if (key === backdropKey) return;
+  backdropKey = key;
+  const gen = wp.kind === 'image' ? { name: 'strands', seed: 7 } : wp;
+  const url = makeWallpaper(gen.name, 640, 400, gen.seed, document).toDataURL('image/jpeg', 0.8);
+  // An uploaded image covers the generated one; when there is none (404) the generated one shows.
+  $('backdrop').style.backgroundImage = (wp.kind === 'image' ? 'url("/wallpaper"), ' : '') + 'url("' + url + '")';
 }
 
-/* ---------- side panels ---------- */
+function item(iconName, text, meta, on, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'item' + (on ? ' on' : '');
+  b.innerHTML = icon(iconName);
+  b.appendChild(document.createTextNode(text));
+  if (meta) {
+    const m = document.createElement('span');
+    m.className = 'meta';
+    m.textContent = meta;
+    b.appendChild(m);
+  }
+  if (on) b.setAttribute('aria-current', 'true');
+  b.addEventListener('click', onClick);
+  return b;
+}
 
-function drawTabs() {
-  const tabs = $('tabs');
-  tabs.textContent = '';
+const TABLET = [['wallpaper', 'image', 'Wallpaper'], ['glass', 'glass', 'Glass'], ['display', 'moon', 'Rotation & Night'], ['spotify', 'headphones', 'Spotify']];
+
+function drawSidebar() {
+  const pages = $('pages');
+  pages.textContent = '';
+  const onPage = state.panel === 'page' || state.panel === 'widget';
   state.layout.pages.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = (i + 1) + '. ' + p.id + ' · ' + p.duration + ' s';
-    if (i === state.page) b.className = 'current';
-    b.addEventListener('click', () => { state.page = i; state.selected = null; drawAll(); });
-    tabs.appendChild(b);
+    pages.appendChild(item('pages', p.id, String(p.widgets.length), onPage && i === state.page, () => {
+      state.page = i;
+      state.selected = null;
+      state.panel = 'page';
+      refresh();
+    }));
   });
-  $('duration').value = currentPage().duration;
-  const n = state.layout.settings.night;
-  $('night-on').checked = n.enabled;
-  $('night-from').value = n.from;
-  $('night-to').value = n.to;
-  $('night-mode').value = n.mode;
-  $('burn-in').checked = state.layout.settings.burnInGuard;
-  $('spotify-client-id').value = state.layout.settings.spotify.clientId;
-  $('rotate').checked = state.layout.rotation.enabled;
-  $('pause').value = state.layout.rotation.pauseAfterTouch;
+  const add = item('plus', 'Add Page', '', false, () => ed.change(() => {
+    addPage(state.layout);
+    state.page = state.layout.pages.length - 1;
+    state.selected = null;
+    state.panel = 'page';
+  }));
+  add.classList.add('add');
+  pages.appendChild(add);
+
+  const tablet = $('tablet-items');
+  tablet.textContent = '';
+  for (const [panel, ic, text] of TABLET) {
+    tablet.appendChild(item(ic, text, '', state.panel === panel, () => { state.panel = panel; state.selected = null; refresh(); }));
+  }
 }
 
-function drawPalette() {
-  const palette = $('palette');
-  palette.textContent = '';
-  for (const c of state.catalog) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = '+ ' + c.manifest.name;
-    b.addEventListener('click', () => {
-      const w = addWidget(currentPage(), c.type, c.manifest.defaultSize);
-      for (const [key, spec] of Object.entries(c.manifest.settings || {})) {
-        if (spec.default !== undefined && spec.default !== null && spec.default !== '') w.settings[key] = spec.default;
-      }
+function drawToolbar() {
+  if (!state.layout) return;
+  $('undo').disabled = !history.canUndo;
+  $('discard').hidden = !state.previewing;
+  const s = $('status');
+  s.textContent = '';
+  const dot = document.createElement('span');
+  dot.className = 'dot ' + (state.connected ? 'on' : 'off');
+  s.appendChild(dot);
+  const dirty = JSON.stringify(state.layout) !== state.savedJson;
+  const parts = [state.connected ? 'Tablet connected' : 'Not connected'];
+  if (state.message) parts.push(state.message.text);
+  else if (dirty) parts.push('Unsaved changes');
+  s.appendChild(document.createTextNode(parts.join(' · ')));
+  s.classList.toggle('bad', !!(state.message && state.message.bad));
+}
+
+function refresh() {
+  if (state.page >= state.layout.pages.length) state.page = state.layout.pages.length - 1;
+  if (state.selected && !currentPage().widgets.some((w) => w.id === state.selected)) {
+    state.selected = null;
+    if (state.panel === 'widget') state.panel = 'page';
+  }
+  drawBackdrop();
+  drawSidebar();
+  stage.draw();
+  drawInspector(ed);
+  drawToolbar();
+}
+
+/* ---------- the object the other modules work through ---------- */
+
+const ed = {
+  state,
+  currentPage,
+  manifestOf,
+  refresh,
+  /** Records the layout for undo, applies `fn` and redraws. */
+  change(fn) {
+    history.push(state.layout);
+    state.message = null;
+    fn();
+    refresh();
+  },
+  /** Records the layout for undo before a change made in place (a drag); the caller redraws. */
+  beginChange() {
+    history.push(state.layout);
+    state.message = null;
+  },
+  /** Selects a widget (or nothing) without rebuilding the stage. */
+  select(id) {
+    if (state.selected === id && (!id || state.panel === 'widget')) return;
+    state.selected = id;
+    if (id) state.panel = 'widget';
+    else if (state.panel === 'widget') state.panel = 'page';
+    stage.markSelected();
+    drawSidebar();
+    drawInspector(ed);
+  },
+  addWidget(type) {
+    ed.change(() => {
+      const m = manifestOf(type);
+      const w = addWidget(currentPage(), type, m.defaultSize);
+      w.settings = defaultSettings(m);
       state.selected = w.id;
-      drawAll();
+      state.panel = 'widget';
     });
-    palette.appendChild(b);
-  }
-}
-
-function drawInspector() {
-  const box = $('inspector');
-  box.textContent = '';
-  const w = currentPage().widgets.find((x) => x.id === state.selected);
-  if (!w) {
-    box.innerHTML = '<p class="muted">Select a widget to change its settings.</p>';
-    return;
-  }
-  const m = manifestOf(w.type);
-  const title = document.createElement('h2');
-  title.textContent = m.name + ' (' + w.id + ')';
-  box.appendChild(title);
-  for (const [key, spec] of Object.entries(m.settings || {})) {
-    const input = document.createElement('input');
-    const field = document.createElement('label');
-    if (spec.type === 'boolean') {
-      input.type = 'checkbox';
-      input.checked = w.settings[key] === undefined ? spec.default === true : w.settings[key] === true;
-      field.className = 'field check';
-      field.append(input, document.createTextNode(' ' + spec.label));
-    } else {
-      input.type = spec.type === 'number' ? 'number' : 'text';
-      if (spec.type === 'number') input.step = 'any';
-      const v = w.settings[key] === undefined ? spec.default : w.settings[key];
-      input.value = v === null || v === undefined ? '' : v;
-      field.className = 'field';
-      field.append(document.createTextNode(spec.label), input);
-    }
-    input.addEventListener('change', () => {
-      w.settings[key] = coerceSetting(spec, spec.type === 'boolean' ? input.checked : input.value);
-      drawPreview();
-    });
-    box.appendChild(field);
-  }
-  const del = document.createElement('button');
-  del.type = 'button';
-  del.textContent = 'Remove widget';
-  del.addEventListener('click', () => { removeWidget(currentPage(), w.id); state.selected = null; drawAll(); });
-  box.appendChild(del);
-}
-
-/** Changes the selection without rebuilding the boxes (a drag may hold pointer capture on one). */
-function select(id) {
-  if (state.selected === id) return;
-  state.selected = id;
-  for (const box of $('stage').querySelectorAll('.overlay .box')) box.classList.toggle('selected', box.dataset.id === id);
-  drawInspector();
-}
-
-function drawAll() {
-  drawTabs();
-  drawPreview();
-  drawOverlay();
-  drawInspector();
-}
+  },
+  removeSelected() {
+    const id = state.selected;
+    if (!id) return;
+    ed.change(() => { removeWidget(currentPage(), id); state.selected = null; state.panel = 'page'; });
+  },
+  defaultSettings,
+  status,
+};
 
 /* ---------- actions ---------- */
+
+function undo() {
+  const prev = history.undo();
+  if (!prev) return;
+  state.layout = prev;
+  state.message = null;
+  refresh();
+}
 
 function checked() {
   const parsed = parseLayout(JSON.stringify(state.layout));
@@ -231,55 +212,83 @@ function checked() {
   return JSON.stringify(state.layout, null, 2);
 }
 
-async function send(method, path, okText) {
+async function send(method, path) {
   const body = method === 'DELETE' ? undefined : checked();
-  if (body === null) return;
-  try { await api(method, path, body); status(okText); } catch (e) { status(e.message, true); }
+  if (body === null) return false;
+  try {
+    await api(method, path, body);
+    return true;
+  } catch (e) {
+    status(e.message, true);
+    return false;
+  }
 }
 
+async function save() {
+  const json = JSON.stringify(state.layout);
+  if (!(await send('PUT', '/api/layout'))) return;
+  state.savedJson = json;
+  state.previewing = false; // saving replaces the draft on the tablet
+  status('Saved');
+}
+
+async function preview() {
+  if (await send('PUT', '/api/preview')) { state.previewing = true; status('Previewing, not saved'); }
+}
+
+async function discard() {
+  if (await send('DELETE', '/api/preview')) { state.previewing = false; status('Preview discarded'); }
+}
+
+const typing = (el) => !!el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
+
 function wireControls() {
-  $('add-page').addEventListener('click', () => { addPage(state.layout); state.page = state.layout.pages.length - 1; state.selected = null; drawAll(); });
-  $('remove-page').addEventListener('click', () => {
-    if (!removePage(state.layout, state.page)) return status('A layout needs at least one page.', true);
-    state.page = Math.max(0, state.page - 1);
-    state.selected = null;
-    drawAll();
+  $('add-widget').innerHTML = icon('plus') + 'Add Widget';
+  $('undo').innerHTML = icon('undo');
+  $('preview').innerHTML = icon('eye') + 'Preview on Tablet';
+  $('add-widget').addEventListener('click', () => openGallery(ed));
+  $('undo').addEventListener('click', undo);
+  $('save').addEventListener('click', save);
+  $('preview').addEventListener('click', preview);
+  $('discard').addEventListener('click', discard);
+  document.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (typing(document.activeElement)) document.activeElement.blur(); // commits the field being edited
+      save();
+      return;
+    }
+    if (document.querySelector('.sheet')) return; // the gallery handles its own keys
+    if (typing(e.target)) return; // fields keep their own undo and Delete
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+    if (e.key === 'Delete' && state.selected) { e.preventDefault(); ed.removeSelected(); }
   });
-  $('page-left').addEventListener('click', () => { movePage(state.layout, state.page, -1); state.page = Math.max(0, state.page - 1); drawTabs(); });
-  $('page-right').addEventListener('click', () => { movePage(state.layout, state.page, 1); state.page = Math.min(state.layout.pages.length - 1, state.page + 1); drawTabs(); });
-  $('duration').addEventListener('change', (e) => { currentPage().duration = Math.max(5, Number(e.target.value) || 30); drawTabs(); });
-  $('rotate').addEventListener('change', (e) => { state.layout.rotation.enabled = e.target.checked; });
-  $('pause').addEventListener('change', (e) => { state.layout.rotation.pauseAfterTouch = Math.max(0, Number(e.target.value) || 0); });
-  const night = () => state.layout.settings.night;
-  $('night-on').addEventListener('change', (e) => { night().enabled = e.target.checked; });
-  $('night-from').addEventListener('change', (e) => { if (e.target.value) night().from = e.target.value; });
-  $('night-to').addEventListener('change', (e) => { if (e.target.value) night().to = e.target.value; });
-  $('night-mode').addEventListener('change', (e) => { night().mode = e.target.value; });
-  $('burn-in').addEventListener('change', (e) => { state.layout.settings.burnInGuard = e.target.checked; });
-  // Kept only when well formed (letters and digits), like the panel reads it.
-  $('spotify-client-id').addEventListener('change', (e) => {
-    const v = e.target.value.trim();
-    state.layout.settings.spotify.clientId = /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '';
-    e.target.value = state.layout.settings.spotify.clientId;
+  window.addEventListener('beforeunload', (e) => {
+    if (JSON.stringify(state.layout) !== state.savedJson) { e.preventDefault(); e.returnValue = ''; }
   });
-  $('preview').addEventListener('click', () => send('PUT', '/api/preview', 'Previewing on the device (not saved).'));
-  $('discard').addEventListener('click', () => send('DELETE', '/api/preview', 'Preview discarded.'));
-  $('save').addEventListener('click', () => send('PUT', '/api/layout', 'Saved.'));
 }
 
 async function start() {
   const [stored, catalog, device] = await Promise.all([api('GET', '/api/layout'), api('GET', '/api/widgets'), api('GET', '/api/device')]);
   state.catalog = catalog;
+  if (device && device.width > 0 && device.height > 0) state.device = device;
   let parsed = stored.layout ? parseLayout(stored.layout) : { layout: null, error: null };
+  let note = null;
   if (!parsed.layout) {
-    if (parsed.error) status('Stored layout ignored: ' + parsed.error, true);
+    if (parsed.error) note = 'Stored layout ignored: ' + parsed.error;
     parsed = parseLayout(await (await fetch('../panel/default-layout.json')).text());
   }
   state.layout = parsed.layout;
-  drawStage(device);
-  drawPalette();
+  state.savedJson = JSON.stringify(state.layout);
+  stage = createStage(ed, $('stagewrap'));
   wireControls();
-  drawAll();
+  refresh();
+  if (note) status(note, true);
 }
 
-start().catch((e) => status('Editor failed to start: ' + e.message, true));
+start().catch((e) => {
+  const s = $('status');
+  s.textContent = 'Editor failed to start: ' + e.message;
+  s.classList.add('bad');
+});

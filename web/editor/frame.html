@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tablet preview</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../panel/panel.css">
+  <link rel="stylesheet" href="../widgets/widgets.css">
+  <style>
+    /* Gallery miniature: no wallpaper or glass, a plain translucent pane. */
+    html.mini, html.mini body { background: transparent; }
+    html.mini .cell { background: rgba(255, 255, 255, .1); }
+    /* The editor drives everything: no touch on the preview. */
+    body { pointer-events: none; }
+  </style>
+  <script type="module" src="frame.js"></script>
+</head>
+<body>
+  <!-- Same structure as the panel (web/panel/index.html), so panel.css lays it out the same way. -->
+  <div id="stage">
+    <div id="glass-host"></div>
+    <div id="pages"><section class="page current"></section></div>
+    <div id="dots" hidden></div>
+  </div>
+</body>
+</html>

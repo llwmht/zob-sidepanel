@@ -18,7 +18,11 @@ object AccessPolicy {
         val xSidepanel: String?,
     )
 
-    private val pairingPaths = setOf("/editor/pair.html", "/editor/pair.js", "/editor/editor.css", "/api/pair")
+    // The pairing page and the static files its look needs (tokens, font, the wallpaper generator): public code, no data.
+    private val pairingPaths = setOf(
+        "/editor/pair.html", "/editor/pair.js", "/editor/editor.css", "/api/pair",
+        "/shared/tokens.css", "/shared/fonts/InterVariable.woff2", "/shared/wallpapers.js",
+    )
     private val ipv4Host = Regex("""\d{1,3}(\.\d{1,3}){3}:$PORT""")
 
     /** Null when allowed, otherwise the HTTP status to answer. */
