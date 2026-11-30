@@ -17,10 +17,11 @@ class WallpaperRouteTest {
     private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3)
     private lateinit var store: WallpaperStore
     private lateinit var server: PanelServer
+    private var changes = 0
 
     @Before fun start() {
         store = WallpaperStore(tmp.root)
-        server = PanelServer({ null }, 0, wallpaper = store)
+        server = PanelServer({ null }, 0, wallpaper = store, onWallpaperChange = { changes++ })
         assertNull(server.startOrError())
     }
 
@@ -73,6 +74,18 @@ class WallpaperRouteTest {
         store.write(jpeg)
         assertEquals(204, call("DELETE").responseCode)
         assertEquals(404, call("GET").responseCode)
+    }
+
+    @Test fun panelReloadsOnlyAfterAStoredChange() {
+        assertEquals(415, call("PUT", "not a jpeg".toByteArray()).responseCode)
+        assertEquals(0, changes)
+        assertEquals(204, call("PUT", jpeg).responseCode)
+        assertEquals(1, changes)
+        assertEquals(204, call("DELETE").responseCode)
+        assertEquals(2, changes)
+        assertEquals(405, call("POST", jpeg).responseCode)
+        call("GET").responseCode
+        assertEquals(2, changes)
     }
 
     @Test fun missingIs404() = assertEquals(404, call("GET").responseCode)

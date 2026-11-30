@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverSize, sendWallpaper, MAX_WALLPAPER } from '../../web/editor/wallpaper-upload.js';
+import { coverSize, sendWallpaper, uploadSize, MAX_WALLPAPER } from '../../web/editor/wallpaper-upload.js';
 
 test('coverSizeFillsScreen', () => {
   for (const [iw, ih] of [[4000, 3000], [800, 1600], [1920, 1200], [300, 100]]) {
@@ -44,4 +44,10 @@ test('sendWallpaperPutsJpegWithTheHeader', async () => {
   assert.equal(seen[1].headers['Content-Type'], 'image/jpeg');
   assert.equal(seen[1].headers['X-Sidepanel'], '1');
   assert.equal(seen[1].body, b);
+});
+
+test('uploadSizeUsesDensity', () => {
+  assert.deepEqual(uploadSize({ width: 960, height: 600, density: 2 }), { width: 1920, height: 1200 });
+  assert.deepEqual(uploadSize({ width: 1280, height: 800, density: 1.5 }), { width: 1920, height: 1200 });
+  assert.deepEqual(uploadSize({ width: 1920, height: 1200 }), { width: 1920, height: 1200 }, 'no density: as is');
 });

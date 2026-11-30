@@ -55,7 +55,7 @@ function defaultSettings(manifest) {
   return out;
 }
 
-// Sliders and switches keep no text of their own: Ctrl+Z and Delete still act on the layout there.
+// Sliders and switches keep no text of their own: Ctrl+Z still acts on the layout there.
 const typing = (el) => !!el && ((/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !/^(range|checkbox)$/.test(el.type)) || el.isContentEditable);
 
 /** Blurs the field being edited so its change event commits before the inspector is rebuilt. */
@@ -295,7 +295,8 @@ function wireControls() {
     if (document.querySelector('.sheet')) return; // the gallery handles its own keys
     if (typing(e.target)) return; // fields keep their own undo and Delete
     if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
-    if (e.key === 'Delete' && state.selected) { e.preventDefault(); ed.removeSelected(); }
+    // Delete never removes a widget while any form control (a switch, a slider, a button) has focus.
+    if (e.key === 'Delete' && state.selected && !/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) { e.preventDefault(); ed.removeSelected(); }
   });
   window.addEventListener('beforeunload', (e) => {
     if (JSON.stringify(state.layout) !== state.savedJson) { e.preventDefault(); e.returnValue = ''; }
