@@ -23,7 +23,7 @@ public class UsageSources(UsageProbe probe, bool probeEnabled, UsageReader hud, 
         // Fresh first, then the newer: a fresh probe beats a newer but stale hud file.
         var best = found.OrderByDescending(f => f.Fresh).ThenByDescending(f => f.At).FirstOrDefault();
         if (best.Usage != null && best.Fresh) return Percentages(best, false);
-        if (tokens.Totals() is (var five, var seven))
+        if (tokens.Latest() is (var five, var seven))
             return new JsonObject
             {
                 ["source"] = "tokens",

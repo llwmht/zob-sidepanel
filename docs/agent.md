@@ -200,8 +200,9 @@ sessions alike), the assistant lines whose `timestamp` is in the last 5 hours / 
 `input_tokens + output_tokens + cache_creation_input_tokens` of `message.usage` (cache reads excluded),
 each `message.id` once (a streamed reply repeats its usage, a resumed session copies earlier messages).
 Each file is read from where the last read stopped (a file that shrank is read again); files not written
-in 7 days are skipped; the sums are recomputed at most once a minute. Usage from other devices is not
-counted.
+in 7 days are skipped. The sums are recomputed in the background, at most once a minute and only while
+`/state` is polled; `/state` never waits for a count and has no token counts until the first one ends.
+Usage from other devices is not counted.
 
 ## Files
 

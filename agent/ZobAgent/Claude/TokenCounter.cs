@@ -20,8 +20,25 @@ public class TokenCounter(string projectsDir, Func<DateTime> now)
     readonly Dictionary<string, FileState> files = [];
     DateTime? computedAt;
     (long, long)? cached;
+    volatile object? latest; // boxed (long, long), or null: read by /state without the lock
+    int counting;
 
-    public (long fiveHour, long sevenDay)? Totals()
+    /// <summary>For /state: the last computed totals, never waiting. Starts a background count when none runs
+    /// (Totals recomputes at most every 60 s), so counting happens only while /state is polled.</summary>
+    public (long fiveHour, long sevenDay)? Latest()
+    {
+        if (Interlocked.Exchange(ref counting, 1) == 0)
+            Task.Run(() =>
+            {
+                try { latest = Totals(); }
+                catch (Exception) { } // keep the last totals; tried again on the next poll
+                finally { Volatile.Write(ref counting, 0); }
+            });
+        return latest is ValueTuple<long, long> l ? l : null;
+    }
+
+    /// <summary>Counts now (at most every 60 s, cached in between); blocks while a count runs.</summary>
+    public virtual (long fiveHour, long sevenDay)? Totals()
     {
         lock (gate)
         {
@@ -36,7 +53,7 @@ public class TokenCounter(string projectsDir, Func<DateTime> now)
     {
         if (!Directory.Exists(projectsDir)) { files.Clear(); return null; }
         var seen = new HashSet<string>();
-        foreach (var path in Directory.EnumerateFiles(projectsDir, "*.jsonl", SearchOption.AllDirectories))
+        foreach (var path in Directory.EnumerateFiles(projectsDir, "*.jsonl", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
         {
             try
             {
@@ -65,25 +82,28 @@ public class TokenCounter(string projectsDir, Func<DateTime> now)
         return seven == 0 ? null : (five, seven);
     }
 
+    // 1 MB chunks; a line split across chunks waits in `partial`. Offset moves past complete lines only.
     static void Read(string path, FileState f, DateTime t)
     {
-        byte[] bytes;
-        using (var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        s.Position = f.Offset;
+        var buf = new byte[1 << 20];
+        var partial = new MemoryStream();
+        int n;
+        while ((n = s.Read(buf, 0, buf.Length)) > 0)
         {
-            s.Position = f.Offset;
-            bytes = new byte[s.Length - f.Offset];
-            bytes = bytes[..s.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
+            var start = 0;
+            for (int nl; (nl = Array.IndexOf(buf, (byte)'\n', start, n - start)) >= 0; start = nl + 1)
+            {
+                partial.Write(buf, start, nl - start);
+                var line = Encoding.UTF8.GetString(partial.GetBuffer(), 0, (int)partial.Length);
+                var lineStart = f.Offset;
+                f.Offset += partial.Length + 1;
+                partial.SetLength(0);
+                Line(line, $"{path}#{lineStart}", f, t);
+            }
+            partial.Write(buf, start, n - start);
         }
-        var end = Array.LastIndexOf(bytes, (byte)'\n');
-        if (end < 0) return; // no complete line yet
-        var start = 0;
-        while (start <= end)
-        {
-            var nl = Array.IndexOf(bytes, (byte)'\n', start);
-            Line(Encoding.UTF8.GetString(bytes, start, nl - start), $"{path}#{f.Offset + start}", f, t);
-            start = nl + 1;
-        }
-        f.Offset += end + 1;
     }
 
     static void Line(string line, string fallbackId, FileState f, DateTime t)

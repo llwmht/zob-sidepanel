@@ -66,7 +66,11 @@ public class UsageSourcesTests : IDisposable
         WriteTokens();
         probe.MaybeRun(true, now);
         now = now.AddMinutes(31);
-        var u = Make().Usage()!;
+        var s = Make();
+        Assert.Equal("probe", (string?)s.Usage()!["source"]); // the first count runs in the background: stale probe meanwhile
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while ((string?)s.Usage()!["source"] != "tokens" && DateTime.UtcNow < until) Thread.Sleep(10);
+        var u = s.Usage()!;
         Assert.Equal("tokens", (string?)u["source"]);
         Assert.Equal(1234, (long)u["fiveHour"]!["tokens"]!);
         Assert.Equal(1234, (long)u["sevenDay"]!["tokens"]!);
@@ -83,6 +87,38 @@ public class UsageSourcesTests : IDisposable
         var u = Make().Usage()!;
         Assert.Equal("probe", (string?)u["source"]);
         Assert.True((bool)u["stale"]!);
+    }
+
+    class SlowCounter(string dir, Func<DateTime> now) : TokenCounter(dir, now)
+    {
+        public readonly ManualResetEventSlim Release = new();
+        public override (long fiveHour, long sevenDay)? Totals() { Release.Wait(TimeSpan.FromSeconds(10)); return (1, 2); }
+    }
+
+    [Fact]
+    public void UsageNeverWaitsForTheTokenCount()
+    {
+        var slow = new SlowCounter(Projects, () => now);
+        var s = new UsageSources(probe, true, new UsageReader(Hud, () => now), slow, () => now);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(s.Usage()); // the count is still running
+        Assert.Null(s.Usage());
+        Assert.True(watch.ElapsedMilliseconds < 1000, $"{watch.ElapsedMilliseconds} ms");
+        slow.Release.Set();
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (s.Usage() == null && DateTime.UtcNow < until) Thread.Sleep(10);
+        Assert.Equal(2, (long)s.Usage()!["sevenDay"]!["tokens"]!);
+    }
+
+    [Fact]
+    public void FreshProbeBeatsNewerStaleHud()
+    {
+        probe.MaybeRun(true, now);
+        WriteHud(now.AddMinutes(5));
+        now = now.AddMinutes(20); // probe 20 min old (fresh), hud 15 min old (stale)
+        var u = Make().Usage()!;
+        Assert.Equal("probe", (string?)u["source"]);
+        Assert.False((bool)u["stale"]!);
     }
 
     [Fact]
