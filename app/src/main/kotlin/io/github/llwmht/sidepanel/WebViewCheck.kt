@@ -2,7 +2,7 @@ package io.github.llwmht.sidepanel
 
 /** Decides from the WebView user agent whether the panel can run on this device. */
 object WebViewCheck {
-    const val MIN_CHROMIUM = 80
+    const val MIN_CHROMIUM = 88
 
     private val chromeVersion = Regex("""Chrome/(\d+)\.""")
 

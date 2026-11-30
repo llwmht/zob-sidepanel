@@ -4,6 +4,7 @@ import { parseLayout } from './layout.js';
 import { createRotation } from './rotation.js';
 import { renderPage } from '../shared/render.js';
 import { isNight, burnInOffset } from './night.js';
+import { createGlassLayer } from '../shared/glass-layer.js';
 
 const BANNER_MS = 30000;
 const SWIPE_PX = 60;
@@ -30,6 +31,25 @@ async function loadLayout() {
 // Read by widgets through ctx.active(): polling widgets only refresh while they can be seen.
 let currentIndex = 0;
 let dimmed = null;
+let glassLayer = null;
+
+/** The uploaded wallpaper, or null when there is none (404): the look then falls back to a generated one. */
+function loadWallpaperImage() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = '/wallpaper';
+  });
+}
+
+/** One glass draw for the panes on screen: the current page's cells and the page control. */
+function redrawGlass() {
+  if (!glassLayer || dimmed) return;
+  const dots = document.getElementById('dots');
+  const cells = Array.from(document.querySelectorAll('#pages .page.current > .cell'));
+  glassLayer.redraw(dots.hidden ? cells : cells.concat([dots]));
+}
 
 function render(layout) {
   const root = document.getElementById('pages');
@@ -51,6 +71,8 @@ function render(layout) {
 function show(pageEls, index) {
   currentIndex = index;
   pageEls.forEach((el, i) => el.classList.toggle('current', i === index));
+  Array.from(document.querySelectorAll('#dots i')).forEach((d, i) => d.classList.toggle('on', i === index));
+  redrawGlass();
 }
 
 function wireSwipes(rotation, pageEls) {
@@ -71,6 +93,11 @@ function wireSwipes(rotation, pageEls) {
 async function start() {
   const layout = await loadLayout();
   const pageEls = render(layout);
+  const dots = document.getElementById('dots');
+  dots.hidden = layout.pages.length < 2;
+  dots.innerHTML = layout.pages.map(() => '<i></i>').join('');
+  glassLayer = createGlassLayer(document.getElementById('glass-host'), { look: layout.settings.look, loadImage: loadWallpaperImage });
+  window.addEventListener('resize', redrawGlass);
   const rotation = createRotation({
     pages: layout.pages.map((p) => p.duration),
     enabled: layout.rotation.enabled,
@@ -110,6 +137,9 @@ function wireNight(night) {
     if (want !== dimmed) {
       dimmed = want;
       overlay.hidden = !want;
+      // The wallpaper is hidden at night; the glass draws again when the panel wakes.
+      document.getElementById('glass-host').style.visibility = want ? 'hidden' : '';
+      if (!want) redrawGlass();
       bridge.call('setBrightness', { level: want ? 1 : -1 }).catch(() => {});
       // In "off" mode the app also turns the screen off (it checks the mode and its permission itself).
       if (want) bridge.call('nightScreenOff').catch(() => {});
@@ -130,8 +160,9 @@ function wireBurnInGuard() {
   setInterval(() => {
     const o = burnInOffset(++step);
     const t = 'translate(' + o.x + 'px, ' + o.y + 'px)';
-    document.getElementById('pages').style.transform = t;
+    document.getElementById('stage').style.transform = t;
     document.getElementById('night-clock').style.transform = t;
+    redrawGlass();
   }, BURN_IN_MS);
 }
 

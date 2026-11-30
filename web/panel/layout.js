@@ -2,6 +2,7 @@
 // A widget is { id, type, x, y, w, h, settings } on a 12 x 8 grid. See docs/PLAN.md, section 5.
 
 import { parseTime } from './night.js';
+import { parseLook } from '../shared/look.js';
 
 export const GRID = { cols: 12, rows: 8 };
 
@@ -70,6 +71,7 @@ function parseSettings(s) {
     },
     burnInGuard: src.burnInGuard !== false,
     spotify: { clientId: spotifyClientId(src.spotify) },
+    look: parseLook(src.look),
   };
 }
 
