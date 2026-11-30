@@ -72,7 +72,7 @@ public class LanServerTests : IDisposable
         Assert.False((bool)o["mic"]!["muted"]!);
         Assert.Equal("TEST-PC", (string)o["agent"]!["name"]!);
         Assert.Equal(new string('a', 32), (string)o["agent"]!["id"]!);
-        Assert.NotNull(o["agent"]!["version"]);
+        Assert.Equal("1.1.0", (string)o["agent"]!["version"]!);
         Assert.NotNull(o["agent"]!["admin"]);
     }
 
