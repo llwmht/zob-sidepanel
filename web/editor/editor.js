@@ -53,6 +53,13 @@ function defaultSettings(manifest) {
   return out;
 }
 
+const typing = (el) => !!el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
+
+/** Blurs the field being edited so its change event commits before the inspector is rebuilt. */
+function commitField() {
+  if (typing(document.activeElement)) document.activeElement.blur();
+}
+
 function status(text, bad) {
   state.message = text ? { text, bad: !!bad } : null;
   drawToolbar();
@@ -137,6 +144,7 @@ function drawToolbar() {
 }
 
 function refresh() {
+  commitField();
   if (state.page >= state.layout.pages.length) state.page = state.layout.pages.length - 1;
   if (state.selected && !currentPage().widgets.some((w) => w.id === state.selected)) {
     state.selected = null;
@@ -163,6 +171,17 @@ const ed = {
     fn();
     refresh();
   },
+  /**
+   * A field's own edit: recorded for undo and shown on the stage, but the sidebar and inspector are not
+   * rebuilt, so Tab moves on and a click that made the field commit (blur) still lands.
+   */
+  edit(fn) {
+    history.push(state.layout);
+    state.message = null;
+    fn();
+    stage.draw();
+    drawToolbar();
+  },
   /** Records the layout for undo before a change made in place (a drag); the caller redraws. */
   beginChange() {
     history.push(state.layout);
@@ -171,6 +190,7 @@ const ed = {
   /** Selects a widget (or nothing) without rebuilding the stage. */
   select(id) {
     if (state.selected === id && (!id || state.panel === 'widget')) return;
+    commitField();
     state.selected = id;
     if (id) state.panel = 'widget';
     else if (state.panel === 'widget') state.panel = 'page';
@@ -240,7 +260,6 @@ async function discard() {
   if (await send('DELETE', '/api/preview')) { state.previewing = false; status('Preview discarded'); }
 }
 
-const typing = (el) => !!el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
 
 function wireControls() {
   $('add-widget').innerHTML = icon('plus') + 'Add Widget';
@@ -255,7 +274,7 @@ function wireControls() {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      if (typing(document.activeElement)) document.activeElement.blur(); // commits the field being edited
+      commitField();
       save();
       return;
     }

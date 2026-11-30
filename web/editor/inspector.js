@@ -1,5 +1,6 @@
 // The inspector: the selected widget's settings (from its manifest), the current page, or the tablet panel
-// chosen in the sidebar, as inset grouped rows. Every edit goes through ed.change (undo, unsaved state).
+// chosen in the sidebar, as inset grouped rows. Field edits go through ed.edit (undo, no rebuild of the
+// inspector), structural actions through ed.change.
 import { coerceSetting, movePage, removePage } from './model.js';
 
 function el(tag, cls, text) {
@@ -86,7 +87,7 @@ function widgetPanel(ed, root) {
   head(root, m.name, page.id + ' page · ' + w.w + ' × ' + w.h + ' cells');
   const rows = Object.entries(m.settings || {}).map(([key, spec]) => {
     const cur = w.settings[key] === undefined ? spec.default : w.settings[key];
-    const set = (raw) => ed.change(() => {
+    const set = (raw) => ed.edit(() => {
       const target = ed.currentPage().widgets.find((x) => x.id === w.id);
       target.settings[key] = coerceSetting(spec, raw);
     });
@@ -103,8 +104,9 @@ function pagePanel(ed, root) {
   const page = ed.currentPage();
   const n = state.layout.pages.length;
   head(root, 'Page ' + (state.page + 1), page.id + ' · ' + page.widgets.length + (page.widgets.length === 1 ? ' widget' : ' widgets'));
-  root.appendChild(box(row('Shown for', field('number', page.duration, (v) => ed.change(() => {
+  root.appendChild(box(row('Shown for', field('number', page.duration, (v, input) => ed.edit(() => {
     ed.currentPage().duration = Math.max(5, Math.round(Number(v)) || 30);
+    input.value = ed.currentPage().duration;
   }), { min: 5, step: 1 }), 's')));
   const move = (dir) => ed.change(() => { movePage(state.layout, state.page, dir); state.page += dir; });
   root.appendChild(box(
@@ -119,18 +121,19 @@ function displayPanel(ed, root) {
   const night = layout.settings.night;
   head(root, 'Rotation & Night', 'How the tablet moves between pages and sleeps');
   root.appendChild(box(
-    row('Rotate pages', toggle(layout.rotation.enabled, (on) => ed.change(() => { ed.state.layout.rotation.enabled = on; }))),
-    row('Pause after a touch', field('number', layout.rotation.pauseAfterTouch, (v) => ed.change(() => {
+    row('Rotate pages', toggle(layout.rotation.enabled, (on) => ed.edit(() => { ed.state.layout.rotation.enabled = on; }))),
+    row('Pause after a touch', field('number', layout.rotation.pauseAfterTouch, (v, input) => ed.edit(() => {
       ed.state.layout.rotation.pauseAfterTouch = Math.max(0, Number(v) || 0);
+      input.value = ed.state.layout.rotation.pauseAfterTouch;
     }), { min: 0, step: 1 }), 's')));
-  const setNight = (fn) => ed.change(() => fn(ed.state.layout.settings.night));
+  const setNight = (fn) => ed.edit(() => fn(ed.state.layout.settings.night));
   root.appendChild(el('div', 'boxlabel', 'Night'));
   root.appendChild(box(
     row('Night mode', toggle(night.enabled, (on) => setNight((n) => { n.enabled = on; }))),
     row('From', field('time', night.from, (v) => { if (v) setNight((n) => { n.from = v; }); })),
     row('To', field('time', night.to, (v) => { if (v) setNight((n) => { n.to = v; }); })),
     row('At night', choice([['dim', 'Dimmed clock'], ['off', 'Screen off']], night.mode, (v) => setNight((n) => { n.mode = v; }))),
-    row('Burn-in guard', toggle(layout.settings.burnInGuard, (on) => ed.change(() => { ed.state.layout.settings.burnInGuard = on; })))));
+    row('Burn-in guard', toggle(layout.settings.burnInGuard, (on) => ed.edit(() => { ed.state.layout.settings.burnInGuard = on; })))));
   root.appendChild(caption('Screen off needs permission on the tablet (Settings). Burn-in guard moves everything a few pixels every two minutes'));
 }
 
@@ -140,7 +143,7 @@ function spotifyPanel(ed, root) {
   root.appendChild(box(row('Client ID', field('text', ed.state.layout.settings.spotify.clientId, (v, input) => {
     const id = v.trim();
     if (!/^[A-Za-z0-9]{1,64}$/.test(id) && id !== '') { input.value = ed.state.layout.settings.spotify.clientId; ed.status('A client ID has letters and digits only', true); return; }
-    ed.change(() => { ed.state.layout.settings.spotify.clientId = id; });
+    ed.edit(() => { ed.state.layout.settings.spotify.clientId = id; });
   }))));
   const cap = caption('Create an app on the ');
   const a = el('a', '', 'Spotify developer dashboard');
