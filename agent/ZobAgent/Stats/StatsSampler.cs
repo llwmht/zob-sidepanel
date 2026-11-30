@@ -4,7 +4,8 @@ using System.Text.Json.Nodes;
 namespace ZobAgent;
 
 public record StatsReading(double CpuLoad, double? CpuTempC, double? CpuPowerW, string? GpuName, double? GpuLoad, double? GpuTempC,
-    double RamUsedGB, double RamTotalGB, bool CpuDriverMissing);
+    double RamUsedGB, double RamTotalGB, bool CpuDriverMissing,
+    double[]? Cores = null, double? ClockGHz = null, double? NetDown = null, double? NetUp = null, IReadOnlyList<DiskReading>? Disks = null);
 
 public interface IStatsSource { StatsReading Read(); }
 
@@ -15,7 +16,7 @@ public class StatsSampler(IStatsSource source, Func<DateTime> now, bool? isAdmin
     static readonly TimeSpan Window = TimeSpan.FromMinutes(2);
     readonly object gate = new();
     readonly bool admin = isAdmin ?? IsElevated();
-    readonly List<double?> cpuLoad = [], cpuTemp = [], gpuLoad = [], gpuTemp = [];
+    readonly List<double?> cpuLoad = [], cpuTemp = [], gpuLoad = [], gpuTemp = [], netDown = [], netUp = [];
     DateTime? touched;
     StatsReading? last;
 
@@ -31,6 +32,7 @@ public class StatsSampler(IStatsSource source, Func<DateTime> now, bool? isAdmin
             var r = source.Read();
             last = r;
             Add(cpuLoad, r.CpuLoad); Add(cpuTemp, r.CpuTempC); Add(gpuLoad, r.GpuLoad); Add(gpuTemp, r.GpuTempC);
+            Add(netDown, r.NetDown); Add(netUp, r.NetUp);
         }
     }
 
@@ -52,14 +54,24 @@ public class StatsSampler(IStatsSource source, Func<DateTime> now, bool? isAdmin
             if (r != null && r.CpuTempC == null)
                 cpu["note"] = !admin ? "Run the agent as administrator for CPU temperature"
                     : r.CpuDriverMissing ? "Install PawnIO for CPU temperature" : null;
-            return new JsonObject
+            if (r?.Cores is { } cores) cpu["cores"] = new JsonArray(cores.Select(c => Num(c)).ToArray());
+            if (r?.ClockGHz is { } clock) cpu["clockGHz"] = Num(clock);
+            var json = new JsonObject
             {
                 ["cpu"] = cpu,
                 ["gpu"] = r?.GpuName == null ? null
                     : new JsonObject { ["name"] = r.GpuName, ["load"] = Num(r.GpuLoad), ["tempC"] = Num(r.GpuTempC) },
                 ["ram"] = new JsonObject { ["usedGB"] = Num(r?.RamUsedGB ?? 0), ["totalGB"] = Num(r?.RamTotalGB ?? 0) },
-                ["history"] = new JsonObject { ["cpuLoad"] = Arr(cpuLoad), ["cpuTemp"] = Arr(cpuTemp), ["gpuLoad"] = Arr(gpuLoad), ["gpuTemp"] = Arr(gpuTemp) },
+                ["history"] = new JsonObject { ["cpuLoad"] = Arr(cpuLoad), ["cpuTemp"] = Arr(cpuTemp), ["gpuLoad"] = Arr(gpuLoad), ["gpuTemp"] = Arr(gpuTemp),
+                    ["netDown"] = Arr(netDown), ["netUp"] = Arr(netUp) },
             };
+            if (r?.NetDown != null || r?.NetUp != null) json["net"] = new JsonObject { ["down"] = Num(r.NetDown), ["up"] = Num(r.NetUp) };
+            if (r?.Disks is { } disks)
+                json["disks"] = new JsonArray(disks.Select(d => (JsonNode)new JsonObject
+                {
+                    ["name"] = d.Name, ["label"] = d.Label, ["sizeGB"] = Num(d.SizeGB), ["usedGB"] = Num(d.UsedGB), ["rateMBs"] = Num(d.RateMBs),
+                }).ToArray());
+            return json;
         }
     }
 }

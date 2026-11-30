@@ -113,8 +113,11 @@ path other than `/pair`, `/state`, `/action`, `/media/cover` gets 404; a missing
 | `POST /action` | `{type: "macro", id}`, `{type: "media", action: "play"\|"pause"\|"next"\|"previous"}` or `{type: "volume", percent}` gives `{ok: true}` or `{ok: false, error}` |
 | `GET /media/cover?v=<media.coverVersion>` | the cover image |
 
-`stats` is `{cpu: {load, tempC, powerW, note?}, gpu: {name, load, tempC} or null, ram: {usedGB, totalGB},
-history: {cpuLoad[], cpuTemp[], gpuLoad[], gpuTemp[]}}`. `media` is `{app, title, artist, album, playing,
+`stats` is `{cpu: {load, tempC, powerW, note?, cores?, clockGHz?}, gpu: {name, load, tempC} or null, ram: {usedGB,
+totalGB}, net?: {down, up}, disks?: [{name, label, sizeGB, usedGB, rateMBs}], history: {cpuLoad[], cpuTemp[],
+gpuLoad[], gpuTemp[], netDown[], netUp[]}}`. `cores` is the load % per logical core; `net` is MB/s (10⁶ bytes)
+summed over the interfaces that are up, without loopback and tunnels; `disks` lists the fixed, ready drives
+by letter (at most 8, space read once a minute), and `rateMBs` (read + write) is null when unknown. `media` is `{app, title, artist, album, playing,
 positionMs, durationMs, coverVersion, volume, canPrevious, canNext}` or null. `claude` is `{usage, sessions:
 [{id, project, state: "permission"|"waiting"|"working", tool?, detail?, since}]}`; `usage` is
 `{source: "probe"|"hud", fiveHour: {percent, resetsAt}, sevenDay, updatedAt, stale}`,
