@@ -10,9 +10,9 @@ public static class AgentPaths
 
     public static string HookSecretFile => Path.Combine(DataDir, "hook.secret");
 
+    // Program Files: the elevated logon task runs this exe, so only an elevated process may replace it.
     public static string InstallPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Programs", "zob-sidepanel-agent", "zob-agent.exe");
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "zob-sidepanel-agent", "zob-agent.exe");
 }
 
 public record AgentConfig(string AgentId, string PcName, int Port = 8771, string UsagePath = "")

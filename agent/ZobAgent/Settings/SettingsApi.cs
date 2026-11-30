@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 
 namespace ZobAgent;
 
@@ -30,16 +29,19 @@ public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore de
         return new StreamReader(s).ReadToEnd();
     }
 
-    public void Map(IEndpointRouteBuilder r)
+    public void Map(WebApplication a)
     {
-        var g = r.MapGroup("/settings");
-        g.AddEndpointFilter(async (ctx, next) =>
+        // Middleware, not an endpoint filter: it covers every /settings path, whatever a handler binds as.
+        a.Use(async (c, next) =>
         {
-            var h = ctx.HttpContext.Response.Headers;
-            h["Cache-Control"] = "no-store";
-            h["Referrer-Policy"] = "no-referrer"; // the secret is in the page URL
-            return Allowed(ctx.HttpContext.Request) ? await next(ctx) : Results.StatusCode(403);
+            if (!c.Request.Path.StartsWithSegments("/settings")) { await next(); return; }
+            c.Response.Headers.CacheControl = "no-store";
+            c.Response.Headers["Referrer-Policy"] = "no-referrer"; // the secret is in the page URL
+            if (!Allowed(c.Request)) { c.Response.StatusCode = 403; return; }
+            await next();
         });
+
+        var g = a.MapGroup("/settings");
 
         g.MapGet("/", () => Results.Content(Page(), "text/html; charset=utf-8"));
         g.MapGet("/api/state", State);
@@ -48,7 +50,6 @@ public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore de
         g.MapDelete("/api/devices/{id}", (string id) => { devices.Revoke(id); return Results.Json(new { ok = true }); });
         g.MapPost("/api/hooks/install", () => Result(HooksInstaller.Install(claudeSettingsPath, installPath)));
         g.MapPost("/api/hooks/remove", () => Result(HooksInstaller.Remove(claudeSettingsPath)));
-        g.Map("/{**rest}", () => Results.NotFound()); // unknown paths still go through the secret check
     }
 
     static IResult Result(InstallResult r) => Results.Json(new { ok = r.Ok, error = r.Error });

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
+using System.Xml.Linq;
 using System.Windows.Forms;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -35,11 +36,43 @@ public static class Installer
     public static bool RunningFromInstallPath =>
         string.Equals(Path.GetFullPath(Environment.ProcessPath!), AgentPaths.InstallPath, StringComparison.OrdinalIgnoreCase);
 
-    public static IReadOnlyList<(string File, string Args)> Commands(string exePath, int port) =>
+    public static IReadOnlyList<(string File, string Args)> Commands(string exePath, int port, string taskXmlFile) =>
     [
         (Netsh, $"advfirewall firewall add rule name=\"{RuleName}\" dir=in action=allow protocol=TCP localport={port} profile=private program=\"{exePath}\""),
-        (Schtasks, $"/Create /TN \"{RuleName}\" /TR \"\\\"{exePath}\\\"\" /SC ONLOGON /RL HIGHEST /F"),
+        CreateTaskCommand(taskXmlFile),
     ];
+
+    public static (string File, string Args) CreateTaskCommand(string taskXmlFile) => (Schtasks, $"/Create /TN \"{RuleName}\" /XML \"{taskXmlFile}\" /F");
+
+    static readonly XNamespace Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+
+    /// <summary>Logon task for one user, highest privileges, never stopped for battery or run time
+    /// (schtasks /SC ONLOGON would keep "AC power only" and the 72-hour limit).</summary>
+    public static string TaskXml(string exePath, string userId)
+    {
+        XElement E(string name, params object[] content) => new(Ns + name, content);
+        var task = E("Task", new XAttribute("version", "1.2"),
+            E("Triggers", E("LogonTrigger", E("Enabled", "true"), E("UserId", userId))),
+            E("Principals", E("Principal", new XAttribute("id", "Author"),
+                E("UserId", userId), E("LogonType", "InteractiveToken"), E("RunLevel", "HighestAvailable"))),
+            E("Settings",
+                E("MultipleInstancesPolicy", "IgnoreNew"),
+                E("DisallowStartIfOnBatteries", "false"),
+                E("StopIfGoingOnBatteries", "false"),
+                E("ExecutionTimeLimit", "PT0S"),
+                E("Enabled", "true")),
+            E("Actions", new XAttribute("Context", "Author"), E("Exec", E("Command", exePath))));
+        return new XDeclaration("1.0", "UTF-16", null) + Environment.NewLine + task;
+    }
+
+    /// <summary>Writes the task XML for the current user to a temp file (UTF-16, as schtasks expects).</summary>
+    public static string WriteTaskXml(string exePath)
+    {
+        using var id = WindowsIdentity.GetCurrent();
+        var file = Path.Combine(Path.GetTempPath(), "zob-sidepanel-agent-task.xml");
+        File.WriteAllText(file, TaskXml(exePath, id.Name), Encoding.Unicode);
+        return file;
+    }
 
     public static (string File, string Args) DeleteTaskCommand => (Schtasks, $"/Delete /TN \"{RuleName}\" /F");
 
@@ -138,7 +171,7 @@ public static class Installer
             if (!RunningFromInstallPath) CopyWithRetry(Environment.ProcessPath!, target);
             var port = AgentConfig.LoadOrCreate(AgentPaths.DataDir).Port;
             RunHidden(Netsh, $"advfirewall firewall delete rule name=\"{RuleName}\""); // an update would add a duplicate rule otherwise
-            foreach (var (file, args) in Commands(target, port))
+            foreach (var (file, args) in Commands(target, port, WriteTaskXml(target)))
                 if (RunHidden(file, args) is var code and not 0)
                     throw new InvalidOperationException($"{Path.GetFileName(file)} failed (exit code {code}).");
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! })?.Dispose();
