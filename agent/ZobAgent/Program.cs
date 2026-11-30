@@ -86,6 +86,8 @@ sealed class Agent : IDisposable
     readonly AudioOutputs outputs = new();
     readonly AgentActions actions;
     readonly SessionTracker tracker = new(() => DateTime.UtcNow);
+    readonly TokenCounter tokens = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects"), () => DateTime.UtcNow);
+    readonly UsageProbe probe; // outlives config saves: a save must not reset the 30 min interval
     readonly LoopbackServer? loopback;
     readonly string settingsSecret = NewSecret();
     AgentConfig cfg;
@@ -112,6 +114,7 @@ sealed class Agent : IDisposable
     {
         Directory.CreateDirectory(dir);
         cfg = AgentConfig.LoadOrCreate(dir);
+        probe = new UsageProbe(() => DateTime.UtcNow, UsageProbe.Claude(Admin, dir), Log);
         Devices = new DeviceStore(Path.Combine(dir, "devices.json"));
         Macros = new MacroStore(Path.Combine(dir, "macros.json"));
         stats = new StatsSampler(lhm = new LhmSource(), () => DateTime.UtcNow, Admin);
@@ -122,7 +125,8 @@ sealed class Agent : IDisposable
 
         var settings = new SettingsApi(settingsSecret, Macros, Devices, () => cfg, ApplyConfig,
             claudeSettingsPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json"),
-            installPath: AgentPaths.InstallPath, installed: Installed, admin: Admin, cpuTempC: CpuTempC, audioOutputs: () => outputs.List().Select(o => o.Name).ToList(), log: Log);
+            installPath: AgentPaths.InstallPath, installed: Installed, admin: Admin, cpuTempC: CpuTempC, audioOutputs: () => outputs.List().Select(o => o.Name).ToList(), log: Log,
+            usageProbe: () => probe.LastResult);
         var controlSecret = NewSecret();
         try
         {
@@ -158,7 +162,8 @@ sealed class Agent : IDisposable
             mdns?.Dispose();
             mdns = null;
             snapshot?.Dispose();
-            snapshot = new AgentSnapshot(stats, media, audio, tracker, new UsageReader(cfg.UsagePath, () => DateTime.UtcNow), Macros);
+            var usage = new UsageSources(probe, cfg.UsageProbe, new UsageReader(cfg.UsagePath, () => DateTime.UtcNow), tokens, () => DateTime.UtcNow);
+            snapshot = new AgentSnapshot(stats, media, audio, tracker, usage, Macros);
             try
             {
                 lan = LanServer.Start(cfg, cert, Window, Devices, snapshot, actions, media, log: Log);

@@ -10,14 +10,15 @@ public sealed class AgentSnapshot : ISnapshotSource, IDisposable
     readonly MediaSource media;
     readonly AudioControl audio;
     readonly SessionTracker sessions;
-    readonly UsageReader usage;
+    readonly UsageSources usage;
     readonly MacroStore macros;
     readonly System.Threading.Timer timer;
     readonly object gate = new();
     DateTime lastState = DateTime.MinValue;
+    DateTime? claudeShownAt;
     int ticking;
 
-    public AgentSnapshot(StatsSampler stats, MediaSource media, AudioControl audio, SessionTracker sessions, UsageReader usage, MacroStore macros)
+    public AgentSnapshot(StatsSampler stats, MediaSource media, AudioControl audio, SessionTracker sessions, UsageSources usage, MacroStore macros)
     {
         (this.stats, this.media, this.audio, this.sessions, this.usage, this.macros) = (stats, media, audio, sessions, usage, macros);
         timer = new System.Threading.Timer(_ => Tick(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
@@ -38,15 +39,20 @@ public sealed class AgentSnapshot : ISnapshotSource, IDisposable
         catch (Exception) { return null; }
     }
 
-    public JsonObject Snapshot()
+    public JsonObject Snapshot(bool claudeShown)
     {
         bool wasIdle;
+        DateTime? shownAt;
         lock (gate)
         {
             var now = DateTime.UtcNow;
             wasIdle = now - lastState > Idle;
             lastState = now;
+            if (claudeShown) claudeShownAt = now;
+            shownAt = claudeShownAt;
         }
+        try { usage.Shown(shownAt); }
+        catch (Exception) { } // the probe never fails /state
         stats.Touch();
         var o = new JsonObject
         {

@@ -33,7 +33,7 @@ public class WindowsActions(AudioControl audio, AudioOutputs outputs) : IWindows
     }
 
     // Raymond Chen's technique: desktop window → its shell view → IShellFolderViewDual.Application (IShellDispatch2) → ShellExecute.
-    public static void ShellExecuteThroughExplorer(string file, string args, string dir)
+    public static void ShellExecuteThroughExplorer(string file, string args, string dir, int show = 1 /* SW_SHOWNORMAL */)
     {
         var windows = (IShellWindows)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))!)!;
         object loc = 0 /* CSIDL_DESKTOP */, root = null!;
@@ -46,7 +46,7 @@ public class WindowsActions(AudioControl audio, AudioOutputs outputs) : IWindows
         var idispatch = new Guid("00020400-0000-0000-C000-000000000046");
         Marshal.ThrowExceptionForHR(view.GetItemObject(0 /* SVGIO_BACKGROUND */, ref idispatch, out var folderView));
         var shell = folderView.GetType().InvokeMember("Application", BindingFlags.GetProperty, null, folderView, null)!;
-        shell.GetType().InvokeMember("ShellExecute", BindingFlags.InvokeMethod, null, shell, [file, args, dir, "open", 1 /* SW_SHOWNORMAL */]);
+        shell.GetType().InvokeMember("ShellExecute", BindingFlags.InvokeMethod, null, shell, [file, args, dir, "open", show]);
     }
 
     public void Keys(string combo)

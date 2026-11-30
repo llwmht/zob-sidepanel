@@ -31,6 +31,18 @@ public class AgentConfigTests
     }
 
     [Fact]
+    public void OldConfigWithoutUsageProbeLoadsWithProbeOn()
+    {
+        var dir = TempDir();
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "config.json"),
+            $$"""{"AgentId":"{{new string('a', 32)}}","PcName":"Desk","Port":8771,"UsagePath":"C:\\u.json"}""");
+        var c = AgentConfig.LoadOrCreate(dir);
+        Assert.True(c.UsageProbe);
+        Assert.False((c with { UsageProbe = false }).UsageProbe);
+    }
+
+    [Fact]
     public void CorruptFileIsReplacedAndBackedUp()
     {
         var dir = TempDir();

@@ -15,7 +15,12 @@ public class LanServerTests : IDisposable
     {
         public JsonObject? LastAction;
         public string? LastDevice;
-        public JsonObject Snapshot() => new() { ["stats"] = null, ["mic"] = new JsonObject { ["muted"] = false } };
+        public bool? ClaudeShown;
+        public JsonObject Snapshot(bool claudeShown)
+        {
+            ClaudeShown = claudeShown;
+            return new() { ["stats"] = null, ["mic"] = new JsonObject { ["muted"] = false } };
+        }
         public ActionResult Handle(JsonObject action, string deviceName) { LastAction = action; LastDevice = deviceName; return new(true, null); }
         public (byte[] Bytes, string ContentType)? Cover(string version) => version == "abc" ? ([1, 2, 3], "image/png") : null;
     }
@@ -74,6 +79,19 @@ public class LanServerTests : IDisposable
         Assert.Equal(new string('a', 32), (string)o["agent"]!["id"]!);
         Assert.Equal("1.1.0", (string)o["agent"]!["version"]!);
         Assert.NotNull(o["agent"]!["admin"]);
+    }
+
+    [Fact]
+    public async Task StateQueryClaudeMarksShown()
+    {
+        var token = devices.Add("tablet");
+        await http.SendAsync(Req(HttpMethod.Get, "/state?claude=1", token));
+        Assert.True(fakes.ClaudeShown);
+        foreach (var q in new[] { "", "?claude=0", "?other=1" })
+        {
+            await http.SendAsync(Req(HttpMethod.Get, "/state" + q, token));
+            Assert.False(fakes.ClaudeShown);
+        }
     }
 
     [Fact]

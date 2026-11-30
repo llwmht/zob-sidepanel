@@ -15,7 +15,7 @@ public static class AgentPaths
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "zob-sidepanel-agent", "zob-agent.exe");
 }
 
-public record AgentConfig(string AgentId, string PcName, int Port = 8771, string UsagePath = "")
+public record AgentConfig(string AgentId, string PcName, int Port = 8771, string UsagePath = "", bool UsageProbe = true)
 {
     static string FileIn(string dir) => Path.Combine(dir, "config.json");
 
