@@ -9,6 +9,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const CHART_W = 300;
 const CHART_H = 80;
 const CHART_RANGE = [20, 100];
+const LOAD_RANGE = [0, 100];
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -53,8 +54,12 @@ export function mount(cell, ctx) {
   svg.setAttribute('preserveAspectRatio', 'none');
   const cpuLine = line('pcs-cpu');
   const gpuLine = line('pcs-gpu');
-  svg.append(cpuLine, gpuLine);
-  body.append(tiles, svg);
+  const cpuLoadLine = line('pcs-cpu pcs-load');
+  const gpuLoadLine = line('pcs-gpu pcs-load');
+  svg.append(cpuLoadLine, gpuLoadLine, cpuLine, gpuLine);
+  const legend = el('div', 'pcs-legend w-muted');
+  legend.append(el('span', 'pcs-key pcs-cpu-key', 'CPU'), el('span', 'pcs-key pcs-gpu-key', 'GPU'), el('span', '', '— °C   - - %'));
+  body.append(tiles, svg, legend);
   root.append(message, body);
   body.hidden = true;
 
@@ -80,6 +85,8 @@ export function mount(cell, ctx) {
     const h = s.history || {};
     cpuLine.setAttribute('d', sparkPath(h.cpuTemp || [], CHART_W, CHART_H, CHART_RANGE));
     gpuLine.setAttribute('d', sparkPath(h.gpuTemp || [], CHART_W, CHART_H, CHART_RANGE));
+    cpuLoadLine.setAttribute('d', sparkPath(h.cpuLoad || [], CHART_W, CHART_H, LOAD_RANGE));
+    gpuLoadLine.setAttribute('d', sparkPath(h.gpuLoad || [], CHART_W, CHART_H, LOAD_RANGE));
   };
 
   let stop = () => {};

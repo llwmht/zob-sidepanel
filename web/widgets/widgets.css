@@ -66,6 +66,10 @@
 .pcs-hot { color: #ff6b5e; }
 .pcs-chart { flex: 1; min-height: 0; width: 100%; background: #161616; border-radius: 0.3em; }
 .pcs-line { fill: none; stroke-width: 2; }
+.pcs-load { stroke-width: 1.5; stroke-dasharray: 6 4; opacity: 0.8; }
+.pcs-legend { display: flex; gap: 1em; font-size: 0.8em; }
+.pcs-cpu-key { color: #5eb0ff; }
+.pcs-gpu-key { color: #3ccf7a; }
 .pcs-cpu { stroke: #5eb0ff; }
 .pcs-gpu { stroke: #3ccf7a; }
 
