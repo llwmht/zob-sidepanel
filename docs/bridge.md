@@ -55,8 +55,18 @@ own network timeouts are shorter.
 | `spotify.volume` (background) | `{percent: number}` (clamped to 0–100) | null |
 | `spotify.transfer` (background) | `{deviceId: string, play: boolean}` | null; moves playback to that device |
 | `markets.quotes` (background) | `{symbols: string[]}` (at most 20; letters, digits, `. - ^ =`, up to 20 characters each) | one row per symbol, in order: `{symbol, name?, price, previousClose, change, changePercent, currency, series: number[]}`, or `{symbol, error}` for a symbol that failed. `previousClose`, `change` and `changePercent` are null when unknown. Data from Yahoo's chart endpoint (no key), cached one minute per symbol |
+| `pc.list` (background) | – | `[{id, name, online, selected}]`, the paired computers; `online` is from the last `pc.state` answer (no network) |
+| `pc.select` (background) | `{id: string}` | null; the computer `pc.state`, `pc.action` and `pc.cover` talk to (an unknown id is ignored) |
+| `pc.state` (background) | – | the selected computer's snapshot (spec "Agent API": `{agent, stats, media, claude, macros, mic}`) plus `online: true` and `name`; otherwise `{online: false, error}`. Never an error reply. Cached one second per computer; one request at a time per computer; a computer that failed is asked again at most every 5 seconds |
+| `pc.action` (background) | `{type: "macro", id}`, `{type: "media", action: "play"\|"pause"\|"next"\|"previous"}` or `{type: "volume", percent}` | `{ok: true}` or `{ok: false, error}`. Only `type`, `id`, `action` (strings) and `percent` (number) are sent on |
+| `pc.cover` (background) | `{v: string}` (`media.coverVersion`, lowercase hex, at most 64 characters) | the cover as a `data:image/...;base64,` URL, or null when the computer has none for that version |
 
 Spotify methods need the owner signed in (Settings → Connect Spotify) and Spotify Premium. Their error
 messages are meant to be shown as they are: `Spotify Premium is needed to control playback`,
 `No active device. Pick one from the list.`, `Spotify is busy, try again in a moment`, `Offline`,
 `Sign in again on the device (Settings)`, `Spotify error <status>`. The access token never crosses the bridge.
+
+Computer methods need a computer paired in Settings → Computers. Their error messages are meant to be shown
+as they are: `Pair a computer in Settings`, `<name> is offline`, `Pair again (Settings)` (the computer
+revoked this tablet or its certificate changed), `Unexpected answer from the computer`, and the agent's own
+`pc.action` errors. The device token and the certificate fingerprint never cross the bridge.

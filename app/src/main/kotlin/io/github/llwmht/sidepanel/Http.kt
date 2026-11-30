@@ -5,7 +5,18 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class HttpResult(val status: Int, val body: String)
+data class HttpResult(val status: Int, val body: String) {
+    /** The body as received and its Content-Type, for binary replies (a PC's cover image); not part of equality. */
+    var bytes: ByteArray = body.toByteArray(Charsets.UTF_8)
+        private set
+    var contentType: String? = null
+        private set
+
+    constructor(status: Int, bytes: ByteArray, contentType: String?) : this(status, bytes.toString(Charsets.UTF_8)) {
+        this.bytes = bytes
+        this.contentType = contentType
+    }
+}
 
 /** One HTTPS request. Throws [IOException] when offline or timed out. Faked in tests. */
 fun interface Http {
@@ -49,8 +60,8 @@ internal fun HttpURLConnection.exchange(
         }
         val status = c.responseCode
         val stream = if (status >= 400) c.errorStream else c.inputStream
-        val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-        return HttpResult(status, text)
+        val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+        return HttpResult(status, bytes, c.contentType)
     } catch (e: IOException) {
         throw e
     } catch (e: RuntimeException) {

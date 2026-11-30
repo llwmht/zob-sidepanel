@@ -1,0 +1,187 @@
+package io.github.llwmht.sidepanel
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+class PcLinkTest {
+    private object PlainCipher : SecretCipher {
+        override fun encrypt(plain: String) = plain
+        override fun decrypt(stored: String) = stored
+    }
+
+    private val store = PcStore(MapStore(), PlainCipher)
+    private val http = FakeHttp()
+    private var t = 0L
+    private var resolved: (String) -> String? = { null }
+    private val link = PcLink(store, httpFor = { http }, resolve = { resolved(it) }, now = { t })
+    private val snapshot = """{"agent":{"id":"a1","name":"Desk"},"stats":{},"media":null}"""
+
+    private fun pair(id: String = "a1", name: String = "Desk", address: String = "192.168.1.10") =
+        store.add(PairedPc(id, name, address, 8771, "f".repeat(64)), "tok-$id")
+
+    @Test
+    fun noPcGivesPairMessage() {
+        val s = link.state()
+        assertFalse(s.getBoolean("online"))
+        assertEquals("Pair a computer in Settings", s.getString("error"))
+        assertTrue(http.requests.isEmpty())
+    }
+
+    @Test
+    fun stateCachedForOneSecond() {
+        pair()
+        http.then(200, snapshot).then(200, snapshot)
+        val s = link.state()
+        assertTrue(s.getBoolean("online"))
+        assertEquals("Desk", s.getString("name"))
+        assertTrue(s.has("stats"))
+        val r = http.requests.single()
+        assertEquals("GET", r.method)
+        assertEquals("https://192.168.1.10:8771/state", r.url)
+        assertEquals("Bearer tok-a1", r.headers["Authorization"])
+        t = 999
+        link.state()
+        assertEquals(1, http.requests.size)
+        t = 1000
+        link.state()
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun oneRequestInFlightPerPc() {
+        pair()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        http.respond = { entered.countDown(); release.await(5, TimeUnit.SECONDS); HttpResult(200, snapshot) }
+        val results = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
+        val a = Thread { results += link.state() }.apply { start() }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        val b = Thread { results += link.state() }.apply { start() }
+        // b must be waiting on the in-flight request, not served from a cache filled before it asked.
+        val deadline = System.currentTimeMillis() + 5000
+        while (b.state != Thread.State.BLOCKED && b.state != Thread.State.WAITING) {
+            if (System.currentTimeMillis() > deadline) fail("second caller never waited")
+            Thread.sleep(5)
+        }
+        release.countDown()
+        a.join(5000); b.join(5000)
+        assertEquals(1, http.requests.size)
+        assertEquals(2, results.size)
+        assertTrue(results.all { it.getBoolean("online") })
+    }
+
+    @Test
+    fun offlineAnswersFastAndBacksOff() {
+        pair()
+        http.thenOffline()
+        val s = link.state()
+        assertFalse(s.getBoolean("online"))
+        assertEquals("Desk is offline", s.getString("error"))
+        t = 4999
+        assertEquals("Desk is offline", link.state().getString("error"))
+        assertEquals(1, http.requests.size)
+        t = 5000
+        http.then(200, snapshot)
+        assertTrue(link.state().getBoolean("online"))
+        assertEquals(2, http.requests.size)
+    }
+
+    @Test
+    fun unauthorizedSaysPairAgain() {
+        pair()
+        http.then(401)
+        assertEquals(JSONObject().put("online", false).put("error", "Pair again (Settings)").toString(), link.state().toString())
+        // A refused certificate pin reads the same.
+        t = 5000
+        http.respond = { throw PcException(PinnedHttp.PAIR_AGAIN) }
+        assertEquals("Pair again (Settings)", link.state().getString("error"))
+    }
+
+    @Test
+    fun addressRefreshedByAgentId() {
+        pair()
+        resolved = { id -> if (id == "a1") "192.168.1.20" else null }
+        http.respond = { r -> if ("192.168.1.10" in r.url) throw IOException("unreachable") else HttpResult(200, snapshot) }
+        assertTrue(link.state().getBoolean("online"))
+        assertEquals(listOf("https://192.168.1.10:8771/state", "https://192.168.1.20:8771/state"), http.requests.map { it.url })
+        assertEquals("192.168.1.20", store.list().single().address)
+    }
+
+    @Test
+    fun noRetryWhenAddressUnchanged() {
+        pair()
+        resolved = { "192.168.1.10" }
+        http.thenOffline()
+        assertEquals("Desk is offline", link.state().getString("error"))
+        assertEquals(1, http.requests.size)
+    }
+
+    @Test
+    fun actionForwardsOnlyKnownFields() {
+        pair()
+        http.then(200, """{"ok":true}""").then(200, """{"ok":true}""")
+        val r = link.action(JSONObject().put("type", "volume").put("percent", 40).put("path", "C:\\x").put("id", 5).put("keys", "ctrl+alt+del"))
+        assertTrue(r.getBoolean("ok"))
+        val req = http.requests.single()
+        assertEquals("POST", req.method)
+        assertEquals("https://192.168.1.10:8771/action", req.url)
+        assertEquals("Bearer tok-a1", req.headers["Authorization"])
+        assertEquals(JSONObject().put("type", "volume").put("percent", 40).toString(), req.body)
+        link.action(JSONObject().put("type", "media").put("action", "next").put("percent", "40"))
+        assertEquals(JSONObject().put("type", "media").put("action", "next").toString(), http.requests[1].body)
+    }
+
+    @Test
+    fun actionWithoutPcOrOffline() {
+        assertEquals("Pair a computer in Settings", link.action(JSONObject().put("type", "media")).getString("error"))
+        pair()
+        http.thenOffline()
+        val r = link.action(JSONObject().put("type", "macro").put("id", "m1"))
+        assertFalse(r.getBoolean("ok"))
+        assertEquals("Desk is offline", r.getString("error"))
+    }
+
+    @Test
+    fun listShowsOnlineFromLastResult() {
+        pair()
+        pair("a2", "Laptop", "192.168.1.11")
+        val before = link.list()
+        assertEquals(2, before.length())
+        assertFalse(before.getJSONObject(0).getBoolean("online"))
+        assertTrue(http.requests.isEmpty())
+        http.then(200, snapshot)
+        link.state()
+        val after = link.list()
+        assertEquals(
+            JSONObject().put("id", "a1").put("name", "Desk").put("online", true).put("selected", true).toString(),
+            after.getJSONObject(0).toString(),
+        )
+        assertEquals(
+            JSONObject().put("id", "a2").put("name", "Laptop").put("online", false).put("selected", false).toString(),
+            after.getJSONObject(1).toString(),
+        )
+        link.select("a2")
+        assertTrue(link.list().getJSONObject(1).getBoolean("selected"))
+    }
+
+    @Test
+    fun coverAsDataUrl() {
+        pair()
+        http.respond = { r ->
+            if (r.url.endsWith("?v=ab12")) HttpResult(200, byteArrayOf(1, 2, 3, -1), "image/png; charset=binary") else HttpResult(404, "")
+        }
+        assertEquals("data:image/png;base64,AQID/w==", link.cover("ab12"))
+        assertEquals("Bearer tok-a1", http.requests[0].headers["Authorization"])
+        assertNull(link.cover("cd34"))
+        try { link.cover("../x"); fail("expected a bad version to be refused") } catch (e: IllegalArgumentException) {}
+        assertEquals(2, http.requests.size)
+    }
+}
