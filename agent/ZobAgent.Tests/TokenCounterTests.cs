@@ -66,6 +66,14 @@ public class TokenCounterTests : IDisposable
     }
 
     [Fact]
+    public void TokensLineAcrossReadChunks()
+    {
+        var big = Line("m1", now, 10).Replace("\"output_tokens\":0", "\"output_tokens\":0,\"pad\":\"" + new string('x', 1_500_000) + "\"");
+        Put("a.jsonl", big + "\n" + Line("m2", now, 20) + "\n");
+        Assert.Equal((30L, 30L), new TokenCounter(dir, () => now).Totals());
+    }
+
+    [Fact]
     public void TokensShrunkFileReread()
     {
         Put("a.jsonl", Line("m1", now, 10) + "\n" + Line("m2", now, 20) + "\n");
