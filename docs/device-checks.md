@@ -195,3 +195,17 @@ Liquid Glass look. Tablet with the debug build, editor open on the PC and paired
 7. [ ] Editor preview matches the tablet: same widgets, places, wallpaper and glass on the stage as on the tablet after Save.
 8. [ ] Glass sliders live on the stage: drag each of the eight sliders; the stage glass follows while dragging; a preset button sets all eight.
 9. [ ] Undo, Ctrl+S, Delete: move a widget and press Ctrl+Z (it goes back); Ctrl+S saves (status "Saved"); Delete removes the selected widget, and not while a field, switch or slider has focus.
+
+## M8
+
+Markets styles. Tablet with the debug build, editor open on the PC and paired; Markets with a few symbols (for example `AAPL, SPY, BTC-USD, MC.PA`).
+
+1. [ ] Each of the 8 styles (List, Focus, Tiles, Spotlight, Compare, Charts, Range, Ticker) at 4x4, 9x2 and 3x2: pick each in the editor and Save. Every style fills its cell, nothing is cut or overlaps, and the text is readable at two metres.
+2. [ ] Period Month on Compare: set Period to Month. The lines for all symbols start and end at the same x positions and are aligned with each other, and the labels say Month.
+3. [ ] Focus 1Y chip: tap 1D, 1W, 1M and 1Y; each chip redraws the chart and the change. With Wi-Fi off, 1Y shows "Unavailable"; Wi-Fi back on, it recovers by itself.
+4. [ ] Ticker smooth for 1 minute: the Ticker scrolls without stutter or jumps for a full minute, and the loop point is not visible.
+5. [ ] Reduce motion: turn on "Remove animations" in the Android settings (Developer options, animation scales off; or Accessibility where the device has it). Ticker and the other moving styles stop moving and show their static layout; turn it off and the motion is back.
+6. [ ] Editor picker stays responsive: open the Markets inspector in the editor with the 8 live thumbnails; the picker opens at once, scrolling and picking a style do not lag, and the stage follows the choice.
+7. [ ] Spotlight changes symbol every 5 s: it moves to the next symbol about every 5 seconds. Switch to another page, open the drawer or turn the screen off: it stops (no `http GET` line for the widget in `adb logcat -s sidepanel` and no visible change when you come back); it carries on when the page is shown again.
+8. [ ] A failing symbol: add a typo such as `NOPE123` to Markets. In every one of the 8 styles it shows "No data for NOPE123" (where the style shows that symbol at all), and the other symbols still show their values.
+9. [ ] Range labels: in Range, the low, now and high labels show on wide cells only (for example 9x2); on a narrow cell (for example 3x2) they are hidden and the bar alone remains.
