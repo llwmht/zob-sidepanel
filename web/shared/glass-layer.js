@@ -133,8 +133,8 @@ export function createGlassLayer(host, opts) {
     else redraw(cells);
   }
 
-  // The GPU may drop the context (driver reset, hours on): rebuild everything once it comes back.
-  const onLost = (e) => { e.preventDefault(); };
+  // The GPU may drop the context (driver reset, hours on): solid panes meanwhile, then rebuild everything.
+  const onLost = (e) => { e.preventDefault(); glass = null; applyMode(); };
   const onRestored = () => { start(); upload(); applyMode(); redraw(cells); };
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
