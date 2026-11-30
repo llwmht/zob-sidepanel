@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
@@ -23,12 +24,17 @@ fun parseHostPort(text: String): Pair<String, Int>? {
     return if (port in 1..65535) m.groupValues[1] to port else null
 }
 
+/** A PcLink burst may start only [BURST_GAP_MS] after the last one: a PC that is off must not keep mDNS on. */
+fun burstAllowed(lastBurst: Long?, now: Long) = lastBurst == null || now - lastBurst >= BURST_GAP_MS
+
+const val BURST_GAP_MS = 5 * 60 * 1000L
+
 /**
  * Finds PC agents on the LAN with NsdManager (`_zobsidepanel._tcp`). Runs while Settings is open ([start]/[stop])
  * or for a short [burst] asked by PcLink after a failed request. [resolve] only reads what was last seen.
  * All state lives on the main thread; NsdManager callbacks are posted there.
  */
-class PcDiscovery(context: Context) {
+class PcDiscovery(context: Context, private val now: () -> Long = SystemClock::elapsedRealtime) {
     private val nsd = context.applicationContext.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val multicast = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
         .createMulticastLock("sidepanel-mdns").apply { setReferenceCounted(false) }
@@ -40,6 +46,10 @@ class PcDiscovery(context: Context) {
     private var listener: NsdManager.DiscoveryListener? = null
     private var onFound: ((FoundPc) -> Unit)? = null
     private var bursting = false
+    private var lastBurst: Long? = null
+    private val burstEnd = Runnable { bursting = false; if (onFound == null) end() }
+    /** Bumped by each run, so a late resolve callback from an old run does not touch the new one. */
+    private var run = 0
     private val found = LinkedHashMap<String, FoundPc>() // this run, replayed to a Settings screen opened mid-burst
     private val queue = ArrayDeque<NsdServiceInfo>() // Android 7 resolves one service at a time
     private var resolving = false
@@ -59,18 +69,24 @@ class PcDiscovery(context: Context) {
         if (!bursting) end()
     }
 
-    /** Any thread, never blocks: about 10 s of discovery so the next poll finds a moved PC; ignored while running. */
+    /**
+     * Any thread, never blocks: about 10 s of discovery so the next poll finds a moved PC; ignored while running
+     * and within [BURST_GAP_MS] of the last burst.
+     */
     fun burst() {
         main.post {
-            if (listener != null) return@post
-            bursting = true
+            if (listener != null || !burstAllowed(lastBurst, now())) return@post
+            lastBurst = now()
             begin()
-            main.postDelayed({ bursting = false; if (onFound == null) end() }, BURST_MS)
+            if (listener == null) return@post // refused at once
+            bursting = true
+            main.postDelayed(burstEnd, BURST_MS)
         }
     }
 
     private fun begin() {
         if (listener != null) return
+        run++
         multicast.acquire() // many devices drop multicast without it
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {}
@@ -100,6 +116,9 @@ class PcDiscovery(context: Context) {
         listener = null
         queue.clear()
         found.clear()
+        resolving = false // a resolve NsdManager never answers must not block later runs
+        bursting = false
+        main.removeCallbacks(burstEnd)
         if (multicast.isHeld) multicast.release()
     }
 
@@ -108,9 +127,10 @@ class PcDiscovery(context: Context) {
         if (resolving) return
         val next = queue.removeFirstOrNull() ?: return
         resolving = true
+        val mine = run
         val l = object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                main.post { resolving = false; resolveNext() }
+                main.post { if (mine == run) { resolving = false; resolveNext() } }
             }
             override fun onServiceResolved(info: NsdServiceInfo) {
                 val address = (info.host as? Inet4Address)?.hostAddress
@@ -118,10 +138,12 @@ class PcDiscovery(context: Context) {
                 val id = txt["id"]?.let { String(it, Charsets.UTF_8) }?.takeIf { it.isNotBlank() }
                 val name = txt["name"]?.let { String(it, Charsets.UTF_8) }?.takeIf { it.isNotBlank() } ?: info.serviceName
                 main.post {
+                    // A late answer from an old run still updates the address (it is real), nothing else.
+                    if (address != null && id != null) addresses[id] = address to info.port
+                    if (mine != run) return@post
                     resolving = false
                     if (address != null) {
                         val pc = FoundPc(id, name, address, info.port)
-                        if (id != null) addresses[id] = address to info.port
                         found[id ?: "name:${info.serviceName}"] = pc
                         onFound?.invoke(pc)
                     }
