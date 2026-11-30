@@ -32,24 +32,25 @@ public sealed class LhmSource : IStatsSource, IDisposable
             ?? pc.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.GpuIntel);
         var mem = pc.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
 
-        var temp = cpu == null ? null : Val(cpu, SensorType.Temperature, "CPU Package");
-        var power = cpu == null ? null : Val(cpu, SensorType.Power, "CPU Package");
-        var used = mem == null ? null : Val(mem, SensorType.Data, "Memory Used");
-        var avail = mem == null ? null : Val(mem, SensorType.Data, "Memory Available");
+        var temp = cpu == null ? null : SafeVal(cpu, SensorType.Temperature, "CPU Package");
+        var power = cpu == null ? null : SafeVal(cpu, SensorType.Power, "CPU Package");
+        var used = mem == null ? null : SafeVal(mem, SensorType.Data, "Memory Used");
+        var avail = mem == null ? null : SafeVal(mem, SensorType.Data, "Memory Available");
         var (down, up) = Net();
         // LHM has no "driver missing" flag: elevated with no package temperature means PawnIO is absent.
         return new StatsReading(
-            cpu == null ? 0 : Val(cpu, SensorType.Load, "CPU Total") ?? 0,
+            cpu == null ? 0 : SafeVal(cpu, SensorType.Load, "CPU Total") ?? 0,
             temp, power is > 0 ? power : null,
             gpu?.Name,
-            gpu == null ? null : Val(gpu, SensorType.Load, "GPU Core"),
-            gpu == null ? null : Val(gpu, SensorType.Temperature, "GPU Core"),
+            gpu == null ? null : SafeVal(gpu, SensorType.Load, "GPU Core"),
+            gpu == null ? null : SafeVal(gpu, SensorType.Temperature, "GPU Core"),
             used ?? 0, (used ?? 0) + (avail ?? 0),
             admin && temp == null,
-            cpu == null ? null : Safe(() => Cores(cpu)), cpu == null ? null : Safe(() => Clock(cpu)),
+            cpu == null ? null : Safe(() => CoreLoads(Named(cpu, SensorType.Load))), cpu == null ? null : Safe(() => ClockGHz(Named(cpu, SensorType.Clock))),
             down, up, DisksWithRates());
     }
 
+    static float? SafeVal(IHardware h, SensorType type, string name) => Safe(() => Val(h, type, name));
     static T? Safe<T>(Func<T?> read) where T : class { try { return read(); } catch (Exception) { return null; } }
     static T? Safe<T>(Func<T?> read) where T : struct { try { return read(); } catch (Exception) { return null; } }
 
@@ -57,23 +58,27 @@ public sealed class LhmSource : IStatsSource, IDisposable
     static readonly Regex LoadName = new(@"^(?:CPU Core|P-Core|(E)-Core) #(\d+)(?: (Thread) #(\d+))?$");
     static readonly Regex ClockName = new(@"^(?:Core|P-Core|(E)-Core) #(\d+)$");
 
-    /// <summary>Per-thread loads on SMT CPUs ("... #n Thread #m"), else per-core loads, ordered by kind, core, thread.</summary>
-    static double[]? Cores(IHardware cpu)
+    static IEnumerable<(string, float?)> Named(IHardware h, SensorType type) =>
+        h.Sensors.Where(x => x.SensorType == type).Select(x => (x.Name, x.Value));
+
+    /// <summary>Load % per logical core: a core's thread sensors ("... #n Thread #m") when it has any, else its own
+    /// sensor, ordered by kind (P before E), core, thread. Null when no core sensor has a value.</summary>
+    public static double[]? CoreLoads(IEnumerable<(string Name, float? Value)> loadSensors)
     {
-        var loads = cpu.Sensors.Where(s => s.SensorType == SensorType.Load && s.Value != null)
-            .Select(s => (M: LoadName.Match(s.Name), Value: (double)s.Value!.Value)).Where(x => x.M.Success)
+        var cores = loadSensors.Where(x => x.Value != null)
+            .Select(x => (M: LoadName.Match(x.Name), Value: (double)x.Value!.Value)).Where(x => x.M.Success)
             .Select(x => (Kind: x.M.Groups[1].Success ? 1 : 0, Core: int.Parse(x.M.Groups[2].Value),
                 Threaded: x.M.Groups[3].Success, Thread: x.M.Groups[4].Success ? int.Parse(x.M.Groups[4].Value) : 0, x.Value))
-            .ToList();
-        var pick = loads.Any(x => x.Threaded) ? loads.Where(x => x.Threaded) : loads;
-        var cores = pick.OrderBy(x => x.Kind).ThenBy(x => x.Core).ThenBy(x => x.Thread).Select(x => x.Value).ToArray();
+            .GroupBy(x => (x.Kind, x.Core)).OrderBy(g => g.Key.Kind).ThenBy(g => g.Key.Core)
+            .SelectMany(g => g.Any(x => x.Threaded) ? g.Where(x => x.Threaded).OrderBy(x => x.Thread) : g.Take(1))
+            .Select(x => x.Value).ToArray();
         return cores.Length == 0 ? null : cores;
     }
 
-    static double? Clock(IHardware cpu)
+    /// <summary>Average of the per-core clock sensors, MHz to GHz; null when there are none.</summary>
+    public static double? ClockGHz(IEnumerable<(string Name, float? Value)> clockSensors)
     {
-        var mhz = cpu.Sensors.Where(s => s.SensorType == SensorType.Clock && s.Value != null && ClockName.IsMatch(s.Name))
-            .Select(s => (double)s.Value!.Value).ToList();
+        var mhz = clockSensors.Where(x => x.Value != null && ClockName.IsMatch(x.Name)).Select(x => (double)x.Value!.Value).ToList();
         return mhz.Count == 0 ? null : mhz.Average() / 1000;
     }
 
@@ -115,8 +120,8 @@ public sealed class LhmSource : IStatsSource, IDisposable
         {
             var h = d.Label == null ? null : storage.FirstOrDefault(s => s.Name.Contains(d.Label, StringComparison.OrdinalIgnoreCase));
             if (h == null) return d;
-            var read = Safe(() => Val(h, SensorType.Throughput, "Read Rate"));
-            var write = Safe(() => Val(h, SensorType.Throughput, "Write Rate"));
+            var read = SafeVal(h, SensorType.Throughput, "Read Rate");
+            var write = SafeVal(h, SensorType.Throughput, "Write Rate");
             return read == null && write == null ? d : d with { RateMBs = ((read ?? 0) + (write ?? 0)) / 1e6 };
         }).ToList();
     }
