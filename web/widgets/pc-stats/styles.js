@@ -1,5 +1,5 @@
 // The 9 PC stats styles, ported from protos/liquid-glass/pc-stats.html. Each one takes the pc.state stats,
-// the body box {w, h, u} (px, u = 1vmin) and the view {cpuWarn, gpuWarn, name}, and returns an HTML string
+// the body box {w, h, u} (px, u = 1vmin) and the view {cpuWarn, gpuWarn, name, idPrefix}, and returns an HTML string
 // plus chart callbacks: every <div class="mk-chart" data-c="i"> is filled by the widget with
 // <svg viewBox="0 0 w h">${charts[i](w, h)}</svg>, as in Markets.
 import { esc, smooth, linePath, cells } from '../draw.js';
@@ -36,13 +36,14 @@ const usedOf = (m) => (num(m.used) ? r1(m.used) : '—');
 const valOf = (m) => (m.mem ? (num(m.used) ? formatGB(m.used) : '—') : deg(m));
 const sub = (m) => (m.mem ? `${usedOf(m)} of ${num(m.total) ? formatGB(m.total) : '—'}` : m.pct === null ? '—' : `${m.pct}% load`);
 // Drive sizes: "312 GB", and TB with one decimal from 1000 GB ("2.8 TB", "1 TB").
-const gb = (v) => (!num(v) ? '—' : v >= 1000 ? r1(v / 1000) + ' TB' : Math.round(v) + ' GB');
+const gb = (v) => (!num(v) ? '—' : Math.round(v) >= 1000 ? r1(v / 1000) + ' TB' : Math.round(v) + ' GB');
 
-// Cell size in grid units plus a chart registry; id() gives gradient ids unique within one render.
-function setup(box, name) {
+// Cell size in grid units plus a chart registry; id() gives gradient ids unique within one render, and
+// view.idPrefix keeps them unique between widgets on the same page.
+function setup(box, name, view) {
   const charts = [];
   let n = 0;
-  const id = () => `pcs-${name}-${n++}`;
+  const id = () => `${view.idPrefix || ''}pcs-${name}-${n++}`;
   const chart = (fn, style = '') => {
     const cid = id();
     charts.push((w, h) => fn(w, h, cid));
@@ -103,28 +104,28 @@ const title = (gh, view) => (gh >= 3 ? `<div class="w-title" style="margin-botto
 export const STYLES = {
   // A dial per part and, when tall, its caption and its own 5-minute line. Strip: caption and line beside.
   gauges(stats, box, view) {
-    const c = setup(box, 'gauges'), { gw, gh, w, h, u } = c, M = parts(stats, view);
+    const c = setup(box, 'gauges', view), { gw, gh, w, h, u } = c, M = parts(stats, view);
     if (gh <= 2 && gw >= 5) {
       const size = Math.max(1, Math.min(h * 0.92, w / 3 * 0.45));
       return { html: `<div class="pcs-strip">${M.map((m) => `<div class="mk-row" style="gap:1.6vmin">${gaugeEl(c, m, size)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-self:stretch;justify-content:center">
-        <div class="w-muted mk-ell" style="font-size:2vmin;font-weight:600">${sub(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:45%;margin-top:.6vmin', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
+        <div class="w-muted mk-ell ${hot(m)}" style="font-size:2vmin;font-weight:600">${sub(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:45%;margin-top:.6vmin', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
     }
     if (gw <= 3 && gh >= 4) { // tall: dials stacked, caption and line beside
       const size = Math.max(1, Math.min(w * 0.46, (h - 4 * u) / 3 * 0.92));
       return { html: `${title(gh, view)}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around">${M.map((m) => `<div class="mk-row">${gaugeEl(c, m, size)}
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;height:${size}px;justify-content:center"><div class="w-tertiary mk-ell" style="font-size:2vmin">${m.mem ? valOf(m) : pctOf(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:50%', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;height:${size}px;justify-content:center"><div class="w-tertiary mk-ell ${hot(m)}" style="font-size:2vmin">${m.mem ? valOf(m) : pctOf(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:50%', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
     }
     const n = gw <= 2 ? 1 : 3, lines = gh >= 4;
     const avail = h - (gh >= 3 ? 4 * u : 0) - (lines ? 12 * u : 0);
     const size = Math.max(1, Math.min(avail * 0.96, w / n * 0.86));
     return { html: `${title(gh, view)}<div style="flex:1;display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:2vmin;min-height:0">${M.slice(0, n).map((m) => `<div style="display:flex;flex-direction:column;align-items:center;min-width:0">
       <div style="flex:1;display:flex;align-items:center">${gaugeEl(c, m, size)}</div>
-      ${lines ? `<div class="w-muted" style="font-size:2vmin;font-weight:600;margin-top:.4vmin">${sub(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;width:100%;height:7vmin;margin-top:.6vmin', dot: 2 })}` : ''}</div>`).join('')}</div>`, charts: c.charts };
+      ${lines ? `<div class="w-muted ${hot(m)}" style="font-size:2vmin;font-weight:600;margin-top:.4vmin">${sub(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;width:100%;height:7vmin;margin-top:.6vmin', dot: 2 })}` : ''}</div>`).join('')}</div>`, charts: c.charts };
   },
 
   // One row per part: its value on the left, its 5-minute area on the right, each on its own scale.
   chart(stats, box, view) {
-    const c = setup(box, 'chart'), { gw, gh, h, u } = c, M = parts(stats, view);
+    const c = setup(box, 'chart', view), { gw, gh, h, u } = c, M = parts(stats, view);
     const val = (m, fs) => {
       const v = m.mem ? m.pct : m.temp === null ? null : Math.round(m.temp);
       return `<b class="${hot(m)}" style="font-size:${fs}vmin;font-weight:300;letter-spacing:-.02em;line-height:1">${v === null ? '—' : v + unit(m.mem ? '%' : '°C')}</b>`;
@@ -139,13 +140,13 @@ export const STYLES = {
     const labW = gw >= 6 ? 20 : gw >= 4 ? 15 : 12;
     const head = gh >= 3 ? `<div class="mk-row" style="margin-bottom:.6vmin"><span class="w-title mk-ell">${esc(view.name || '')}</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin">last 5 min</span></div>` : '';
     return { html: `${head}<div style="flex:1;display:grid;grid-template-rows:repeat(${rows.length},minmax(0,1fr));gap:1vmin;min-height:0">${rows.map((m, i) => `<div style="display:grid;grid-template-columns:${labW}vmin minmax(0,1fr);gap:1.6vmin;min-height:0;border-top:${i ? 1 : 0}px solid rgba(255,255,255,.08);padding-top:${i ? 0.8 : 0}vmin">
-        <div style="display:flex;flex-direction:column;justify-content:center;min-width:0"><span class="w-muted" style="font-size:2vmin;font-weight:600">${gw >= 4 ? m.k : m.s}</span>${val(m, fs)}${rh > 9 * u ? `<span class="w-tertiary mk-ell" style="font-size:2vmin">${span(m)}</span>` : ''}</div>
+        <div style="display:flex;flex-direction:column;justify-content:center;min-width:0"><span class="w-muted" style="font-size:2vmin;font-weight:600">${gw >= 4 ? m.k : m.s}</span>${val(m, fs)}${rh > 9 * u ? `<span class="w-tertiary mk-ell ${hot(m)}" style="font-size:2vmin">${span(m)}</span>` : ''}</div>
         <div style="display:flex;flex-direction:column;min-height:0">${spark(c, m, { temp: !m.mem, area: 0.4, width: 2.2 })}</div></div>`).join('')}</div>`, charts: c.charts };
   },
 
   // A segmented bar per part for its load (memory: used), the temperature as a tag, a 5-minute line when roomy.
   meters(stats, box, view) {
-    const c = setup(box, 'meters'), { gw, gh, w, h, u } = c, M = parts(stats, view);
+    const c = setup(box, 'meters', view), { gw, gh, w, h, u } = c, M = parts(stats, view);
     const meter = (m, o) => {
       const n = clamp(Math.floor(o.w / (2.4 * u)), 8, 24), on = m.pct === null ? 0 : clamp(Math.round(m.pct / 100 * n), 1, n);
       const tag = !m.mem && o.w >= 14 * u ? `<span style="font-size:2vmin;font-weight:600;padding:.1vmin .8vmin;border-radius:99px;background:${m.hot ? 'rgba(255,69,58,.25)' : 'rgba(255,255,255,.1)'};color:${m.hot ? '#ff6961' : 'var(--label-2)'}">${deg(m)}</span>` : '';
@@ -162,21 +163,21 @@ export const STYLES = {
 
   // CPU load, GPU load and memory used as nested rings, as big as the cell allows, numbers beside or below.
   rings(stats, box, view) {
-    const c = setup(box, 'rings'), { gw, gh, w, h, u } = c, M = parts(stats, view), side = w / h >= 1.35;
+    const c = setup(box, 'rings', view), { gw, gh, w, h, u } = c, M = parts(stats, view), side = w / h >= 1.35;
     const legRows = !side && gh >= 4 && h - w > 6 * u;
     const legMin = (gw >= 6 ? 34 : 17) * u, gapPx = (gw >= 6 ? 4 : 2) * u; // room the numbers need beside the rings
     const size = Math.max(1, side ? Math.max(h * 0.55, Math.min(h, w * 0.52, w - legMin - gapPx)) : Math.min(w, h - (legRows ? 10.5 * u : 0)));
     const fs = side ? clamp(Math.min(h / u / 3 * 0.5, (w - size) / u * 0.12), 2.2, 4) : 2.6;
     const leg = `<div style="display:flex;flex-direction:column;justify-content:center;gap:${side ? 1.2 : 0.4}vmin;min-width:0;flex:1">${M.map((m) => `<div class="mk-row" style="gap:1vmin">
       <i style="width:1.2vmin;height:1.2vmin;border-radius:50%;background:${m.col};flex:none"></i><span class="w-muted" style="font-size:2vmin;font-weight:600">${w < 40 * u ? m.s : m.k}</span><span class="mk-fill"></span>
-      <b class="${hot(m)}" style="font-size:${fs}vmin;font-weight:400">${pctOf(m)}</b>${side && gw >= 6 ? `<span class="w-tertiary" style="font-size:2vmin;width:9vmin;text-align:right">${valOf(m)}</span>` : ''}</div>`).join('')}</div>`;
+      <b class="${hot(m)}" style="font-size:${fs}vmin;font-weight:400">${pctOf(m)}</b>${side && gw >= 6 ? `<span class="w-tertiary ${hot(m)}" style="font-size:2vmin;width:9vmin;text-align:right">${valOf(m)}</span>` : ''}</div>`).join('')}</div>`;
     if (side) return { html: `<div class="mk-row" style="flex:1;gap:${gw >= 6 ? 4 : 2}vmin">${ringsSvg(M, size)}${leg}</div>`, charts: c.charts };
     return { html: `<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${ringsSvg(M, size)}</div>${legRows ? leg : ''}`, charts: c.charts };
   },
 
   // The same rings filling the cell, nothing else. A wide strip gets one ring per part with its name and % inside.
   ringsOnly(stats, box, view) {
-    const c = setup(box, 'ringsOnly'), { w, h, u } = c, M = parts(stats, view);
+    const c = setup(box, 'ringsOnly', view), { w, h, u } = c, M = parts(stats, view);
     if (w / h >= 2.4) {
       const sz = Math.max(1, Math.min(h, w / 3 * 0.85));
       return { html: `<div class="mk-row" style="flex:1;justify-content:space-around">${M.map((m) => `<div style="position:relative;flex:none">${ringsSvg([m], sz, 0.14)}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1">
@@ -187,14 +188,14 @@ export const STYLES = {
 
   // Each part's load over the last 5 minutes as columns, like an activity monitor.
   history(stats, box, view) {
-    const c = setup(box, 'history'), { gh, w, h, u } = c, M = parts(stats, view), side = gh <= 2 || w / h >= 2.2;
+    const c = setup(box, 'history', view), { gh, w, h, u } = c, M = parts(stats, view), side = gh <= 2 || w / h >= 2.2;
     const lane = (m, lw) => {
       const n = clamp(Math.floor(lw / (1.1 * u)), 8, 60), src = m.loadH;
       const vals = src.length ? Array.from({ length: n }, (_, i) => clamp(src[Math.floor(i * src.length / n)], 0, 100)) : [];
       const head = lw < 14 * u // narrow lane: name over the value
         ? `<div style="margin-bottom:.4vmin;line-height:1.15"><div class="w-muted" style="font-size:2vmin;font-weight:600">${m.s}</div><b class="${hot(m)}" style="font-size:2.2vmin;font-weight:600">${pctOf(m)}</b></div>`
         : `<div class="mk-row" style="margin-bottom:.4vmin;gap:1vmin"><span class="w-muted" style="font-size:2vmin;font-weight:600">${lw < 18 * u ? m.s : m.k}</span><span class="mk-fill"></span>
-        <b class="${hot(m)}" style="font-size:2.2vmin;font-weight:600">${pctOf(m)}</b>${lw > 26 * u && !m.mem ? `<span class="w-tertiary" style="font-size:2vmin">${deg(m)}</span>` : ''}</div>`;
+        <b class="${hot(m)}" style="font-size:2.2vmin;font-weight:600">${pctOf(m)}</b>${lw > 26 * u && !m.mem ? `<span class="w-tertiary ${hot(m)}" style="font-size:2vmin">${deg(m)}</span>` : ''}</div>`;
       return `<div class="pcs-hl">${head}<div class="pcs-cols">${vals.map((v) => `<i style="height:${Math.max(3, v)}%;background:${m.col};opacity:${(0.35 + 0.65 * v / 100).toFixed(2)}"></i>`).join('')}</div></div>`;
     };
     const head = gh >= 3 ? '<div class="mk-row" style="margin-bottom:.6vmin"><span class="w-title">Load</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin">last 5 min</span></div>' : '';
@@ -203,7 +204,7 @@ export const STYLES = {
 
   // One square per logical core, brighter the busier it is; total load, temperature and clock in the header.
   cores(stats, box, view) {
-    const c = setup(box, 'cores'), { gw, gh, w, h, u } = c, cpu = stats.cpu || {}, cores = cpu.cores;
+    const c = setup(box, 'cores', view), { gw, gh, w, h, u } = c, cpu = stats.cpu || {}, cores = cpu.cores;
     if (!Array.isArray(cores) || !cores.length) return { html: NEWER, charts: c.charts };
     const n = cores.length, strip = gh <= 2 && gw >= 5, M = parts(stats, view);
     const headH = strip ? 0 : gh >= 2 ? 4.4 * u : 0, H = h - headH, side = strip ? Math.min(30 * u, w * 0.3) : 0, W = w - side;
@@ -218,20 +219,20 @@ export const STYLES = {
       return `<div class="pcs-core" style="border-radius:${clamp(sq * 0.18, 2, 14)}px;background:rgba(255,159,10,${(0.1 + 0.9 * v / 100).toFixed(2)});font-size:${clamp(sq / u * 0.32, 2, 3)}vmin;color:${v > 55 ? '#000' : 'var(--label-2)'}">${pct ? Math.round(v) : ''}</div>`;
     }).join('')}</div>`;
     const load = num(cpu.load) ? Math.round(cpu.load) : null, ghz = num(cpu.clockGHz) ? ` · ${r1(cpu.clockGHz)} GHz` : '';
-    const loadTxt = load === null ? '—' : load + '%';
+    const loadTxt = load === null ? '—' : load + '%', degTxt = `<span class="${hot(M[0])}">${deg(M[0])}</span>`;
     if (strip) {
       return { html: `<div class="mk-row" style="flex:1;gap:2vmin;align-items:stretch"><div style="width:${side}px;flex:none;display:flex;flex-direction:column;justify-content:center">
-      <span class="w-title">CPU · ${n} cores</span><b style="font-size:4.4vmin;font-weight:300">${load === null ? '—' : load + unit('%', 0.5)}</b><span class="w-tertiary" style="font-size:2vmin">${deg(M[0])}${ghz}</span></div>${grid}</div>`, charts: c.charts };
+      <span class="w-title">CPU · ${n} cores</span><b style="font-size:4.4vmin;font-weight:300">${load === null ? '—' : load + unit('%', 0.5)}</b><span class="w-tertiary" style="font-size:2vmin">${degTxt}${ghz}</span></div>${grid}</div>`, charts: c.charts };
     }
     const head = gw >= 4
-      ? `<span class="w-title">CPU · ${n} cores</span><span class="mk-fill"></span><span class="w-muted" style="font-size:2vmin;font-weight:600">${loadTxt} · ${deg(M[0])}${ghz}</span>`
+      ? `<span class="w-title">CPU · ${n} cores</span><span class="mk-fill"></span><span class="w-muted" style="font-size:2vmin;font-weight:600">${loadTxt} · ${degTxt}${ghz}</span>`
       : `<span class="w-title">CPU</span><span class="mk-fill"></span><span class="w-muted" style="font-size:2vmin;font-weight:600">${loadTxt}</span>`;
     return { html: `${headH ? `<div class="mk-row" style="margin-bottom:.8vmin">${head}</div>` : ''}${grid}`, charts: c.charts };
   },
 
   // Download above the line, upload below, each on its own scale.
-  network(stats, box) {
-    const c = setup(box, 'network'), { gw, gh } = c, net = stats.net, hist = stats.history || {};
+  network(stats, box, view) {
+    const c = setup(box, 'network', view), { gw, gh } = c, net = stats.net, hist = stats.history || {};
     if (!net) return { html: NEWER, charts: c.charts };
     const mb = (v) => (num(v) ? v.toFixed(1) : '—');
     const fig = (fs) => `<div style="display:flex;flex-direction:column;gap:.4vmin;flex:none"><div><span style="color:${COL.down};font-size:${fs * 0.6}vmin">↓</span> <b style="font-size:${fs}vmin;font-weight:300">${mb(net.down)}</b> <small class="w-muted" style="font-size:2vmin">MB/s</small></div>
@@ -255,8 +256,8 @@ export const STYLES = {
   },
 
   // A bar per drive for the space used, the free space in words, size and activity when roomy.
-  disks(stats, box) {
-    const c = setup(box, 'disks'), { gw, gh, h, u } = c, disks = stats.disks;
+  disks(stats, box, view) {
+    const c = setup(box, 'disks', view), { gw, gh, h, u } = c, disks = stats.disks;
     if (!Array.isArray(disks)) return { html: NEWER, charts: c.charts };
     if (!disks.length) return { html: '<div class="pcs-message w-muted">No drives</div>', charts: c.charts };
     const strip = gh <= 2 && gw >= 5;
@@ -267,7 +268,7 @@ export const STYLES = {
       const act = !num(rate) ? '' : rate > 0 ? `<i style="display:inline-block;width:1vmin;height:1vmin;border-radius:50%;background:${COL.gpu};margin-right:.6vmin"></i>${r1(rate)} MB/s` : 'idle';
       return `<div style="display:flex;flex-direction:column;justify-content:center;min-width:0;gap:.6vmin">
         <div class="mk-row" style="gap:1vmin"><b style="font-size:${o.fs}vmin;font-weight:600">${esc(d.name || '')}</b>${o.name && d.label ? `<span class="w-tertiary mk-ell" style="font-size:2vmin">${esc(d.label)}</span>` : ''}<span class="mk-fill"></span>
-          <span class="w-muted" style="font-size:2vmin;font-weight:600;white-space:nowrap">${gb(size - used)} free</span></div>
+          <span class="w-muted" style="font-size:2vmin;font-weight:600;white-space:nowrap">${gb(Math.max(0, size - used))} free</span></div>
         <div style="height:${o.barH}vmin;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i style="display:block;height:100%;width:${(f * 100).toFixed(1)}%;border-radius:99px;background:linear-gradient(90deg,${col}88,${col})"></i></div>
         ${o.act ? `<div class="mk-row"><span class="w-tertiary" style="font-size:2vmin">${gb(used)} of ${gb(size)}</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin">${act}</span></div>` : ''}</div>`;
     };

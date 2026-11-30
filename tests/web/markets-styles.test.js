@@ -177,3 +177,17 @@ test('rangeLabels: low/now/high only when a column is about 6 cells wide; the % 
   assert.match(wide, /mk-rg-l/);
   assert.match(wide, /minmax\(0,1fr\) auto/);
 });
+
+test('idPrefix: two widgets rendering the same style share no gradient id', () => {
+  const all = (out) => out.html + out.charts.map((c) => c(200, 80)).join('');
+  const ids = (txt) => new Set([...txt.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  let seen = 0;
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
+    const a = all(STYLES[s](QUOTES, boxFor(gw, gh), { ...VIEW, idPrefix: 'a-' })), ia = ids(a);
+    const ib = ids(all(STYLES[s](QUOTES, boxFor(gw, gh), { ...VIEW, idPrefix: 'b-' })));
+    seen += ia.size;
+    for (const id of ia) assert.ok(!ib.has(id), `${s} ${gw}x${gh}: ${id}`);
+    for (const [, ref] of a.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ia.has(ref), `${s} ${gw}x${gh}: url(#${ref})`);
+  }
+  assert.ok(seen > 0);
+});

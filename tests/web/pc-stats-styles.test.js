@@ -80,6 +80,26 @@ test('hotTurnsRed: a CPU at or above its warning is red, below it is not', async
   assert.ok(STYLES.gauges({ ...s, cpu: { ...s.cpu, tempC: 90 } }, boxFor(4, 4), VIEW).html.includes('#ff453a'));
   assert.ok(!STYLES.gauges(s, boxFor(4, 4), VIEW).html.includes('#ff453a'));
   assert.ok(STYLES.gauges(s, boxFor(4, 4), { ...VIEW, cpuWarn: 50 }).html.includes('#ff453a'), 'follows the setting');
+  // The temperature text itself, where Cores and History show it.
+  const hotDeg = /class="[^"]*pcs-hot[^"]*"[^>]*>90°/;
+  const hotCpu = { ...s, cpu: { ...s.cpu, tempC: 90 } };
+  for (const st of ['cores', 'history']) {
+    assert.match(STYLES[st](hotCpu, boxFor(8, 4), VIEW).html, hotDeg, st);
+    assert.doesNotMatch(STYLES[st](hotCpu, boxFor(8, 4), { ...VIEW, cpuWarn: 95 }).html, /pcs-hot/, st + ' below');
+  }
+});
+
+test('idPrefix: two widgets rendering the same style share no gradient id', async () => {
+  const s = await sample();
+  const ids = (out) => new Set([...all(out).matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  for (const st of STYLE_NAMES) for (const [gw, gh] of SIZES) {
+    const a = all(STYLES[st](s, boxFor(gw, gh), { ...VIEW, idPrefix: 'a-' })), b = ids(STYLES[st](s, boxFor(gw, gh), { ...VIEW, idPrefix: 'b-' }));
+    const ia = new Set([...a.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+    for (const id of ia) assert.ok(!b.has(id), `${st} ${gw}x${gh}: ${id}`);
+    for (const [, ref] of a.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ia.has(ref), `${st} ${gw}x${gh}: url(#${ref})`);
+  }
+  assert.ok(ids(STYLES.gauges(s, boxFor(4, 4), { ...VIEW, idPrefix: 'a-' })).size > 0);
+  assert.ok(ids(STYLES.network(s, boxFor(8, 4), { ...VIEW, idPrefix: 'a-' })).size > 0);
 });
 
 test('diskColors: orange above 75 %, red above 90 %; free space in GB or TB', async () => {
@@ -91,6 +111,9 @@ test('diskColors: orange above 75 %, red above 90 %; free space in GB or TB', as
   assert.ok(sm.includes('312 GB free'), 'C: 1000 - 688');
   assert.ok(sm.includes('2.8 TB free'), 'E: 4000 - 1200');
   assert.ok(STYLES.disks({ ...s, disks: [{ ...disks[0], usedGB: 0 }] }, boxFor(4, 4), VIEW).html.includes('1 TB free'), 'drops .0');
+  const free = (sizeGB, usedGB) => STYLES.disks({ ...s, disks: [{ name: 'C:', label: 'A', sizeGB, usedGB, rateMBs: 0 }] }, boxFor(4, 4), VIEW).html;
+  assert.ok(free(1000, 0.4).includes('1 TB free'), '999.6 GB rounds to 1 TB');
+  assert.ok(free(100, 120).includes('0 GB free'), 'never negative');
 });
 
 test('diskActivity: a rate shows MB/s, 0 shows idle, null shows nothing', async () => {

@@ -8,6 +8,7 @@ const CHECK_MS = 5000;
 const CHIP_ERROR_MS = 3000;
 const MAX_SYMBOLS = 20;
 const PERIODS = ['1d', '5d', '1mo', '1y'];
+let mounted = 0; // gives each widget its own gradient ids
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -28,7 +29,7 @@ export function mount(cell, ctx) {
   if (symbols.length === 0) { message('Add symbols in the editor'); return () => {}; }
   if (symbols.length > MAX_SYMBOLS) { message('At most ' + MAX_SYMBOLS + ' symbols'); return () => {}; }
 
-  const view = { period, tick: 0, focus: 0, chipPeriod: null, chipError: false, reduceMotion: false };
+  const view = { period, tick: 0, focus: 0, chipPeriod: null, chipError: false, reduceMotion: false, idPrefix: 'mk' + mounted++ + '-' };
   const body = el('div');
   body.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;min-width:0';
   const failedLine = el('div', 'mk-failed w-tertiary');
