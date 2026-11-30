@@ -27,12 +27,13 @@ export function mount(cell, ctx) {
       const b = await ctx.bridge.call('battery');
       const low = !b.charging && b.level <= 20;
       pct.textContent = b.level + '%';
-      fill.setAttribute('stroke-dasharray', Math.max(0, Math.min(100, b.level)) + ' 100');
+      // A style, not the attribute: the stylesheet's 0 100 would win over an attribute.
+      fill.style.strokeDasharray = Math.max(0, Math.min(100, b.level)) + ' 100';
       wrap.classList.toggle('w-warn', low);
       state.textContent = b.charging ? 'Charging' : low ? 'On battery · low' : 'On battery';
     } catch (e) {
       pct.textContent = '';
-      fill.setAttribute('stroke-dasharray', '0 100');
+      fill.style.strokeDasharray = '0 100';
       state.textContent = 'Battery unavailable';
     }
   };

@@ -89,9 +89,9 @@ export function createGlassLayer(host, opts) {
       const dpr = win.devicePixelRatio || 1;
       return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed, doc);
     };
-    // An image without a stored file falls back to the default generated wallpaper.
+    // An image without a stored file falls back to the last generated wallpaper (name and seed are kept).
     const pending = wp.kind === 'image'
-      ? loadImage().then((img) => img || generate('strands', 7))
+      ? loadImage().then((img) => img || generate(wp.name, wp.seed))
       : Promise.resolve().then(() => generate(wp.name, wp.seed));
     return pending.then((w) => {
       if (destroyed || key !== wallKey) return;

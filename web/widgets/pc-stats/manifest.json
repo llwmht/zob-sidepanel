@@ -3,7 +3,7 @@
   "description": "CPU, GPU and memory load on your PC",
   "defaultSize": { "w": 4, "h": 4 },
   "settings": {
-    "cpuTempWarn": { "type": "number", "default": 85, "label": "CPU warning (°C)" },
-    "gpuTempWarn": { "type": "number", "default": 80, "label": "GPU warning (°C)" }
+    "cpuTempWarn": { "type": "number", "default": 85, "label": "CPU warning", "unit": "°C" },
+    "gpuTempWarn": { "type": "number", "default": 80, "label": "GPU warning", "unit": "°C" }
   }
 }

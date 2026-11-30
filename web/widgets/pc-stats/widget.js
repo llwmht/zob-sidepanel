@@ -73,7 +73,7 @@ export function mount(cell, ctx) {
   const paint = (t, temp, warn, load) => {
     setValue(t, formatTemp(temp));
     t.main.className = 'pcs-main w-big w-strong pcs-' + level(temp, warn);
-    t.sub.textContent = typeof load === 'number' ? Math.round(load) + ' %' : '';
+    t.sub.textContent = typeof load === 'number' ? Math.round(load) + '%' : '';
   };
 
   const render = (state) => {
@@ -108,7 +108,7 @@ export function mount(cell, ctx) {
         // Editor preview in a desktop browser: no app, so a placeholder.
         stop();
         root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'PC stats (shows on the device)'));
+        root.appendChild(el('div', 'w-muted', 'PC Stats shows on the tablet'));
         return;
       }
       render({ online: false, error: 'PC unavailable' });

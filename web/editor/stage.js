@@ -36,6 +36,7 @@ export function createStage(ed, wrap) {
 
   let frame = null;
   let renderedKey = '';
+  let dragging = false;
 
   // The iframe keeps the tablet's own viewport (so vmin and px match it) and is scaled to fit.
   function fit() {
@@ -56,7 +57,8 @@ export function createStage(ed, wrap) {
   iframe.addEventListener('load', () => { frame = iframe.contentWindow.frame; renderedKey = ''; draw(); });
 
   // Widgets mount again only when the page changes; a look change (Glass sliders) only redraws the glass.
-  const pageKey = () => JSON.stringify([ed.currentPage(), state.layout.pages.length, state.page]);
+  // The page's duration is left out: a Shown-for edit does not remount the widgets.
+  const pageKey = () => JSON.stringify([ed.currentPage().widgets, state.layout.pages.length, state.page]);
 
   function draw() {
     drawFrame();
@@ -112,6 +114,7 @@ export function createStage(ed, wrap) {
       e.preventDefault();
       ed.select(id);
       el.setPointerCapture(e.pointerId);
+      dragging = true;
       const r = screen.getBoundingClientRect();
       const vm = Math.min(r.width, r.height) / 100;
       const trackX = (r.width - 2 * PAD * vm + GAP * vm) / GRID.cols;
@@ -138,6 +141,7 @@ export function createStage(ed, wrap) {
         el.removeEventListener('pointermove', onMove);
         for (const t of ends) el.removeEventListener(t, onUp);
         screen.classList.remove('dragging');
+        dragging = false;
         if (!changed) return;
         renderedKey = pageKey(); // the frame already shows the new place: no remount
         ed.refresh();
@@ -149,5 +153,5 @@ export function createStage(ed, wrap) {
 
   const reloadWallpaper = () => { if (frame) frame.reloadWallpaper(); };
 
-  return { draw, drawFrame, drawOverlay, markSelected, reloadWallpaper };
+  return { draw, drawFrame, drawOverlay, markSelected, reloadWallpaper, dragging: () => dragging };
 }

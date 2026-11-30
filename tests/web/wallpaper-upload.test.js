@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverSize, sendWallpaper, uploadSize, MAX_WALLPAPER } from '../../web/editor/wallpaper-upload.js';
+import { coverSize, sendWallpaper, uploadSize, encodeToFit, MAX_WALLPAPER } from '../../web/editor/wallpaper-upload.js';
 
 test('coverSizeFillsScreen', () => {
   for (const [iw, ih] of [[4000, 3000], [800, 1600], [1920, 1200], [300, 100]]) {
@@ -50,4 +50,26 @@ test('uploadSizeUsesDensity', () => {
   assert.deepEqual(uploadSize({ width: 960, height: 600, density: 2 }), { width: 1920, height: 1200 });
   assert.deepEqual(uploadSize({ width: 1280, height: 800, density: 1.5 }), { width: 1920, height: 1200 });
   assert.deepEqual(uploadSize({ width: 1920, height: 1200 }), { width: 1920, height: 1200 }, 'no density: as is');
+});
+
+test('aBusyPhotoIsEncodedAgainAtLowerQuality', async () => {
+  const tried = [];
+  // 0.92 → 4 MiB, 0.85 → 3.2 MiB, 0.75 → 2.5 MiB
+  const sizes = { 0.92: 4 << 20, 0.85: 3.2 * (1 << 20), 0.75: 2.5 * (1 << 20) };
+  const encode = (q) => { tried.push(q); return Promise.resolve({ size: sizes[q] }); };
+  assert.equal((await encodeToFit(encode)).size, sizes[0.75]);
+  assert.deepEqual(tried, [0.92, 0.85, 0.75]);
+});
+
+test('aPhotoThatFitsIsEncodedOnce', async () => {
+  const tried = [];
+  const b = await encodeToFit((q) => { tried.push(q); return Promise.resolve({ size: 1000 }); });
+  assert.equal(b.size, 1000);
+  assert.deepEqual(tried, [0.92]);
+});
+
+test('noFitGivesTheLastTryAndNoBlobGivesNull', async () => {
+  const big = await encodeToFit(() => Promise.resolve({ size: MAX_WALLPAPER + 1 }));
+  assert.equal(big.size, MAX_WALLPAPER + 1);
+  assert.equal(await encodeToFit(() => Promise.resolve(null)), null);
 });

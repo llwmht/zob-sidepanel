@@ -48,7 +48,7 @@ Anti-goals (a failure even if it works)
 - Reference device: Shield Tablet K1, Android 7.0, 1920×1200, 2 GB RAM, system WebView = Chrome 101.
   The owner tests on this device over adb; there is no other test hardware.
 - Android 7 has no system dark mode and its WebView is whatever Chrome the user has. The app checks
-  the WebView version at startup and shows a clear message below the minimum (Chromium 80).
+  the WebView version at startup and shows a clear message below the minimum (Chromium 88, since M7).
 - Widget code targets ES2019 with no build step, so it runs on old WebViews and can be read on GitHub.
 - Everything is in English: UI, code, comments, commits, docs.
 - Commits are authored by the owner (Thomas Weill). No AI attribution lines in commits or PRs.
@@ -226,7 +226,7 @@ prices), community widget folder.
 
 ## 10. Risks
 
-- **Old WebViews.** A device stuck below Chromium 80 cannot run the panel. Mitigation: version check
+- **Old WebViews.** A device stuck below Chromium 88 cannot run the panel. Mitigation: version check
   with a plain explanation; keep widget code conservative.
 - **Embedding web pages.** Sites that forbid framing will not show in the Web page widget. The owner's
   dashboard allows it (checked 2026-11-24). A native overlay WebView is the fallback if this matters.

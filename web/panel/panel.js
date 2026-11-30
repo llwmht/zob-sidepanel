@@ -2,7 +2,7 @@
 import { bridge } from '../shared/bridge.js';
 import { parseLayout } from './layout.js';
 import { createRotation } from './rotation.js';
-import { renderPage } from '../shared/render.js';
+import { renderPage, loadManifests } from '../shared/render.js';
 import { isNight, burnInOffset } from './night.js';
 import { createGlassLayer } from '../shared/glass-layer.js';
 
@@ -22,7 +22,7 @@ async function loadLayout() {
   if (typeof stored === 'string') {
     const parsed = parseLayout(stored);
     if (parsed.layout) return parsed.layout;
-    showBanner('Layout ignored: ' + parsed.error + '. Showing the default layout.');
+    showBanner('Layout ignored: ' + parsed.error + '. Showing the default layout');
   }
   const fallback = parseLayout(await (await fetch('default-layout.json')).text());
   return fallback.layout;
@@ -92,6 +92,8 @@ function wireSwipes(rotation, pageEls) {
 
 async function start() {
   const layout = await loadLayout();
+  // Known before the first draw, so a widget without glass (a web page) never shows a pane for a moment.
+  await loadManifests(layout.pages.reduce((types, p) => types.concat(p.widgets.map((w) => w.type)), []));
   const pageEls = render(layout);
   const dots = document.getElementById('dots');
   dots.hidden = layout.pages.length < 2;

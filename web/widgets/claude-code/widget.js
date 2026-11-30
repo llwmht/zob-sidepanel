@@ -80,7 +80,7 @@ export function mount(cell, ctx) {
         // Editor preview in a desktop browser: no app, so a placeholder.
         stop();
         root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'Claude Code (shows on the device)'));
+        root.appendChild(el('div', 'w-muted', 'Claude Code shows on the tablet'));
         return;
       }
       render({ online: false, error: 'PC unavailable' });

@@ -68,6 +68,7 @@ class PanelServer(
             }
             Method.PUT -> {
                 val length = session.headers["content-length"]?.toLongOrNull() ?: 0L
+                if (length < 0) return text(400, "bad length")
                 if (length > MAX_WALLPAPER) return text(413, "image too large")
                 val bytes = ByteArray(length.toInt())
                 DataInputStream(session.inputStream).readFully(bytes)
@@ -89,6 +90,7 @@ class PanelServer(
     private fun serveApi(session: IHTTPSession, uri: String): Response {
         val api = api ?: return notFound()
         val length = session.headers["content-length"]?.toLongOrNull() ?: 0L
+        if (length < 0) return text(400, "bad length")
         // Pairing needs no session, so its body is capped small: unpaired peers cannot make the app allocate much.
         if (length > (if (uri == "/api/pair") MAX_PAIR_BODY else MAX_BODY)) return text(413, "body too large")
         val body = if (length > 0) {

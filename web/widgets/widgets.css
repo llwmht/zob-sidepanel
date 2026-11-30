@@ -78,14 +78,16 @@
 .mk-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .mk-right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-price { font-weight: 600; }
-.mk-change { font-size: 0.9em; }
+.mk-change { font-size: max(2vmin, 0.9em); }
 .mk-failed { margin-top: auto; padding-top: 0.5em; }
 
 /* Spotify */
 .sp { position: relative; justify-content: space-between; gap: 0.5em; }
-.sp-top { display: flex; gap: 1em; align-items: center; min-height: 0; flex: 1; }
+/* In a small cell the top part gives way (clipped), so the controls stay whole. */
+.sp-top { display: flex; gap: 1em; align-items: center; min-height: 0; flex: 1; overflow: hidden; }
 .sp-cover { height: 100%; max-height: 9em; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--pane-r) - var(--pane-pad)); background: var(--fill); }
-.sp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3em; }
+.sp-info { flex: 1; min-width: 0; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; gap: 0.3em; }
+.sp-info > * { flex: none; } /* lines keep their height; what does not fit is cut at the bottom */
 .sp-title { font-size: 1.4em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-artists, .sp-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-note { color: var(--orange); }
@@ -96,14 +98,14 @@
 .sp-caption { text-align: center; }
 .sp-bar { height: 1em; display: flex; align-items: center; cursor: pointer; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .2)) center / 100% 0.3em no-repeat; border-radius: 1em; }
 .sp-fill { height: 0.3em; background: var(--label); width: 0; border-radius: 1em; }
-.sp-times { font-size: 0.9em; font-variant-numeric: tabular-nums; }
-.sp-controls { display: flex; align-items: center; justify-content: center; gap: 0.8em; }
+.sp-times { font-size: max(2vmin, 0.9em); font-variant-numeric: tabular-nums; }
+.sp-controls { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.8em; }
 .sp-btn { font: inherit; color: inherit; text-shadow: inherit; background: var(--fill); border: 0; border-radius: 999px; min-width: 2.6em; height: 2.6em; padding: 0 1em; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; cursor: pointer; }
 .sp-btn .ic { font-size: 1.2em; }
 .sp-play { background: var(--fill-strong); width: 3.2em; height: 3.2em; }
 .sp-play .ic { font-size: 1.5em; }
 .sp-volume { flex: 1; min-width: 3em; accent-color: #fff; }
-.sp-device { background: none; padding: 0; height: auto; justify-content: flex-start; color: var(--label-2); overflow: hidden; white-space: nowrap; }
+.sp-device { flex: none; background: none; padding: 0; height: auto; justify-content: flex-start; color: var(--label-2); overflow: hidden; white-space: nowrap; }
 .sp-device span { overflow: hidden; text-overflow: ellipsis; }
 .sp-list { position: absolute; inset: 0; background: rgba(28, 28, 30, .92); padding: var(--pane-pad); display: flex; flex-direction: column; gap: 0.5em; overflow-y: auto; }
 .sp-list-item { justify-content: flex-start; border-radius: 1em; height: auto; padding: 0.6em 1em; }
@@ -150,12 +152,11 @@
 .w.cmp { justify-content: center; gap: 0.5em; overflow-y: auto; }
 .cmp-row { display: flex; align-items: center; gap: 0.8em; font: inherit; color: inherit; text-shadow: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
 .cmp-dot { width: 0.6em; height: 0.6em; border-radius: 50%; flex: none; }
-.cmp-on { background: var(--green); box-shadow: 0 0 0.6em var(--green); }
+.cmp-on { background: var(--green); }
 .cmp-off { background: var(--label-3); }
 .cmp-text { display: flex; flex-direction: column; min-width: 0; }
 .cmp-name { font-weight: 600; font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-state { font-size: max(2vmin, 0.8em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmp-selected .cmp-name { font-weight: 600; }
 
 /* Claude Code */
 .w.cc { justify-content: flex-start; gap: 0.8em; }
@@ -185,6 +186,9 @@
 /* PC now playing (reuses the sp- layout) */
 .pm-app { font-size: max(2vmin, 0.8em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm .sp-btn:disabled { opacity: 0.35; }
+
+/* Web page: the message shown without an address */
+.wp-empty { align-items: center; text-align: center; font-size: 2.2vmin; }
 
 /* Shortcuts (macros) */
 .mac { justify-content: flex-start; gap: 0.7em; }

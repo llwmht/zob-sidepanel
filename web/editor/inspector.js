@@ -95,7 +95,9 @@ function widgetPanel(ed, root) {
       target.settings[key] = coerceSetting(spec, raw);
     });
     if (spec.type === 'boolean') return row(spec.label, toggle(cur === true, set));
-    return row(spec.label, field(spec.type === 'number' ? 'number' : 'text', cur, set, spec.type === 'number' ? { step: 'any' } : null));
+    const attrs = spec.type === 'number' ? { step: 'any' } : {};
+    if (spec.placeholder) attrs.placeholder = spec.placeholder;
+    return row(spec.label, field(spec.type === 'number' ? 'number' : 'text', cur, set, attrs), spec.unit);
   });
   if (rows.length) root.appendChild(box.apply(null, rows));
   root.appendChild(box(action('Remove Widget', () => ed.removeSelected(), true)));
@@ -212,7 +214,7 @@ function wallpaperPanel(ed, root) {
     ed.api('DELETE', '/wallpaper').then(() => {
       ed.change(() => { look(ed).wallpaper.kind = 'generated'; });
       ed.reloadWallpaper();
-      ed.status('Image removed');
+      ed.status('Image removed, Undo does not bring it back');
     }, (e) => ed.status(e.message, true));
   }, true, !image);
   remove.id = 'wp-remove';
@@ -228,7 +230,7 @@ function wallpaperPanel(ed, root) {
 
 const two = (v) => v.toFixed(2);
 const px = (v) => (Math.round(v * 10) / 10) + ' px';
-const pct = (v) => Math.round(v * 100) + ' %';
+const pct = (v) => Math.round(v * 100) + '%';
 const SLIDERS = [
   ['Lens', [['refraction', 'Refraction', 0, 3, 0.05, two], ['edge', 'Edge width', 8, 80, 1, px],
     ['fringe', 'Color fringe', 0, 0.6, 0.01, two], ['highlight', 'Edge highlight', 0, 1, 0.01, two]]],
@@ -287,7 +289,10 @@ function glassPanel(ed, root) {
         paint();
         markCustom();
       });
-      input.addEventListener('change', () => { going = false; });
+      // change does not fire when a drag ends on its start value, so pointerup ends the gesture too.
+      const end = () => { if (going) { going = false; ed.endEdit(); } };
+      input.addEventListener('change', end);
+      input.addEventListener('pointerup', end);
       top.append(l, val);
       r.append(top, input);
       return r;

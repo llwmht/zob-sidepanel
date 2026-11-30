@@ -66,7 +66,7 @@ export function mount(cell, ctx) {
       if (failed.length) root.appendChild(el('div', 'mk-failed w-tertiary', 'No data for ' + failed.join(', ')));
       fetchedAt = Date.now();
     } catch (e) {
-      const text = e && e.message === 'bridge unavailable' ? 'Markets show on the device' : 'Markets unavailable';
+      const text = e && e.message === 'bridge unavailable' ? 'Markets show on the tablet' : 'Markets unavailable';
       if (!fetchedAt) message(text);
       // Retry in 30 s rather than a full minute.
       fetchedAt = Date.now() - REFRESH_MS + CHECK_MS * 6;
