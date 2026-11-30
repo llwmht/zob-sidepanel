@@ -14,6 +14,17 @@ public class InstallerTests
             AgentPaths.InstallPath);
 
     [Fact]
+    public void TaskXmlPathIsFreshAndInTheInstallFolder()
+    {
+        var a = Installer.NewTaskXmlPath();
+        var b = Installer.NewTaskXmlPath();
+        Assert.NotEqual(a, b);
+        var folder = Path.GetDirectoryName(AgentPaths.InstallPath);
+        Assert.Equal(folder, Path.GetDirectoryName(a));
+        Assert.Equal(folder, Path.GetDirectoryName(b));
+    }
+
+    [Fact]
     public void InstallCommandsUsePrivateProfileAndInstallPath()
     {
         var sys = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32");
