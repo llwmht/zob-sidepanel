@@ -22,7 +22,7 @@ function loadWallpaperImage() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = '/wallpaper';
+    img.src = '/wallpaper?v=' + Date.now(); // a new upload keeps the URL: skip the image cache
   });
 }
 
@@ -35,6 +35,11 @@ function redraw() {
     const cells = Array.from(pageEl.children);
     glass.redraw(dots.hidden ? cells : cells.concat([dots]));
   });
+}
+
+function mountGlass(look) {
+  glass = createGlassLayer(document.getElementById('glass-host'), { look, loadImage: loadWallpaperImage });
+  lookKey = JSON.stringify(look);
 }
 
 const place = (el, w) => {
@@ -52,7 +57,7 @@ window.frame = {
     dots.innerHTML = '';
     for (let i = 0; i < (o.count || 0); i++) dots.appendChild(document.createElement('i')).className = i === o.index ? 'on' : '';
     if (!mini && o.look) {
-      if (!glass) { glass = createGlassLayer(document.getElementById('glass-host'), { look: o.look, loadImage: loadWallpaperImage }); lookKey = JSON.stringify(o.look); }
+      if (!glass) mountGlass(o.look);
       else window.frame.setLook(o.look);
     }
     redraw();
@@ -63,6 +68,14 @@ window.frame = {
     if (!glass || key === lookKey) return;
     lookKey = key;
     glass.setLook(look);
+  },
+  /** Loads the uploaded image again (same look, new file). */
+  reloadWallpaper() {
+    if (!glass) return;
+    const look = JSON.parse(lookKey);
+    glass.destroy();
+    mountGlass(look);
+    redraw();
   },
   /** Moves or resizes one cell without mounting its widget again. */
   place(id, w) {

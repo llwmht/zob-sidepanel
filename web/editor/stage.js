@@ -147,5 +147,7 @@ export function createStage(ed, wrap) {
     });
   }
 
-  return { draw, drawFrame, drawOverlay, markSelected };
+  const reloadWallpaper = () => { if (frame) frame.reloadWallpaper(); };
+
+  return { draw, drawFrame, drawOverlay, markSelected, reloadWallpaper };
 }

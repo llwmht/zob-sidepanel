@@ -2,6 +2,9 @@
 // chosen in the sidebar, as inset grouped rows. Field edits go through ed.edit (undo, no rebuild of the
 // inspector), structural actions through ed.change.
 import { coerceSetting, movePage, removePage } from './model.js';
+import { GLASS_PRESETS } from '../shared/look.js';
+import { WALLPAPER_NAMES, makeWallpaper } from '../shared/wallpapers.js';
+import { uploadWallpaper } from './wallpaper-upload.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -154,14 +157,148 @@ function spotifyPanel(ed, root) {
   root.appendChild(cap);
 }
 
-// Built in the next step (Task 7); listed now so the sidebar is complete.
-function placeholder(title) {
-  return (ed, root) => head(root, title, 'Set in the next step');
+const look = (ed) => ed.state.layout.settings.look;
+const title = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+
+function wallpaperPanel(ed, root) {
+  const wp = look(ed).wallpaper;
+  const image = wp.kind === 'image';
+  head(root, 'Wallpaper', 'Shown behind every page. The glass takes its color from it');
+
+  const thumbs = el('div', 'thumbs');
+  for (const name of WALLPAPER_NAMES) {
+    // The current style shows its own seed; another style starts from its default one.
+    const seed = name === wp.name ? wp.seed : 7;
+    const on = !image && name === wp.name;
+    const b = el('button', 'thumb' + (on ? ' on' : ''));
+    b.type = 'button';
+    b.id = 'wp-' + name;
+    b.title = title(name);
+    b.setAttribute('aria-label', title(name));
+    b.setAttribute('aria-pressed', String(on));
+    b.style.backgroundImage = 'url("' + makeWallpaper(name, 160, 100, seed, document).toDataURL('image/jpeg', 0.85) + '")';
+    b.addEventListener('click', () => ed.change(() => { look(ed).wallpaper = { kind: 'generated', name, seed }; }));
+    thumbs.appendChild(b);
+  }
+
+  const file = el('input');
+  file.type = 'file';
+  file.accept = 'image/*';
+  file.hidden = true;
+  file.addEventListener('change', () => {
+    const f = file.files && file.files[0];
+    file.value = ''; // the same file can be picked again
+    if (!f) return;
+    ed.status('Uploading image');
+    uploadWallpaper(f, ed.state.device).then((res) => {
+      if (res.paired === false) { location.href = 'pair.html'; return; }
+      if (res.ok) {
+        // name and seed stay: Remove Image goes back to the last generated wallpaper.
+        if (look(ed).wallpaper.kind !== 'image') ed.change(() => { look(ed).wallpaper.kind = 'image'; });
+        ed.reloadWallpaper();
+      }
+      ed.status(res.message, !res.ok);
+    });
+  });
+  const shuffle = action('Shuffle', () => ed.change(() => {
+    let seed = wp.seed;
+    while (seed === wp.seed) seed = 1 + Math.floor(Math.random() * 1e6);
+    look(ed).wallpaper = { kind: 'generated', name: wp.name, seed };
+  }), false, image);
+  shuffle.id = 'wp-shuffle';
+  const upload = action('Upload Image', () => file.click());
+  upload.id = 'wp-upload';
+  const remove = action('Remove Image', () => {
+    ed.api('DELETE', '/wallpaper').then(() => {
+      ed.change(() => { look(ed).wallpaper.kind = 'generated'; });
+      ed.reloadWallpaper();
+      ed.status('Image removed');
+    }, (e) => ed.status(e.message, true));
+  }, true, !image);
+  remove.id = 'wp-remove';
+  root.appendChild(box(thumbs, shuffle, upload, remove));
+  root.appendChild(file);
+  root.appendChild(caption(image
+    ? 'Your image is shown. Remove Image goes back to ' + title(wp.name)
+    : 'Shuffle draws a new variant. Your own image is scaled to the screen and sent as a JPEG'));
+
+  root.appendChild(box(row('Reduce transparency', toggle(look(ed).solid, (on) => ed.edit(() => { look(ed).solid = on; })))));
+  root.appendChild(caption('Solid widgets over a dimmed wallpaper, without glass'));
+}
+
+const two = (v) => v.toFixed(2);
+const px = (v) => (Math.round(v * 10) / 10) + ' px';
+const pct = (v) => Math.round(v * 100) + ' %';
+const SLIDERS = [
+  ['Lens', [['refraction', 'Refraction', 0, 3, 0.05, two], ['edge', 'Edge width', 8, 80, 1, px],
+    ['fringe', 'Color fringe', 0, 0.6, 0.01, two], ['highlight', 'Edge highlight', 0, 1, 0.01, two]]],
+  ['Surface', [['blur', 'Blur', 0, 20, 0.1, px], ['saturation', 'Saturation', 0.8, 1.8, 0.05, two],
+    ['dim', 'Dim behind text', 0, 0.7, 0.01, pct], ['shadow', 'Shadow', 0, 0.6, 0.01, pct]]],
+];
+
+function glassPanel(ed, root) {
+  const glass = look(ed).glass;
+  head(root, 'Glass', 'How the glass of every widget looks on the tablet. Changes show live');
+
+  const presets = el('div', 'presets');
+  presets.setAttribute('role', 'group');
+  presets.setAttribute('aria-label', 'Presets');
+  for (const name of Object.keys(GLASS_PRESETS)) {
+    const b = el('button', name === glass.preset ? 'on' : '', title(name));
+    b.type = 'button';
+    b.id = 'preset-' + name;
+    b.setAttribute('aria-pressed', String(name === glass.preset));
+    b.addEventListener('click', () => ed.change(() => { Object.assign(look(ed).glass, GLASS_PRESETS[name], { preset: name }); }));
+    presets.appendChild(b);
+  }
+  const custom = el('span', 'custom', 'Custom');
+  custom.hidden = glass.preset !== 'custom';
+  presets.appendChild(custom);
+  root.appendChild(presets);
+
+  const markCustom = () => {
+    for (const b of presets.querySelectorAll('button')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
+    custom.hidden = false;
+  };
+  for (const [group, sliders] of SLIDERS) {
+    root.appendChild(el('div', 'boxlabel', group));
+    root.appendChild(box.apply(null, sliders.map(([key, label, min, max, step, fmt]) => {
+      const r = el('div', 'r slider');
+      const top = el('div', 'top');
+      const l = el('label', '', label);
+      const val = el('span', 'val', fmt(glass[key]));
+      const input = el('input');
+      input.type = 'range';
+      input.id = 'gl-' + key;
+      l.htmlFor = input.id;
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = glass[key];
+      const paint = () => input.style.setProperty('--p', ((Number(input.value) - min) / (max - min) * 100) + '%');
+      paint();
+      // One undo step per drag (or per arrow key): recorded on the first input, ended by change.
+      let going = false;
+      input.addEventListener('input', () => {
+        const v = Number(input.value);
+        ed.edit(() => { const g = look(ed).glass; g[key] = v; g.preset = 'custom'; }, going);
+        going = true;
+        val.textContent = fmt(v);
+        paint();
+        markCustom();
+      });
+      input.addEventListener('change', () => { going = false; });
+      top.append(l, val);
+      r.append(top, input);
+      return r;
+    })));
+  }
+  root.appendChild(caption('More blur and dim make text easier to read from across the room. Less shows more of the wallpaper'));
 }
 
 const PANELS = {
   widget: widgetPanel, page: pagePanel, display: displayPanel, spotify: spotifyPanel,
-  wallpaper: placeholder('Wallpaper'), glass: placeholder('Glass'),
+  wallpaper: wallpaperPanel, glass: glassPanel,
 };
 
 export function drawInspector(ed) {
