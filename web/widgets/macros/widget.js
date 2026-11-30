@@ -20,6 +20,11 @@ export function holdState(startedAt, now) {
   return { progress, fire: now - startedAt >= HOLD_MS };
 }
 
+/** Whether a point is inside a rect {left, top, right, bottom}. */
+export function pointInRect(x, y, r) {
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
 export function glyph(icon) {
   return Object.prototype.hasOwnProperty.call(GLYPHS, icon) ? GLYPHS[icon] : GENERIC;
 }
@@ -86,6 +91,8 @@ export function mount(cell, ctx) {
     const start = (e) => {
       if (holding) return;
       e.preventDefault();
+      // Touch pointers are captured implicitly; release so pointerleave/move can see the finger slide off.
+      if (e.pointerId !== undefined && b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
       holding = true;
       startedAt = Date.now();
       b.classList.add('mac-holding');
@@ -95,6 +102,12 @@ export function mount(cell, ctx) {
     b.addEventListener('pointerdown', start);
     b.addEventListener('touchstart', start, { passive: false });
     for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'touchend', 'touchcancel', 'keyup']) b.addEventListener(t, end);
+    const move = (e) => {
+      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+      if (holding && !pointInRect(pt.clientX, pt.clientY, b.getBoundingClientRect())) end();
+    };
+    b.addEventListener('pointermove', move);
+    b.addEventListener('touchmove', move);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) start(e); });
   };

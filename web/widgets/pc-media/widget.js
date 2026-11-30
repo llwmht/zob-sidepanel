@@ -127,6 +127,7 @@ export function mount(cell, ctx) {
   next.addEventListener('click', () => act({ type: 'media', action: 'next' }));
   playPause.addEventListener('click', () => act({ type: 'media', action: media && media.playing ? 'pause' : 'play' }));
   volume.addEventListener('pointerdown', () => { draggingVolume = true; });
+  for (const t of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) volume.addEventListener(t, () => { draggingVolume = false; });
   volume.addEventListener('input', () => {
     if (Date.now() - lastVolumeSent < VOLUME_THROTTLE_MS) return;
     lastVolumeSent = Date.now();
