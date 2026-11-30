@@ -3,7 +3,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #000;
-  color: #e8e8e8;
+  color: var(--label);
   font-family: var(--font);
   user-select: none;
 }
@@ -30,7 +30,6 @@ canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display:
 }
 /* The incoming page fades in while the glass redraws once for its panes; the outgoing one goes at once. */
 .page.current { visibility: visible; opacity: 1; transition: opacity 0.3s; }
-@media (prefers-reduced-motion: reduce) { .page.current { transition: none; } }
 
 .cell {
   position: relative;
@@ -98,5 +97,6 @@ canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display:
 /* Night: dimmed black clock above everything; a touch shows the panel for a minute. */
 #night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #000; display: flex; align-items: center; justify-content: center; }
 #night[hidden] { display: none; }
-#night-clock { color: #2e2e2e; font-size: 24vmin; font-weight: 200; font-variant-numeric: tabular-nums; }
+#night-clock { color: #2e2e2e; font-size: 24vmin; font-weight: 300; font-variant-numeric: tabular-nums; }
 #stage, #night-clock { transition: transform 2s; }
+@media (prefers-reduced-motion: reduce) { .page.current, #stage, #night-clock { transition: none; } }

@@ -5,7 +5,7 @@ export function mount(cell, ctx) {
   const url = typeof ctx.settings.url === 'string' ? ctx.settings.url.trim() : '';
   if (!/^https?:\/\//i.test(url)) {
     const msg = document.createElement('div');
-    msg.className = 'w w-muted';
+    msg.className = 'w w-muted wp-empty';
     msg.textContent = 'Set an http or https address in the editor';
     cell.style.background = 'var(--fill)'; // no glass behind this widget, so the message gets its own fill
     cell.appendChild(msg);

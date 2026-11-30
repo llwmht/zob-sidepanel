@@ -46,7 +46,7 @@ The panel shows pages of widgets on a 12 x 8 grid, described by a JSON layout (f
 Edit it from a browser on the same Wi-Fi: on the device, press Back to open the app drawer, then
 **Edit from another device**. Open the address it shows on your computer and enter the code. The editor
 shows your pages with the real widgets; drag to move, drag the corner to resize, select a widget to change
-its settings, then **Preview on device** or **Save**. Editing turns itself off after 15 idle minutes;
+its settings, then **Preview on Tablet** or **Save** (Ctrl+S; Ctrl+Z undoes, Delete removes the selected widget). Editing turns itself off after 15 idle minutes;
 a paired browser stays paired for 30 days. Five wrong codes lock pairing until you reopen the screen.
 
 Plain HTTP is used on the local network, so only edit on a network you trust.
@@ -59,6 +59,25 @@ For scripted setups, a layout file can also be pushed to a debug build:
 
 Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`longitude`),
 `web-page` (any page that allows being framed).
+
+## The look
+
+Every widget sits on a pane of clear glass over a wallpaper; the light bends at the rim of each pane. In the
+editor, under **Tablet**:
+
+- **Wallpaper**: four generated wallpapers (Strands, Chrome, Bloom and Frames); **Shuffle** draws a new variant of
+  the current one. **Upload Image** sends your own picture: the editor scales it to cover the tablet's
+  screen and sends it as a JPEG (at most 3 MiB; a busy photo is encoded again at a lower quality first).
+  The tablet shows it at once, without a Save. **Remove Image** goes back to the last generated wallpaper.
+- **Reduce Transparency** (in Wallpaper): solid panes over a dimmed wallpaper, no glass. The panel also
+  falls back to it by itself when the device has no working WebGL.
+- **Glass**: presets **Clear**, **Frosted** and **Subtle**, and eight sliders (Refraction, Edge width,
+  Color fringe, Edge highlight, Blur, Saturation, Dim behind text, Shadow). The stage shows each change
+  live; Save sends it to the tablet. Over a bright photo the panel raises the dim under each pane by
+  itself so white text stays readable.
+
+The glass is drawn once per change (page, wallpaper, settings), never on a timer, so it costs nothing
+while the panel sits still. Needs a WebView based on Chromium 88 or newer.
 
 ## Connected mode (Windows PC)
 

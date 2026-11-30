@@ -39,6 +39,8 @@ own network timeouts are shorter.
 
 The panel reads the wallpaper image with a plain `GET /wallpaper` (not a bridge method); 404 means none is set and the panel draws a generated one. Only a paired editor on the LAN may `PUT` a JPEG (at most 3 MiB, answers 204, 415 for other content, 413 for too large) or `DELETE` it; the loopback panel may only `GET`.
 
+The editor scales an upload to the screen from `GET /api/device` (paired editor only): `{"width", "height"}` in CSS px (dp) and `density`, so the real pixels are `width × density` by `height × density`.
+
 ## Methods
 
 | method | params | result |

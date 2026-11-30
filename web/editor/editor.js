@@ -76,8 +76,7 @@ function drawBackdrop() {
   const key = JSON.stringify(wp);
   if (key === backdropKey) return;
   backdropKey = key;
-  const gen = wp.kind === 'image' ? { name: 'strands', seed: 7 } : wp;
-  const url = makeWallpaper(gen.name, 640, 400, gen.seed, document).toDataURL('image/jpeg', 0.8);
+  const url = makeWallpaper(wp.name, 640, 400, wp.seed, document).toDataURL('image/jpeg', 0.8);
   // An uploaded image covers the generated one; when there is none (404) the generated one shows.
   $('backdrop').style.backgroundImage = (wp.kind === 'image' ? 'url("/wallpaper?v=' + state.wallVersion + '"), ' : '') + 'url("' + url + '")';
 }
@@ -182,7 +181,7 @@ const ed = {
     if (!more) history.push(state.layout); // `more`: the same gesture goes on (a slider drag), one undo step
     state.message = null;
     fn();
-    if (!more) { stage.drawFrame(); drawToolbar(); return; }
+    if (!more) { history.dropIfSame(state.layout); stage.drawFrame(); drawToolbar(); return; }
     // A slider fires on every pointer move; the glass redraws at most once per frame.
     if (framePending) return;
     framePending = true;
@@ -196,6 +195,11 @@ const ed = {
     stage.reloadWallpaper();
   },
   api,
+  /** A gesture (a slider drag) ended: no undo step when it ended where it started. */
+  endEdit() {
+    history.dropIfSame(state.layout);
+    drawToolbar();
+  },
   /** Records the layout for undo before a change made in place (a drag); the caller redraws. */
   beginChange() {
     history.push(state.layout);
@@ -233,6 +237,7 @@ const ed = {
 /* ---------- actions ---------- */
 
 function undo() {
+  if (stage.dragging()) return; // the drag holds the page it started on
   const prev = history.undo();
   if (!prev) return;
   state.layout = prev;

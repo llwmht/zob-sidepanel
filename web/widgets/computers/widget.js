@@ -44,7 +44,7 @@ export function mount(cell, ctx) {
       if (isBridgeUnavailable(e)) {
         stop();
         root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'Computers (shows on the device)'));
+        root.appendChild(el('div', 'w-muted', 'Computers show on the tablet'));
       } else {
         root.textContent = '';
         root.appendChild(el('div', 'w-muted', 'Computers unavailable'));

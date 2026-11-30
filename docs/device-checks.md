@@ -168,7 +168,7 @@ Needs the agent (`zob-agent.exe`, see `docs/agent.md`) on the Windows PC and the
 4. [ ] Pairing from Settings, Computers: the PC appears (mDNS on the Shield K1, Android 7; if not, Pair by address works). Tray, Pair a device..., type the code: "Paired". A wrong code is refused; five wrong codes close the window.
 5. [ ] Stats live: CPU, GPU and RAM tiles update about every 2 s and the chart fills. Set `cpuTempWarn` low in the editor: the tile turns orange, then red from the threshold + 10; readable from two metres.
 6. [ ] CPU temperature and the PawnIO note: with the agent as administrator and PawnIO installed the CPU temperature shows. As a normal user the tile says "Run the agent as administrator for CPU temperature". As administrator without PawnIO it says "Install PawnIO for CPU temperature". GPU values show in every case.
-7. [ ] Claude hooks: settings page, Install Claude Code hooks; `~/.claude/settings.json` keeps the other hooks and the status line, and `settings.json.zob-backup` exists. With the live Claude Code (CLI and desktop app) check that the installed hooks really fire: a session appears on the tablet within a few seconds with the project folder name; a permission request shows as "permission: Bash" with the start of the command, then "working..." once answered and "waiting for you" after Stop. Claude Code is not slowed and shows no hook error, also with the agent quit. Remove hooks takes only our entries out.
+7. [ ] Claude hooks: settings page, Install Claude Code hooks; `~/.claude/settings.json` keeps the other hooks and the status line, and `settings.json.zob-backup` exists. With the live Claude Code (CLI and desktop app) check that the installed hooks really fire: a session appears on the tablet within a few seconds with the project folder name; a permission request shows as "Permission: Bash" with the start of the command, then "Working..." once answered and "Waiting for you" after Stop. Claude Code is not slowed and shows no hook error, also with the agent quit. Remove hooks takes only our entries out.
 8. [ ] Usage bars: set claude-hud `display.externalUsageWritePath` to the agent's usage path (default `%USERPROFILE%\.claude\zob-usage.json`); the 5-hour and weekly bars show with reset times; after 10 minutes without a Claude Code session they grey out with their age.
 9. [ ] Now playing: play something in Chrome or Spotify on the PC; cover, title, artist, app and progress show; previous, play/pause and next act within about 2 s; the volume slider changes the PC volume.
 10. [ ] Macros: a `program` macro for Notepad launches it. The owner runs `ProgramMacroStartsNotepadUnelevated` from an elevated terminal (`ZOB_MANUAL=1`), or the equivalent through the installed agent, to confirm Notepad is not elevated. `url` and `keys` macros work. The mic toggle button shows muted in red and flips the Windows microphone mute. `lock` and `screensOff` work.
@@ -181,3 +181,17 @@ Needs the agent (`zob-agent.exe`, see `docs/agent.md`) on the Windows PC and the
 17. [ ] Update: run a newer exe and choose Install: the running copy quits, the file is replaced, the agent restarts and the tablet stays paired.
 18. [ ] Address heal: give the PC a new IP address (renew the DHCP lease, or reconnect it to the network so it gets another one). Within a few minutes (the tablet searches by mDNS at most every 5 minutes while the PC fails) the PC widgets on the tablet are back online by themselves, without pairing again.
 19. [ ] Usage without claude-hud: with claude-hud absent, the Claude Code widget shows a real % (or local token counts and `this PC`) within a minute of appearing; it stops asking when you leave the page.
+
+## M7
+
+Liquid Glass look. Tablet with the debug build, editor open on the PC and paired.
+
+1. [ ] Refraction visible on the four wallpapers (Strands, Chrome, Bloom, Frames): pick each in Wallpaper; the light bends at the rim of every pane and the page control, with no black or frozen screen.
+2. [ ] Text readable at two metres on every page and wallpaper, including an uploaded bright photo (the dim under the panes rises).
+3. [ ] Page change smooth: swipe and let rotation turn the pages; the new page fades in with its glass, no stutter or flash of an empty pane (also on a page with a web page widget: it never shows a pane).
+4. [ ] Reduce Transparency: switch it on and Save; solid panes over a dimmed wallpaper, no glass. Switch it off: the glass is back.
+5. [ ] Image upload, replace and remove: Upload Image with a large phone photo; the tablet shows it by itself within a few seconds, without Save. Upload another one: it replaces the first. Remove Image: the tablet goes back to the last generated wallpaper by itself.
+6. [ ] Left on: the app runs 12 h (overnight, with night mode), then the glass is still drawn and the panel reacts to touch.
+7. [ ] Editor preview matches the tablet: same widgets, places, wallpaper and glass on the stage as on the tablet after Save.
+8. [ ] Glass sliders live on the stage: drag each of the eight sliders; the stage glass follows while dragging; a preset button sets all eight.
+9. [ ] Undo, Ctrl+S, Delete: move a widget and press Ctrl+Z (it goes back); Ctrl+S saves (status "Saved"); Delete removes the selected widget, and not while a field, switch or slider has focus.

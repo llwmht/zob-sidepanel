@@ -109,3 +109,17 @@ test('historyCapsAt50', () => {
   assert.equal(small.undo().n, 2);
   assert.equal(small.undo(), null);
 });
+
+test('historyDropsAStepThatChangedNothing', () => {
+  const h = createHistory();
+  const layout = { pages: [{ id: 'p1', widgets: [w()] }] };
+  h.push(layout);
+  h.dropIfSame(layout); // a no-op edit, or a slider dragged back to its start
+  assert.equal(h.canUndo, false);
+  h.push(layout);
+  layout.pages[0].widgets[0].x = 5;
+  h.dropIfSame(layout);
+  assert.equal(h.canUndo, true, 'a real change keeps its step');
+  h.dropIfSame(layout); // and stays on a second call
+  assert.equal(h.undo().pages[0].widgets[0].x, 2);
+});

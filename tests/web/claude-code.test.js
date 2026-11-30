@@ -7,10 +7,10 @@ const ago = (s) => new Date(NOW - s * 1000).toISOString();
 
 test('sessionLine states', () => {
   assert.deepEqual(sessionLine({ project: 'zob', state: 'permission', tool: 'Bash', detail: 'git push', since: ago(180) }, NOW),
-    { dot: 'permission', title: 'zob', text: 'permission: Bash', detail: 'git push', age: '3 min' });
+    { dot: 'permission', title: 'zob', text: 'Permission: Bash', detail: 'git push', age: '3 min' });
   assert.deepEqual(sessionLine({ project: 'a', state: 'waiting', since: ago(10) }, NOW),
-    { dot: 'waiting', title: 'a', text: 'waiting for you', detail: '', age: '<1 min' });
-  assert.equal(sessionLine({ project: 'a', state: 'working', since: ago(7500) }, NOW).text, 'working…');
+    { dot: 'waiting', title: 'a', text: 'Waiting for you', detail: '', age: '<1 min' });
+  assert.equal(sessionLine({ project: 'a', state: 'working', since: ago(7500) }, NOW).text, 'Working…');
 });
 
 test('ages', () => {
@@ -23,9 +23,9 @@ test('usageBar labels and stale', () => {
   const at = (iso) => ({ percent: 42.4, resetsAt: iso });
   const soon = new Date(NOW + 3600000);
   const hhmm = String(soon.getHours()).padStart(2, '0') + ':' + String(soon.getMinutes()).padStart(2, '0');
-  assert.deepEqual(usageBar(at(soon.toISOString()), NOW), { percent: 42, label: 'resets ' + hhmm, stale: false });
+  assert.deepEqual(usageBar(at(soon.toISOString()), NOW), { percent: 42, label: 'Resets ' + hhmm, stale: false });
   const far = new Date(NOW + 3 * 86400000);
-  assert.equal(usageBar(at(far.toISOString()), NOW).label, 'resets ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][far.getDay()]);
+  assert.equal(usageBar(at(far.toISOString()), NOW).label, 'Resets ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][far.getDay()]);
   assert.equal(usageBar({ ...at(soon.toISOString()), stale: true }, NOW).stale, true);
 });
 
@@ -52,9 +52,9 @@ test('usageBar without a reset time has an empty label', () => {
 
 test('usageWindows skips a missing window', () => {
   const w = { percent: 5, resetsAt: null };
-  assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: null }), [['5 h', w]]);
+  assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: null }), [['5-hour', w]]);
   assert.deepEqual(usageWindows({ fiveHour: null, sevenDay: w }), [['Week', w]]);
-  assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: w }), [['5 h', w], ['Week', w]]);
+  assert.deepEqual(usageWindows({ fiveHour: w, sevenDay: w }), [['5-hour', w], ['Week', w]]);
 });
 
 test('permissionSessionsFirst', () => {

@@ -92,6 +92,10 @@ export function createHistory(limit = 50) {
       if (stack.length > limit) stack.shift();
     },
     undo() { return stack.length ? stack.pop() : null; },
+    /** Drops the last step when `layout` equals it: an edit or a drag that changed nothing is no undo step. */
+    dropIfSame(layout) {
+      if (stack.length && JSON.stringify(stack[stack.length - 1]) === JSON.stringify(layout)) stack.pop();
+    },
     get canUndo() { return stack.length > 0; },
   };
 }

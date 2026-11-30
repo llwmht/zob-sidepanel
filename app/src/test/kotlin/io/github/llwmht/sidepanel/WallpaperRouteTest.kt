@@ -70,6 +70,15 @@ class WallpaperRouteTest {
         assertNull(store.read())
     }
 
+    @Test fun negativeLengthRefused() {
+        val status = Socket("127.0.0.1", server.listeningPort).use { s ->
+            s.getOutputStream().write("PUT /wallpaper HTTP/1.1\r\nHost: x\r\nContent-Length: -5\r\nConnection: close\r\n\r\n".toByteArray())
+            s.getInputStream().bufferedReader().readLine().split(" ")[1].toInt()
+        }
+        assertEquals(400, status)
+        assertNull(store.read())
+    }
+
     @Test fun deleteRemoves() {
         store.write(jpeg)
         assertEquals(204, call("DELETE").responseCode)

@@ -10,16 +10,35 @@ export function cellError(cell, text) {
 }
 
 const manifests = {};
+const noGlass = {}; // types whose manifest says "glass": false, once known
 
-/** Cells of a widget whose manifest says "glass": false get data-glass="off" and no pane. One fetch per type. */
-async function markGlass(cell, type) {
-  try {
-    if (!manifests[type]) manifests[type] = fetch(new URL('../widgets/' + type + '/manifest.json', import.meta.url)).then((r) => r.json());
-    if ((await manifests[type]).glass === false) {
-      cell.dataset.glass = 'off';
-      cell.dispatchEvent(new Event('glasschange', { bubbles: true }));
-    }
-  } catch (e) { /* no manifest: the widget keeps its pane */ }
+/** A type's manifest, fetched once; a failed fetch is tried again next time. */
+function manifest(type) {
+  if (!manifests[type]) {
+    manifests[type] = fetch(new URL('../widgets/' + type + '/manifest.json', import.meta.url))
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((m) => { if (m.glass === false) noGlass[type] = true; return m; });
+    manifests[type].catch(() => { delete manifests[type]; });
+  }
+  return manifests[type];
+}
+
+/** Loads the manifests of `types` so their cells are marked before the first glass draw. Never rejects. */
+export function loadManifests(types) {
+  return Promise.all(types.filter(isValidWidgetType).map((t) => manifest(t).catch(() => null)));
+}
+
+/**
+ * Cells of a widget whose manifest says "glass": false get data-glass="off" and no pane: at once when the
+ * manifest is known, else when it arrives (the mount never waits for it).
+ */
+function markGlass(cell, type) {
+  if (noGlass[type]) { cell.dataset.glass = 'off'; return; }
+  manifest(type).then(() => {
+    if (!noGlass[type]) return;
+    cell.dataset.glass = 'off';
+    cell.dispatchEvent(new Event('glasschange', { bubbles: true }));
+  }, () => { /* no manifest: the widget keeps its pane */ });
 }
 
 /** Mounts one widget; resolves to its unmount function. A failure only affects this cell. */
@@ -28,8 +47,9 @@ export async function mountWidget(cell, widget, ctx) {
     cellError(cell, 'Unknown widget type: ' + widget.type);
     return () => {};
   }
+  markGlass(cell, widget.type);
   try {
-    const [mod] = await Promise.all([import('../widgets/' + widget.type + '/widget.js'), markGlass(cell, widget.type)]);
+    const mod = await import('../widgets/' + widget.type + '/widget.js');
     const unmount = await mod.mount(cell, ctx);
     return typeof unmount === 'function' ? unmount : () => {};
   } catch (e) {

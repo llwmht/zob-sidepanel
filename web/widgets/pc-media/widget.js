@@ -152,7 +152,7 @@ export function mount(cell, ctx) {
         stop();
         clearInterval(timer);
         root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'PC Now Playing (shows on the device)'));
+        root.appendChild(el('div', 'w-muted', 'PC Now Playing shows on the tablet'));
         return;
       }
       state = { online: false, error: 'PC unavailable' };

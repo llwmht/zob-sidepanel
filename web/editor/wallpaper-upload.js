@@ -1,7 +1,18 @@
-// Your own wallpaper: the picked image is scaled to cover the tablet's screen, encoded as JPEG 0.92 and sent
-// as raw bytes to PUT /wallpaper (the device keeps one file, at most 3 MiB, JPEG only).
+// Your own wallpaper: the picked image is scaled to cover the tablet's screen, encoded as JPEG (0.92, lower
+// for a busy photo that would not fit) and sent as raw bytes to PUT /wallpaper (one file, at most 3 MiB).
 
 export const MAX_WALLPAPER = 3 * 1024 * 1024;
+export const QUALITIES = [0.92, 0.85, 0.75];
+
+/**
+ * The first encoding of `encode(quality)` (a Promise of a Blob or null) that fits in `max` bytes, best
+ * quality first; the last one tried when none fits, null when the browser cannot encode.
+ */
+export function encodeToFit(encode, max = MAX_WALLPAPER, qualities = QUALITIES) {
+  const attempt = (i) => encode(qualities[i]).then((blob) =>
+    (blob && blob.size > max && i + 1 < qualities.length ? attempt(i + 1) : blob));
+  return attempt(0);
+}
 
 /** The draw box that covers a sw x sh screen with an iw x ih image, keeping its aspect and centred. */
 export function coverSize(iw, ih, sw, sh) {
@@ -52,7 +63,10 @@ export function uploadWallpaper(file, device) {
     canvas.height = screen.height;
     const c = coverSize(img.naturalWidth, img.naturalHeight, screen.width, screen.height);
     canvas.getContext('2d').drawImage(img, c.x, c.y, c.w, c.h);
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92)).then((blob) =>
-      (blob ? sendWallpaper(blob, (url, opts) => fetch(url, opts)) : { ok: false, message: 'This image cannot be read' }));
+    return encodeToFit((q) => new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', q))).then((blob) => {
+      if (!blob) return { ok: false, message: 'This image cannot be read' };
+      if (blob.size > MAX_WALLPAPER) return { ok: false, message: 'Image too large' };
+      return sendWallpaper(blob, (url, opts) => fetch(url, opts));
+    });
   });
 }

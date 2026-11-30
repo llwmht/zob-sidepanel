@@ -20,8 +20,8 @@ export function sortSessions(sessions) {
 
 /** One session row: dot colour class, project, state text (+ detail for a permission), age. */
 export function sessionLine(s, now) {
-  const text = s.state === 'permission' ? 'permission: ' + (s.tool || 'tool')
-    : s.state === 'waiting' ? 'waiting for you' : 'working…';
+  const text = s.state === 'permission' ? 'Permission: ' + (s.tool || 'tool')
+    : s.state === 'waiting' ? 'Waiting for you' : 'Working…';
   return {
     dot: s.state === 'permission' || s.state === 'waiting' ? s.state : 'working',
     title: s.project,
@@ -32,21 +32,21 @@ export function sessionLine(s, now) {
 }
 
 /**
- * A usage window {percent, resetsAt, stale?} → bar data; "resets 16:40", or "resets Mon" when over 24 h away,
+ * A usage window {percent, resetsAt, stale?} → bar data; "Resets 16:40", or "Resets Mon" when over 24 h away,
  * empty when resetsAt is missing or not a date.
  */
 export function usageBar(u, now = Date.now()) {
   const t = typeof u.resetsAt === 'string' ? Date.parse(u.resetsAt) : NaN;
   const at = new Date(t);
   const label = isNaN(t) ? ''
-    : t - now > DAY_MS ? 'resets ' + DAYS[at.getDay()]
-    : 'resets ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
+    : t - now > DAY_MS ? 'Resets ' + DAYS[at.getDay()]
+    : 'Resets ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
   return { percent: Math.max(0, Math.min(100, Math.round(u.percent))), label, stale: !!u.stale };
 }
 
 /** The bars to draw, [name, window]; a window the agent sent as null is left out. */
 export function usageWindows(usage) {
-  return [['5 h', usage.fiveHour], ['Week', usage.sevenDay]].filter(([, u]) => u);
+  return [['5-hour', usage.fiveHour], ['Week', usage.sevenDay]].filter(([, u]) => u);
 }
 
 /** Stale when the agent says so, or the probe answer is over 30 min old, or the claude-hud file over 10 min. */
