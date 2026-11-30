@@ -52,7 +52,8 @@ class PcLink(
                 (now() - maxOf(link.at, link.probedAt) >= PROBE_MS).also { if (it) link.probedAt = now() }
             }
         }
-        if (due.isNotEmpty()) background.execute { due.forEach { state(it) } }
+        // Caught here: no bridge call wraps a probe, and an uncaught exception ends the app (App.onCreate).
+        if (due.isNotEmpty()) background.execute { due.forEach { try { state(it) } catch (e: Exception) {} } }
         return JSONArray(pcs.map {
             JSONObject().put("id", it.id).put("name", it.name).put("online", links[it.id]?.online == true).put("selected", it.id == sel)
         })

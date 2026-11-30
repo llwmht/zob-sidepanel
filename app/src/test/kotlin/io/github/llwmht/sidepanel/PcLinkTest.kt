@@ -270,6 +270,17 @@ class PcLinkTest {
     }
 
     @Test
+    fun probeFailureNeitherThrowsNorSkipsTheNextPc() {
+        pair()
+        pair("a2", "Laptop", "192.168.1.11")
+        http.respond = { r -> if ("192.168.1.10" in r.url) throw IllegalStateException("keystore") else HttpResult(200, snapshot) }
+        link.list()
+        runQueued()
+        assertEquals(2, http.requests.size)
+        assertTrue(link.list().getJSONObject(1).getBoolean("online"))
+    }
+
+    @Test
     fun listDoesNotProbeAPcAnsweredRecently() {
         pair()
         http.then(200, snapshot)

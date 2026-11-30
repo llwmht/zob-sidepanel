@@ -171,5 +171,5 @@ name and address but never the code or token, device revokes; one old file `agen
 
 - The agent runs elevated but trusts `macros.json` and `devices.json` in `%APPDATA%\zob-sidepanel-agent\`,
   which any process of the same user can edit. Such a process could add a `keys` macro (or a device) and
-  have the elevated agent send keystrokes with `SendInput`. Accepted for a single-user desk PC: a process
-  running as that user can already do most of this itself.
+  have the elevated agent send keystrokes with `SendInput`, even when that process is not elevated itself.
+  Accepted for a single-user desk PC.
