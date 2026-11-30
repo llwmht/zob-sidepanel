@@ -1,5 +1,6 @@
 {
   "name": "Markets",
+  "description": "Prices and daily change for your watchlist",
   "defaultSize": { "w": 4, "h": 4 },
   "settings": {
     "symbols": { "type": "string", "default": "AAPL, SPY, QQQ, BTC-USD", "label": "Symbols (comma separated)" }

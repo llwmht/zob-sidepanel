@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ICON_NAMES } from '../../web/shared/icons.js';
 import { describeCode } from '../../web/widgets/weather/weather-codes.js';
 
 const text = (c) => describeCode(c).text;
@@ -27,5 +28,5 @@ test('unknown codes', () => {
 });
 
 test('every description has an icon', () => {
-  for (const c of [0, 1, 2, 3, 45, 51, 61, 66, 71, 80, 85, 95, 4]) assert.equal(typeof describeCode(c).icon, 'string');
+  for (const c of [0, 1, 2, 3, 45, 51, 61, 66, 71, 80, 85, 95, 4]) assert.ok(ICON_NAMES.includes(describeCode(c).icon), c + ' maps to an icon name');
 });

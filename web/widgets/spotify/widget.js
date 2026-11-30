@@ -1,6 +1,7 @@
 // Spotify now playing: cover, title, progress (touch to seek), controls, volume and the device playback
 // goes to. Everything goes through the app (`spotify.*`, docs/bridge.md); the widget never sees a token.
 import { fitText } from '../fit.js';
+import { icon } from '../../shared/icons.js';
 import { formatMs, progressNow, view, serialized } from './format.js';
 
 const POLL_MS = 5000;
@@ -14,8 +15,9 @@ function el(tag, cls, text) {
   return e;
 }
 
-function button(cls, text, label) {
+function button(cls, text, label, iconName) {
   const b = el('button', 'sp-btn ' + cls, text);
+  if (iconName) b.innerHTML = icon(iconName);
   b.type = 'button';
   b.setAttribute('aria-label', label);
   return b;
@@ -42,9 +44,9 @@ export function mount(cell, ctx) {
   top.append(cover, info);
 
   const controls = el('div', 'sp-controls');
-  const prev = button('sp-prev', '⏮︎', 'Previous');
-  const playPause = button('sp-play', '▶︎', 'Play');
-  const next = button('sp-next', '⏭︎', 'Next');
+  const prev = button('sp-prev', '', 'Previous', 'previous');
+  const playPause = button('sp-play', '', 'Play', 'play');
+  const next = button('sp-next', '', 'Next', 'next');
   const volume = el('input', 'sp-volume');
   volume.type = 'range';
   volume.min = '0';
@@ -77,7 +79,7 @@ export function mount(cell, ctx) {
     const v = view(state);
     const t = v.kind === 'track' ? state.track : null;
     title.textContent = t ? t.title : v.message;
-    title.classList.toggle('sp-message', !t);
+    root.classList.toggle('sp-empty', !t);
     artists.textContent = t ? t.artists : '';
     bar.hidden = !t;
     times.hidden = !t;
@@ -87,13 +89,14 @@ export function mount(cell, ctx) {
     controls.hidden = v.kind === 'signin' || v.kind === 'loading';
     prev.hidden = next.hidden = !t;
     const playing = !!(state && state.playing && t);
-    playPause.textContent = playing ? '⏸︎' : '▶︎';
+    playPause.innerHTML = icon(playing ? 'pause' : 'play');
     playPause.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     const d = state && state.device;
     volume.hidden = !(d && d.supportsVolume && typeof d.volumePercent === 'number');
     if (!volume.hidden && !draggingVolume) volume.value = String(d.volumePercent);
     deviceLine.hidden = v.kind === 'signin' || v.kind === 'loading';
-    deviceLine.textContent = d ? '▸ ' + d.name : 'Choose a device';
+    deviceLine.innerHTML = icon('speaker');
+    deviceLine.appendChild(el('span', '', d ? d.name : 'Choose a device'));
     updateProgress();
   };
 
@@ -117,7 +120,7 @@ export function mount(cell, ctx) {
         // Editor preview in a desktop browser: no app, so a placeholder.
         stopped = true;
         root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'Spotify (shows on the device)'));
+        root.appendChild(el('div', 'sp-caption w-muted', 'Spotify shows on the tablet'));
         return;
       }
       showError('Spotify unavailable');
@@ -135,7 +138,7 @@ export function mount(cell, ctx) {
 
   const openList = async () => {
     list.textContent = '';
-    list.appendChild(el('div', 'sp-list-title', 'Play on'));
+    list.appendChild(el('div', 'sp-list-title w-title', 'Play on'));
     list.hidden = false;
     let devices = [];
     try {
@@ -144,7 +147,7 @@ export function mount(cell, ctx) {
       list.appendChild(el('div', 'w-muted', e && e.message ? e.message : 'Spotify unavailable'));
     }
     if (devices.length === 0 && list.childNodes.length === 1) {
-      list.appendChild(el('div', 'w-muted', 'No device found. Open Spotify on a phone or computer.'));
+      list.appendChild(el('div', 'w-muted', 'No device found. Open Spotify on a phone or computer'));
     }
     for (const d of devices) {
       const b = button('sp-list-item' + (d.active ? ' sp-active' : ''), d.name + ' · ' + d.type, 'Play on ' + d.name);

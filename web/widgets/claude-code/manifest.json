@@ -1,5 +1,6 @@
 {
   "name": "Claude Code",
+  "description": "Claude Code usage and sessions on your PC",
   "defaultSize": { "w": 4, "h": 5 },
   "settings": {}
 }

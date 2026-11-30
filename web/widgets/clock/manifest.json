@@ -1,8 +1,10 @@
 {
   "name": "Clock",
+  "description": "Time and date, with an optional battery line",
   "defaultSize": { "w": 8, "h": 5 },
   "settings": {
     "seconds": { "type": "boolean", "default": false, "label": "Show seconds" },
-    "date": { "type": "boolean", "default": true, "label": "Show the date" }
+    "date": { "type": "boolean", "default": true, "label": "Show the date" },
+    "battery": { "type": "boolean", "default": false, "label": "Show battery" }
   }
 }

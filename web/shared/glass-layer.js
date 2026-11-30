@@ -110,8 +110,7 @@ export function createGlassLayer(host, opts) {
     if (!W || !H) return;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const base = canvas.getBoundingClientRect();
-    // shortcut: every cell is a pane; Task 4 skips cells whose widget manifest says "glass": false.
-    const panes = cells.map((el) => {
+    const panes = cells.filter((el) => el.dataset.glass !== 'off').map((el) => {
       const r = el.getBoundingClientRect();
       const p = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height,
         r: Math.min(parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0, r.width / 2, r.height / 2) };

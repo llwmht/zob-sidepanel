@@ -1,7 +1,7 @@
 // Watchlist: price, daily change and a sparkline of the day per symbol. Quotes come from the app
 // (`markets.quotes`, docs/bridge.md); the widget only refreshes while it is on screen.
 import { fitText } from '../fit.js';
-import { parseSymbols, formatPrice, formatChange, sparklinePoints } from './format.js';
+import { groupResults, parseSymbols, formatPrice, formatChange, sparklinePoints } from './format.js';
 
 const REFRESH_MS = 60000;
 const CHECK_MS = 5000;
@@ -15,11 +15,13 @@ function el(tag, cls, text) {
   return e;
 }
 
+const dirClass = (dir) => (dir === 'up' ? 'w-up' : dir === 'down' ? 'w-down' : 'w-muted');
+
 function sparkline(series, dir) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 100 30');
   svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', 'mk-spark mk-' + dir);
+  svg.setAttribute('class', 'mk-spark ' + dirClass(dir));
   const line = document.createElementNS(SVG, 'polyline');
   line.setAttribute('points', sparklinePoints(series || [], 100, 30));
   line.setAttribute('vector-effect', 'non-scaling-stroke');
@@ -30,15 +32,11 @@ function sparkline(series, dir) {
 function row(q) {
   const r = el('div', 'mk-row');
   r.appendChild(el('div', 'mk-sym', q.symbol));
-  if (q.error) {
-    r.appendChild(el('div', 'mk-err w-muted', q.error));
-    return r;
-  }
   const ch = formatChange(q.change, q.changePercent);
   r.appendChild(sparkline(q.series, ch.dir));
   const right = el('div', 'mk-right');
   right.appendChild(el('div', 'mk-price', formatPrice(q.price, q.currency)));
-  right.appendChild(el('div', 'mk-change mk-' + ch.dir, ch.text));
+  right.appendChild(el('div', 'mk-change ' + dirClass(ch.dir), ch.text));
   r.appendChild(right);
   return r;
 }
@@ -48,7 +46,8 @@ export function mount(cell, ctx) {
   cell.appendChild(root);
   const unfit = fitText(cell, root, 0.075);
   const symbols = parseSymbols(ctx.settings.symbols);
-  const message = (text) => { root.textContent = ''; root.appendChild(el('div', 'w-muted', text)); };
+  const title = () => el('div', 'w-title', 'Markets');
+  const message = (text) => { root.textContent = ''; root.append(title(), el('div', 'w-muted', text)); };
 
   if (symbols.length === 0) { message('Add symbols in the editor'); return unfit; }
   if (symbols.length > MAX_SYMBOLS) { message('At most ' + MAX_SYMBOLS + ' symbols'); return unfit; }
@@ -60,8 +59,11 @@ export function mount(cell, ctx) {
     busy = true;
     try {
       const rows = await ctx.bridge.call('markets.quotes', { symbols });
+      const { rows: ok, failed } = groupResults(rows);
       root.textContent = '';
-      for (const q of rows) root.appendChild(row(q));
+      root.appendChild(title());
+      for (const q of ok) root.appendChild(row(q));
+      if (failed.length) root.appendChild(el('div', 'mk-failed w-tertiary', 'No data for ' + failed.join(', ')));
       fetchedAt = Date.now();
     } catch (e) {
       const text = e && e.message === 'bridge unavailable' ? 'Markets show on the device' : 'Markets unavailable';

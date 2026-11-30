@@ -18,7 +18,7 @@ test('progress advances only while playing, capped at the end', () => {
 });
 
 test('views', () => {
-  assert.deepEqual(view({ connected: false }), { kind: 'signin', message: 'Connect Spotify in Settings on the device' });
+  assert.deepEqual(view({ connected: false }), { kind: 'signin', message: 'Connect Spotify in Settings on the tablet' });
   assert.deepEqual(view({ connected: false, error: 'Sign in again on the device (Settings)' }),
     { kind: 'signin', message: 'Sign in again on the device (Settings)' });
   assert.deepEqual(view({ connected: true, track: null }), { kind: 'idle', message: 'Nothing playing' });

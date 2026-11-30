@@ -1,5 +1,6 @@
 {
   "name": "Battery",
+  "description": "Tablet battery level and charging state",
   "defaultSize": { "w": 4, "h": 2 },
   "settings": {}
 }

@@ -45,44 +45,81 @@
 .w-info { color: var(--blue); }
 .ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ic .f { fill: currentColor; stroke: none; }
+/* display rules below must not beat the hidden attribute */
+.w [hidden] { display: none !important; }
+
+/* Clock */
+.ck { align-items: flex-start; padding-left: 4.5vmin; }
+.ck .w-big { font-size: 1em; }
+.ck-date { font-size: max(2.6vmin, 0.16em); font-weight: 600; margin-bottom: 0.1em; }
+.ck-line { font-size: max(2.2vmin, 0.1em); margin-top: 0.4em; font-variant-numeric: tabular-nums; }
+.ck-line:empty, .ck-date:empty { display: none; }
+
+/* Weather */
+.wx { gap: 0.2em; }
+.wx-now { display: flex; align-items: center; gap: 0.3em; }
+.wx-now .w-big { font-size: 1.15em; }
+.wx-icon { font-size: 0.9em; display: flex; color: var(--label); }
+.wx-cond { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 0.8em; font-size: max(2.2vmin, 0.22em); }
+.wx-text { font-weight: 600; }
+.wx-days { margin-top: auto; padding-top: 0.5em; display: flex; flex-direction: column; gap: 0.35em; font-size: max(2.2vmin, 0.2em); }
+.wx-day { display: grid; grid-template-columns: 3em 1.4em 1fr auto; align-items: center; gap: 0.7em; font-variant-numeric: tabular-nums; }
+.wx-dayicon { display: flex; font-size: 1.3em; }
+.wx-bar { height: 0.35em; border-radius: 1em; background: rgba(255, 255, 255, .16); position: relative; }
+.wx-bar b { position: absolute; top: 0; bottom: 0; border-radius: 1em; background: var(--label); opacity: 0.85; }
+.wx-temps { min-width: 4.5em; text-align: right; }
 
 /* Markets */
-.w.mk { justify-content: flex-start; gap: 0.35em; overflow-y: auto; }
-.mk-row { display: flex; align-items: center; gap: 0.6em; min-height: 2.2em; }
+.mk { justify-content: flex-start; gap: 0.5em; overflow-y: auto; font-size: max(2.2vmin, 1em); }
+.mk .w-title { margin-bottom: 0.3em; }
+.mk-row { display: flex; align-items: center; gap: 0.8em; min-height: 2.4em; }
 .mk-sym { flex: 0 0 5.5em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mk-err { flex: 1; font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-spark { flex: 1; height: 1.8em; min-width: 2em; }
 .mk-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .mk-right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mk-change { font-size: 0.8em; }
-.mk-up { color: #3ccf7a; }
-.mk-down { color: #ff6b5e; }
-.mk-flat { color: #8a8a8a; }
+.mk-price { font-weight: 600; }
+.mk-change { font-size: 0.9em; }
+.mk-failed { margin-top: auto; padding-top: 0.5em; }
 
 /* Spotify */
-.w.sp { position: relative; justify-content: space-between; gap: 0.4em; }
-.sp-top { display: flex; gap: 0.8em; align-items: center; min-height: 0; flex: 1; }
-.sp-cover { height: 100%; max-height: 7em; aspect-ratio: 1; object-fit: cover; border-radius: 0.3em; background: #222; }
-.sp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25em; }
-.sp-title { font-size: 1.25em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Messages (sign in, nothing playing, errors) wrap instead of being cut. */
-.sp-title.sp-message { white-space: normal; }
+.sp { position: relative; justify-content: space-between; gap: 0.5em; font-size: max(2.2vmin, 1em); }
+.sp-top { display: flex; gap: 1em; align-items: center; min-height: 0; flex: 1; }
+.sp-cover { height: 100%; max-height: 9em; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--pane-r) - var(--pane-pad)); background: var(--fill); }
+.sp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3em; }
+.sp-title { font-size: 1.4em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-artists, .sp-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-note { font-size: 0.8em; color: #ffb35e; }
-.sp-bar { height: 0.9em; display: flex; align-items: center; cursor: pointer; background: linear-gradient(#333, #333) center / 100% 0.25em no-repeat; }
-.sp-fill { height: 0.25em; background: #1ed760; width: 0; }
-.sp-times { font-size: 0.75em; font-variant-numeric: tabular-nums; }
-.sp-controls { display: flex; align-items: center; gap: 0.6em; }
-.sp-btn { font: inherit; color: inherit; background: #1d1d1d; border: 0; border-radius: 999px; padding: 0.35em 0.8em; cursor: pointer; }
-.sp-play { background: #1ed760; color: #000; }
-.sp-volume { flex: 1; min-width: 3em; accent-color: #1ed760; }
-.sp-device { text-align: left; background: none; padding: 0.2em 0; color: #1ed760; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-list { position: absolute; inset: 0; background: #111; padding: 0.6em 0.8em; display: flex; flex-direction: column; gap: 0.35em; overflow-y: auto; }
-.sp-list[hidden], .sp-controls[hidden], .sp-volume[hidden], .sp-btn[hidden], .sp-bar[hidden] { display: none; }
-.sp-list-title { font-weight: 600; }
-.sp-list-item { text-align: left; border-radius: 0.3em; }
-.sp-active { outline: 1px solid #1ed760; }
-.sp-list-close { align-self: flex-end; }
+.sp-note { color: var(--orange); }
+/* Not connected, nothing playing, errors: a small centred caption instead of a heading. */
+.sp-empty { justify-content: center; }
+.sp-empty .sp-top { flex: none; justify-content: center; text-align: center; }
+.sp-empty .sp-title { font-size: 1em; font-weight: 400; color: var(--label-2); white-space: normal; }
+.sp-caption { text-align: center; }
+.sp-bar { height: 1em; display: flex; align-items: center; cursor: pointer; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .2)) center / 100% 0.3em no-repeat; border-radius: 1em; }
+.sp-fill { height: 0.3em; background: var(--label); width: 0; border-radius: 1em; }
+.sp-times { font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.sp-controls { display: flex; align-items: center; justify-content: center; gap: 0.8em; }
+.sp-btn { font: inherit; color: inherit; text-shadow: inherit; background: var(--fill); border: 0; border-radius: 999px; min-width: 2.6em; height: 2.6em; padding: 0 1em; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; cursor: pointer; }
+.sp-btn .ic { font-size: 1.2em; }
+.sp-play { background: var(--fill-strong); width: 3.2em; height: 3.2em; }
+.sp-play .ic { font-size: 1.5em; }
+.sp-volume { flex: 1; min-width: 3em; accent-color: #fff; }
+.sp-device { background: none; padding: 0; height: auto; justify-content: flex-start; color: var(--label-2); overflow: hidden; white-space: nowrap; }
+.sp-device span { overflow: hidden; text-overflow: ellipsis; }
+.sp-list { position: absolute; inset: 0; background: rgba(28, 28, 30, .92); padding: var(--pane-pad); display: flex; flex-direction: column; gap: 0.5em; overflow-y: auto; }
+.sp-list-item { justify-content: flex-start; border-radius: 1em; height: auto; padding: 0.6em 1em; }
+.sp-list-item.sp-active { background: var(--fill-strong); font-weight: 600; }
+.sp-list-close { align-self: flex-start; }
+
+/* Battery */
+.bt { align-items: center; gap: 0.15em; }
+.bt-ring { position: relative; width: 2.6em; height: 2.6em; flex: none; display: flex; align-items: center; justify-content: center; }
+.bt-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bt-ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+.bt-track { stroke: rgba(255, 255, 255, .16); }
+.bt-fill { stroke: currentColor; stroke-dasharray: 0 100; }
+.bt-ring.w-warn { color: var(--orange); }
+.bt-pct { font-size: 0.8em; }
+.bt-state { font-size: max(2.2vmin, 0.4em); }
 
 /* PC stats */
 .w.pcs { justify-content: flex-start; gap: 0.5em; }
@@ -161,3 +198,4 @@
 .mac-muted { background: #8a1f1f; }
 .mac-note { min-height: 1.2em; text-align: center; color: #1ed760; }
 .mac-note.mac-bad { color: #ffb35e; }
+

@@ -98,6 +98,7 @@ async function start() {
   dots.innerHTML = layout.pages.map(() => '<i></i>').join('');
   glassLayer = createGlassLayer(document.getElementById('glass-host'), { look: layout.settings.look, loadImage: loadWallpaperImage });
   window.addEventListener('resize', redrawGlass);
+  document.getElementById('pages').addEventListener('glasschange', redrawGlass);
   const rotation = createRotation({
     pages: layout.pages.map((p) => p.duration),
     enabled: layout.rotation.enabled,
