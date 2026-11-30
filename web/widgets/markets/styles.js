@@ -199,14 +199,14 @@ export const STYLES = {
 
   // Where the price sits between the period's low and high; the tick marks the start.
   range(quotes, box, view) {
-    const c = setup(box, 'range'), { gw, gh, h, u } = c, strip = gh <= 2 && gw >= 5, cols = strip ? Math.floor(gw / 3) : gw >= 8 ? 2 : 1;
-    const titleH = gh <= 2 ? 0 : 4.2 * u, labels = gw / cols >= 4 && !strip;
+    const c = setup(box, 'range'), { gw, gh, h, u } = c, strip = gh <= 2 && gw >= 5, cols = strip ? Math.floor(gw / 3) : gw >= 12 ? 2 : 1;
+    const titleH = gh <= 2 ? 0 : 4.2 * u, labels = gw / cols >= 6 && !strip; // three prices need a column 6 cells wide
     const per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor((h - titleH) / ((labels ? 7.4 : 5.4) * u)))), rh = (h - titleH) / per;
     const row = (q) => {
       const x = chg(q), r = dayRange(q), s = vals(q), ok = s.length > 0;
       const at = ok ? r.at : () => 50; // no data: a centred dot rather than NaN
       const o = at(r.open), now = at(s[s.length - 1]);
-      return `<div class="mk-li" style="grid-template-columns:${gw <= 3 ? '6.6vmin' : '8vmin'} 1fr 7.6vmin;height:${rh}px"><span class="mk-sym mk-ell" style="font-size:2.1vmin">${sym(q)}</span>
+      return `<div class="mk-li" style="grid-template-columns:${gw <= 3 ? '6.6vmin' : '8vmin'} minmax(0,1fr) auto;height:${rh}px"><span class="mk-sym mk-ell" style="font-size:2.1vmin">${sym(q)}</span>
         <div><div class="mk-rg"><i class="mk-trk"></i><b style="left:${Math.min(o, now)}%;width:${Math.abs(now - o)}%;background:${x.col}"></b><i class="mk-open" style="left:${o}%"></i><i class="mk-now" style="left:${now}%;background:${x.col}"></i></div>
         ${labels ? `<div class="mk-rg-l"><span>${ok ? formatPrice(r.lo, q.currency) : '—'}</span><span>${price(q)}</span><span>${ok ? formatPrice(r.hi, q.currency) : '—'}</span></div>` : ''}</div>
         <span class="mk-v ${x.cls}">${x.pct}</span></div>`;

@@ -151,3 +151,10 @@ test('the CSS gives <b> in Markets a 600 weight', async () => {
   const css = await readFile(new URL('../../web/widgets/widgets.css', import.meta.url), 'utf8');
   assert.match(css, /\.mk b\s*\{\s*font-weight:\s*600;/);
 });
+
+test('rangeLabels: low/now/high only when a column is about 6 cells wide; the % column sizes to its content', () => {
+  assert.doesNotMatch(STYLES.range(QUOTES, boxFor(4, 4), VIEW).html, /mk-rg-l/);
+  const wide = STYLES.range(QUOTES, boxFor(8, 4), VIEW).html;
+  assert.match(wide, /mk-rg-l/);
+  assert.match(wide, /minmax\(0,1fr\) auto/);
+});

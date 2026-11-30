@@ -33,11 +33,13 @@ export function mount(cell, ctx) {
   body.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;min-width:0';
   const failedLine = el('div', 'mk-failed w-tertiary');
   let rows = null; // null until the first reply
+  let focused = null; // Focus's symbol, kept by name so it survives a symbol failing on another range
   let dead = false;
 
   const render = () => {
     if (dead || !rows) return;
     if (!rows.length) { body.replaceChildren(title()); return; }
+    view.focus = Math.max(0, rows.findIndex((q) => q.symbol === focused));
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
     const { html, charts } = STYLES[style](rows, box, view);
     body.innerHTML = html;
@@ -82,14 +84,14 @@ export function mount(cell, ctx) {
   root.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-focus], [data-range]');
     if (!t || !rows) return;
-    if (t.dataset.focus !== undefined) { view.focus = Number(t.dataset.focus); render(); return; }
-    const range = t.dataset.range, prev = view.chipPeriod, focused = (rows[view.focus] || rows[0] || {}).symbol;
+    if (t.dataset.focus !== undefined) { focused = (rows[Number(t.dataset.focus)] || {}).symbol; render(); return; }
+    const range = t.dataset.range, prev = view.chipPeriod, sym = focused || (rows[0] || {}).symbol;
     view.chipPeriod = range;
     render();
     let results = null;
     try { results = await ctx.bridge.call('markets.quotes', { symbols, range }); } catch { /* handled below */ }
     if (dead || view.chipPeriod !== range) return; // unmounted, or another chip was tapped since
-    if (results && !results.some((q) => q.error && q.symbol === focused)) { show(results); fetchedAt = Date.now(); return; }
+    if (results && !results.some((q) => q.error && q.symbol === sym)) { show(results); fetchedAt = Date.now(); return; }
     view.chipPeriod = prev;
     view.chipError = true;
     render();
