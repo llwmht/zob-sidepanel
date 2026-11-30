@@ -17,7 +17,7 @@ function chg(q) {
 }
 const known = (q) => chg(q).pct !== '—';
 const byChange = (a, b) => (known(b) ? b.changePercent : -1e9) - (known(a) ? a.changePercent : -1e9); // unknown last
-const price = (q) => (typeof q.price === 'number' ? formatPrice(q.price, q.currency) : '—');
+const price = (q) => (typeof q.price === 'number' ? esc(formatPrice(q.price, q.currency)) : '—');
 const base = (q) => (typeof q.previousClose === 'number' ? q.previousClose : undefined);
 const sym = (q) => esc(q.symbol);
 const vals = (q) => withPrice(q.series, q.price);
@@ -115,10 +115,11 @@ export const STYLES = {
     return { html, charts: c.charts };
   },
 
-  // One symbol at a time in large type (view.tick picks it), page dots and a full-bleed chart.
+  // One symbol at a time in large type (view.tick picks it), page dots and a full-bleed chart; it fades in
+  // unless view.fade is false (same symbol as the last render).
   spotlight(quotes, box, view) {
     const c = setup(box, 'spotlight'), { gw, gh, w, h, u } = c, k = (view.tick || 0) % quotes.length, q = quotes[k], x = chg(q);
-    const spot = view.reduceMotion ? '' : ' mk-spot';
+    const spot = view.reduceMotion || view.fade === false ? '' : ' mk-spot';
     // A dot and its gap take 1.6vmin; when they do not all fit the width, there are no dots.
     const dots = quotes.length * 1.6 * u <= w ? `<div class="mk-dots">${quotes.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</div>` : '';
     const size = Math.max(2, Math.min(h / u * 0.32, w / u * 0.16, 11));
@@ -208,7 +209,7 @@ export const STYLES = {
       const o = at(r.open), now = at(s[s.length - 1]);
       return `<div class="mk-li" style="grid-template-columns:${gw <= 3 ? '6.6vmin' : '8vmin'} minmax(0,1fr) auto;height:${rh}px"><span class="mk-sym mk-ell" style="font-size:2.1vmin">${sym(q)}</span>
         <div><div class="mk-rg"><i class="mk-trk"></i><b style="left:${Math.min(o, now)}%;width:${Math.abs(now - o)}%;background:${x.col}"></b><i class="mk-open" style="left:${o}%"></i><i class="mk-now" style="left:${now}%;background:${x.col}"></i></div>
-        ${labels ? `<div class="mk-rg-l"><span>${ok ? formatPrice(r.lo, q.currency) : '—'}</span><span>${price(q)}</span><span>${ok ? formatPrice(r.hi, q.currency) : '—'}</span></div>` : ''}</div>
+        ${labels ? `<div class="mk-rg-l"><span>${ok ? esc(formatPrice(r.lo, q.currency)) : '—'}</span><span>${price(q)}</span><span>${ok ? esc(formatPrice(r.hi, q.currency)) : '—'}</span></div>` : ''}</div>
         <span class="mk-v ${x.cls}">${x.pct}</span></div>`;
     };
     const ms = quotes.slice(0, cols * per);
@@ -217,26 +218,29 @@ export const STYLES = {
   },
 
   // A scrolling tape: 1-3 sideways lanes in a wide cell, an upward roll otherwise. Reduced motion: List.
+  // A negative delay of view.elapsed resumes the loop where it was, so a re-render does not restart it.
   ticker(quotes, box, view) {
     if (view.reduceMotion) return STYLES.list(quotes, box, view);
     const c = setup(box, 'ticker'), { gw, w, h, u } = c;
+    const delay = (dur) => `animation-duration:${dur}s;animation-delay:-${(view.elapsed || 0) % dur}s`;
+    const fill = (list) => Array(Math.ceil(6 / list.length)).fill(list).flat(); // a copy of at least 6 items covers the lane
     if (w / h >= 1.6) {
       const lanes = Math.max(1, Math.min(3, Math.floor(h / (7 * u)))), fs = Math.max(2, Math.min(h / lanes / u * 0.4, 3.4));
       const html = Array.from({ length: lanes }, (_, l) => {
-        const ms = quotes.slice(l * 2).concat(quotes.slice(0, l * 2));
+        const ms = fill(quotes.slice(l * 2).concat(quotes.slice(0, l * 2)));
         const items = ms.map((q) => {
           const x = chg(q), arrow = x.dir === 'up' ? '▲ ' : x.dir === 'down' ? '▼ ' : '';
           return `<span class="mk-tk"><b>${sym(q)}</b><span>${price(q)}</span><span class="${x.cls}">${arrow}${x.pct}</span></span>`;
         }).join('');
-        return `<div class="mk-lane" style="font-size:${fs}vmin"><div style="animation-duration:${30 + l * 8}s">${items}${items}</div></div>`;
+        return `<div class="mk-lane" style="font-size:${fs}vmin"><div style="${delay(30 + l * 8)}">${items}${items}</div></div>`;
       }).join('');
       return { html, charts: c.charts };
     }
-    const rows = quotes.map((q) => {
+    const rows = fill(quotes).map((q) => {
       const x = chg(q);
       return `<div class="mk-li" style="grid-template-columns:1fr auto auto;height:${6.4 * u}px"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-px" style="font-size:2.1vmin">${price(q)}</span><span class="${gw <= 3 ? '' : 'mk-pill '}${x.cls}" style="font-weight:600;font-size:2vmin">${x.pct}</span></div>`;
     }).join('');
-    return { html: `<div class="w-title" style="margin-bottom:.6vmin">Markets</div><div class="mk-vt"><div>${rows}${rows}</div></div>`, charts: c.charts };
+    return { html: `<div class="w-title" style="margin-bottom:.6vmin">Markets</div><div class="mk-vt"><div style="${delay(24)}">${rows}${rows}</div></div>`, charts: c.charts };
   },
 };
 

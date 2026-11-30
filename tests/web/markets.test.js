@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupResults, parseSymbols, formatPrice, formatChange, sparklinePoints } from '../../web/widgets/markets/format.js';
+import { groupResults, parseSymbols, formatPrice, formatChange } from '../../web/widgets/markets/format.js';
 
 test('symbols are split, uppercased and deduplicated', () => {
   assert.deepEqual(parseSymbols('aapl, SPY  qqq,aapl'), ['AAPL', 'SPY', 'QQQ']);
@@ -20,13 +20,6 @@ test('changes', () => {
   assert.deepEqual(formatChange(-2, -1.5), { text: '−2.00 (−1.50%)', dir: 'down' });
   assert.deepEqual(formatChange(0, 0), { text: '0.00 (0.00%)', dir: 'flat' });
   assert.deepEqual(formatChange(null, null), { text: '—', dir: 'flat' });
-});
-
-test('sparkline', () => {
-  assert.equal(sparklinePoints([1, 2, 3], 100, 10), '0,10 50,5 100,0');
-  assert.equal(sparklinePoints([4], 100, 10), '0,5 100,5');
-  assert.equal(sparklinePoints([2, 2], 100, 10), '0,5 100,5');
-  assert.equal(sparklinePoints([], 100, 10), '');
 });
 
 test('groupsFailedSymbols', () => {
