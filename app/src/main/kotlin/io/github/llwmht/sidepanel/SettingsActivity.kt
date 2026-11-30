@@ -147,6 +147,7 @@ class SettingsActivity : Activity() {
         showAdminState()
         showSpotifyState()
         found.clear()
+        seen.clear()
         foundList.removeAllViews()
         showPcs()
         app.pcDiscovery.start(::onFound)
