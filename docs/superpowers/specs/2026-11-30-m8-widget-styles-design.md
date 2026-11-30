@@ -58,6 +58,9 @@ chart endpoint as follows:
 
 The styles derive everything from those fields:
 - **Change and %:** `change` and `changePercent`. The dashed baseline is `previousClose`.
+- **Live price as last point:** every style draws from `series` with `price` appended as its last
+  point (`withPrice` in draw.js), because the closes lag the live price. The app does not change
+  `series`. This keeps the Range dot inside its bar and makes each line end on the live price.
 - **Percent line (Compare):** `(v − previousClose) / previousClose × 100` for each point, so the end of
   each line equals the % that is shown. When `previousClose` is null, the first point is used instead.
 - **Low, high and start (Range):** the minimum and maximum of `series` and its first point. The title
@@ -86,8 +89,8 @@ It shows as a plain `<select>`, since it has no `preview`.
 - **Which period:** they start on the widget's Period. Tapping one fetches that range and redraws the
   Focus chart and figures only.
 - **While loading:** the tapped chip shows as selected and the old chart stays until the data arrives.
-- **On error:** the chip goes back to the previous period and a short "Unavailable" shows in the
-  figures for 3 s.
+- **On error:** a failed call, or an error row for the focused symbol, counts as an error. The chip
+  goes back to the previous period and a short "Unavailable" shows in the figures for 3 s.
 - **How long it lasts:** the choice is not saved. It lasts until the widget is shown again, as with
   the symbol chips.
 - **Refresh:** the 60 s refresh asks for the period on screen.
@@ -114,8 +117,9 @@ These rules hold for every style:
   repeating past 6.
 - **States:** the loading, empty ("Add symbols in the editor"), too-many, unavailable and "No data for X"
   states are the same as today, whatever the style.
-- **Number of symbols:** up to 20 symbols, and each style shows as many as fit. List and Ticker scroll
-  or roll through the rest. Tiles and Charts show the first n that fit.
+- **Number of symbols:** up to 20 symbols, and each style shows as many as fit. Only Ticker rolls through
+  all of them. List, Tiles, Charts, Range and Compare show the first n that fit, as in the prototype.
+  There is no touch scrolling, which would compete with the panel's page swipe.
 - **Motion:** Spotlight's timer and Ticker's animation run only while `ctx.active()` is true. With the
   system's reduce-motion setting on, Spotlight still changes symbol but without the fade, and Ticker
   stops scrolling and shows a static list instead.
@@ -138,8 +142,18 @@ A new setting type, which every widget can use later:
     it. The name sits under the thumbnail. The selected thumbnail has the accent ring. Each thumbnail is a
     button with `aria-pressed`, and arrow keys move between them.
   - **Without `preview`:** a plain `<select>`.
-- The thumbnails are built when the widget is selected and when its size changes, and destroyed when
-  the inspector redraws for anything else. Only the selected widget's thumbnails exist at any time.
+- **Saving a pick:** clicking a thumbnail saves through `ed.edit`, so it is one undo step and does not
+  redraw the inspector. The picker moves the ring and `aria-pressed` itself.
+- **Mounting:** the picker keeps its iframes in a module-level mount, keyed by the widget id, w × h,
+  the Period and the symbols.
+  - On each `drawInspector`, the same key reattaches the existing thumbnails (the DOM nodes move into
+    the new form) and only the selected thumbnail is updated.
+  - A new key rebuilds them.
+  - A widget deselected, or another panel shown, destroys them.
+  - So a Period change, an undo or a resize rebuilds the thumbnails only when they would look
+    different.
+- **Choice fields:** a `choice` field without preview (like Period) saves through `ed.change`, so the
+  inspector redraws and the thumbnails pick up the new Period.
 - The thumbnails use the widget's current Period, through the sample bridge's `range`.
 
 ## Code shape
@@ -160,7 +174,7 @@ A new setting type, which every widget can use later:
   - `model.test.js`: choice coercion.
   - `widgets.test.js`: accepts `choice` with options.
 - `docs/PLAN.md` (widget contract) mentions the `choice` type.
-- App: `Markets.kt` takes the range (an enum of the four ranges with URL parameters and cache time), keys its cache by symbol and range, and thins long series. `BridgeDispatcher` passes `range` on. Tests in `MarketsTest`: the URL for each range, an unknown range falling back to 1d, the cache key per range, the thinning to 300 points with the last point kept, and the period change taken from `chartPreviousClose`.
+- App: `Markets.kt` takes the range (an enum of the four ranges with URL parameters and cache time), keys its cache by symbol and range, and thins long series. `App.kt` (where `markets.quotes` reads its params) passes `range` on. Tests in `MarketsTest`: the URL for each range, an unknown range falling back to 1d, the cache key per range and the thinning to 300 points with the last point kept. A regression test pins the period change to `chartPreviousClose`: that behaviour already exists.
 
 ## Left to the builder
 
