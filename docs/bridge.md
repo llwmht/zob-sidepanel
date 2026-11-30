@@ -35,6 +35,10 @@ replies may arrive in a different order than the calls. The `pc.*` methods have 
 computer that stops answering does not delay the others. The 5-second timeout still applies; the app's
 own network timeouts are shorter.
 
+## The wallpaper
+
+The panel reads the wallpaper image with a plain `GET /wallpaper` (not a bridge method); 404 means none is set and the panel draws a generated one. Only a paired editor on the LAN may `PUT` a JPEG (at most 3 MiB, answers 204, 415 for other content, 413 for too large) or `DELETE` it; the loopback panel may only `GET`.
+
 ## Methods
 
 | method | params | result |

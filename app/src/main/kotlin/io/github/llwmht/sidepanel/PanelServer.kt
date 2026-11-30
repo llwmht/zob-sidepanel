@@ -20,6 +20,7 @@ class PanelServer(
     host: String = "127.0.0.1",
     private val api: Api? = null,
     private val access: (AccessPolicy.Request) -> Int? = { null },
+    private val wallpaper: WallpaperStore? = null,
     /** Handles the Spotify sign-in redirect; returns the HTML page to show. */
     private val spotifyCallback: ((Map<String, String>) -> String)? = null,
 ) : NanoHTTPD(host, port) {
@@ -37,6 +38,7 @@ class PanelServer(
         }
 
         if (uri.startsWith("/api/")) return serveApi(session, uri)
+        if (uri == "/wallpaper") return serveWallpaper(session)
         if (uri == "/spotify/callback" && session.method == Method.GET) {
             val callback = spotifyCallback ?: return notFound()
             val params = session.parameters.mapValues { it.value.firstOrNull() ?: "" }
@@ -53,6 +55,33 @@ class PanelServer(
             addHeader("Cache-Control", "no-cache")
         }
     }
+
+    private fun serveWallpaper(session: IHTTPSession): Response {
+        val store = wallpaper ?: return notFound()
+        return when (session.method) {
+            Method.GET -> {
+                val bytes = store.read() ?: return notFound()
+                newFixedLengthResponse(Response.Status.OK, "image/jpeg", bytes.inputStream(), bytes.size.toLong())
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
+            Method.PUT -> {
+                val length = session.headers["content-length"]?.toLongOrNull() ?: 0L
+                if (length > MAX_WALLPAPER) return text(413, "image too large")
+                val bytes = ByteArray(length.toInt())
+                DataInputStream(session.inputStream).readFully(bytes)
+                // JPEG starts FF D8 FF.
+                if (bytes.size < 3 || bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte() || bytes[2] != 0xFF.toByte()) {
+                    return text(415, "not a JPEG")
+                }
+                store.write(bytes)
+                noContent()
+            }
+            Method.DELETE -> { store.delete(); noContent() }
+            else -> text(405, "method not allowed")
+        }
+    }
+
+    private fun noContent() = newFixedLengthResponse(status(204), null, null as InputStream?, 0)
 
     private fun serveApi(session: IHTTPSession, uri: String): Response {
         val api = api ?: return notFound()
@@ -106,6 +135,7 @@ class PanelServer(
     companion object {
         const val MAX_BODY = 1024L * 1024L
         const val MAX_PAIR_BODY = 256L
+        const val MAX_WALLPAPER = 3L * 1024L * 1024L
     }
 }
 

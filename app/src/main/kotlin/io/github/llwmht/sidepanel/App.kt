@@ -139,6 +139,7 @@ class App : Application() {
             { path -> try { assets.open(path) } catch (e: Exception) { null } },
             host = if (lanEnabled) "0.0.0.0" else "127.0.0.1",
             api = editorApi,
+            wallpaper = WallpaperStore(filesDir),
             spotifyCallback = spotifyAuth::complete,
             access = { r ->
                 val decision = AccessPolicy.decide(r, lanEnabled, pairing::isValid)
