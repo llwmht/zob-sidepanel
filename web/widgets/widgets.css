@@ -1,17 +1,50 @@
-/* Shared look for built-in widgets. Each widget fills its grid cell. */
+/* Shared look for built-in widgets (Liquid Glass). Tokens come from ../shared/tokens.css.
+   The glass pane is drawn behind each cell, so a widget root stays transparent.
+   Base classes (use these, add a widget prefix for the rest):
+     .w           widget root: fills the cell, pane padding, column flex, text shadow for glass
+     .w-title     widget title line (2.3vmin, 600, secondary), optional icon inside
+     .w-big       large figure: tabular numerals, weight 300 (or 600 with .w-strong), tight leading
+     .w-muted     secondary text (66 % white)
+     .w-tertiary  tertiary text (42 % white): reset times, units, never essential text
+     .w-row       baseline row: label left, value right
+     .w-key       square-ish key on the glass: 10 % white fill, centred glyph + caption
+     .w-key-glyph icon box inside a key (3.6vmin)
+     .w-key.is-off / .is-hold  red fill (muted) / white inset ring (hold to confirm)
+     .w-up .w-down .w-warn .w-info  signal colours (green / red / orange / blue); pair with a label
+     .ic          icon from shared/icons.js (1em, stroke currentColor); .ic .f is filled
+   Text never goes below 2vmin on the panel; weights 300, 400, 500, 600 only. */
 .w {
   height: 100%;
   box-sizing: border-box;
-  padding: 0.6em 0.8em;
-  background: #111;
+  padding: var(--pane-pad);
+  background: none;
+  color: var(--label);
+  text-shadow: var(--text-shadow);
   border-radius: inherit;
   display: flex;
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
+  min-width: 0;
+  min-height: 0;
 }
-.w-muted { color: #8a8a8a; }
-.w-big { font-weight: 200; font-variant-numeric: tabular-nums; line-height: 1; }
+.w-title { display: flex; align-items: center; gap: 0.6em; font-size: 2.3vmin; font-weight: 600; color: var(--label-2); letter-spacing: 0.01em; }
+.w-title .ic { font-size: 1.1em; }
+.w-big { font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+.w-big.w-strong { font-weight: 600; }
+.w-muted { color: var(--label-2); }
+.w-tertiary { color: var(--label-3); }
+.w-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; font-variant-numeric: tabular-nums; }
+.w-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8vmin; border-radius: 2.2vmin; background: var(--fill); font: inherit; color: inherit; border: 0; }
+.w-key-glyph { font-size: 3.6vmin; line-height: 1; }
+.w-key.is-off { background: var(--red); }
+.w-key.is-hold { box-shadow: inset 0 0 0 0.3vmin rgba(255, 255, 255, 0.5); }
+.w-up { color: var(--green); }
+.w-down { color: var(--red); }
+.w-warn { color: var(--orange); }
+.w-info { color: var(--blue); }
+.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ic .f { fill: currentColor; stroke: none; }
 
 /* Markets */
 .w.mk { justify-content: flex-start; gap: 0.35em; overflow-y: auto; }
