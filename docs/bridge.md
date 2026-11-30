@@ -59,7 +59,7 @@ own network timeouts are shorter.
 | `pc.select` (background) | `{id: string}` | null; the computer `pc.state`, `pc.action` and `pc.cover` talk to (an unknown id is ignored) |
 | `pc.state` (background) | – | the selected computer's snapshot (spec "Agent API": `{agent, stats, media, claude, macros, mic}`) plus `online: true` and `name`; otherwise `{online: false, error}`. Never an error reply. Cached one second per computer; one request at a time per computer; a computer that failed is asked again at most every 5 seconds |
 | `pc.action` (background) | `{type: "macro", id}`, `{type: "media", action: "play"\|"pause"\|"next"\|"previous"}` or `{type: "volume", percent}` | `{ok: true}` or `{ok: false, error}`. Only `type`, `id`, `action` (strings) and `percent` (number) are sent on |
-| `pc.cover` (background) | `{v: string}` (`media.coverVersion`, lowercase hex, at most 64 characters) | the cover as a `data:image/...;base64,` URL, or null when the computer has none for that version |
+| `pc.cover` (background) | `{v: string}` (`media.coverVersion`, lowercase hex, at most 64 characters) | the cover as a `data:image/...;base64,` URL, or null when the computer has none for that version; an error reply when it is offline (`<name> is offline`), has revoked this tablet or changed certificate (`Pair again (Settings)`), answers oddly (`Unexpected answer from the computer`), or `v` is not a valid version (`Bad cover version`) |
 
 Spotify methods need the owner signed in (Settings → Connect Spotify) and Spotify Premium. Their error
 messages are meant to be shown as they are: `Spotify Premium is needed to control playback`,
