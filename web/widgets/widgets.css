@@ -70,16 +70,76 @@
 .wx-temps { min-width: 4.5em; text-align: right; }
 
 /* Markets */
-.mk { justify-content: flex-start; gap: 0.5em; overflow-y: auto; }
-.mk .w-title { margin-bottom: 0.3em; }
-.mk-row { display: flex; align-items: center; gap: 0.8em; min-height: 2.4em; }
-.mk-sym { flex: 0 0 5.5em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mk-spark { flex: 1; height: 1.8em; min-width: 2em; }
-.mk-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.mk-right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mk-price { font-weight: 600; }
-.mk-change { font-size: max(2vmin, 0.9em); }
+.mk { position: relative; justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
+.mk-row { display: flex; align-items: center; gap: 1.4vmin; min-width: 0; }
+.mk-fill { flex: 1; }
+.mk-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mk-chart { position: relative; flex: 1; min-height: 0; min-width: 0; }
+.mk-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mk-pill { display: inline-block; text-align: center; padding: 0.3vmin 1vmin; border-radius: 0.9vmin; font-size: 2vmin; font-weight: 600; color: var(--label); background: var(--fill); text-shadow: none; min-width: 8.6vmin; }
+.mk-pill.w-up { color: #fff; background: var(--green); }
+.mk-pill.w-down { color: #fff; background: var(--red); }
 .mk-failed { margin-top: auto; padding-top: 0.5em; }
+/* List (Range and Ticker reuse its rows) */
+.mk-li { display: grid; align-items: center; column-gap: 1.6vmin; border-bottom: 1px solid rgba(255, 255, 255, .08); min-width: 0; }
+.mk-li:last-child { border-bottom: 0; }
+.mk-sym { font-weight: 600; font-size: 2.5vmin; }
+.mk-nm { font-size: 2vmin; color: var(--label-3); }
+.mk-px { text-align: right; font-weight: 600; font-size: 2.4vmin; }
+.mk-spk { position: relative; height: 70%; }
+.mk-cols2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3vmin; flex: 1; min-height: 0; align-content: start; }
+.mk-strip { display: flex; flex: 1; gap: 1vmin; min-height: 0; }
+.mk-strip > div { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 1.4vmin; border-left: 1px solid rgba(255, 255, 255, .08); }
+.mk-strip > div:first-child { border-left: 0; padding-left: 0; }
+/* Focus */
+.mk-chips { display: flex; gap: 0.6vmin; }
+.mk-chips span { font-size: 2vmin; font-weight: 600; padding: 0.3vmin 1vmin; border-radius: 99px; color: var(--label-2); }
+.mk-chips span.on { background: var(--fill-strong); color: var(--label); }
+.mk-minis { display: grid; gap: 1vmin; margin-top: 1.4vmin; }
+.mk-minis div { background: var(--fill); border-radius: 1.6vmin; padding: 1vmin 1.2vmin; display: flex; align-items: center; gap: 1vmin; min-width: 0; }
+.mk-minis div.on { background: var(--fill-strong); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.mk-minis b { font-size: 2vmin; }
+.mk-minis i { font-style: normal; font-size: 2vmin; font-weight: 600; margin-left: auto; }
+/* Tiles and Charts */
+.mk-tiles { flex: 1; display: grid; gap: 1vmin; min-height: 0; }
+.mk-tile { position: relative; border-radius: 1.8vmin; padding: 1.1vmin 1.3vmin; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.mk-tile b, .mk-sm b { font-size: 2.1vmin; }
+.mk-sm { background: var(--fill); border-radius: 1.8vmin; padding: 1.1vmin 1.3vmin 0.6vmin; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* Spotlight */
+.mk-spot { animation: mk-in .5s ease both; }
+@keyframes mk-in { from { opacity: 0; transform: translateY(1vmin); } to { opacity: 1; transform: none; } }
+.mk-dots { display: flex; gap: 0.7vmin; justify-content: center; }
+.mk-dots i { width: 0.9vmin; height: 0.9vmin; border-radius: 50%; background: rgba(255, 255, 255, .3); }
+.mk-dots i.on { background: #fff; }
+/* .mk carries the pane padding, so a full-bleed chart sits on its edges */
+.mk-bleed { position: absolute; left: 0; right: 0; bottom: 0; height: 55%; }
+/* Compare */
+.mk-bars { display: grid; align-items: center; column-gap: 1.2vmin; flex: 1; min-height: 0; align-content: space-evenly; }
+.mk-bars .mk-sym { font-size: 2vmin; }
+.mk-bar { position: relative; height: 1.6vmin; }
+.mk-bar::before { content: ""; position: absolute; left: 50%; top: -0.6vmin; bottom: -0.6vmin; width: 1px; background: rgba(255, 255, 255, .25); }
+.mk-bar b { position: absolute; top: 0; bottom: 0; border-radius: 0.5vmin; }
+.mk-v { font-size: 2vmin; font-weight: 600; text-align: right; }
+.mk-legend { display: flex; flex-wrap: wrap; gap: 0.6vmin 2vmin; font-size: 2vmin; color: var(--label-2); margin-top: 0.8vmin; }
+.mk-legend i { display: inline-block; width: 1.1vmin; height: 1.1vmin; border-radius: 50%; margin-right: 0.6vmin; }
+/* Range */
+.mk-rg { position: relative; height: 1.8vmin; }
+.mk-trk { position: absolute; left: 0; right: 0; top: 0.6vmin; height: 0.6vmin; border-radius: 1vmin; background: rgba(255, 255, 255, .18); }
+.mk-rg b { position: absolute; top: 0.6vmin; height: 0.6vmin; border-radius: 1vmin; }
+.mk-open { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .7); }
+.mk-now { position: absolute; top: 50%; width: 1.6vmin; height: 1.6vmin; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 0.3vmin rgba(0, 0, 0, .35); }
+.mk-rg-l { display: flex; justify-content: space-between; font-size: 2vmin; color: var(--label-3); margin-top: 0.3vmin; }
+/* Ticker: .mk-paused (set by the widget when inactive) stops the tape and the roll */
+.mk-lane { flex: 1; overflow: hidden; display: flex; align-items: center; border-top: 1px solid rgba(255, 255, 255, .08); -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+.mk-lane:first-child { border-top: 0; }
+.mk-lane > div, .mk-vt > div { display: flex; white-space: nowrap; animation: mk-tape linear infinite; }
+.mk-tk { display: inline-flex; gap: 0.8em; padding-right: 2.4em; font-weight: 600; }
+.mk-tk > span:nth-child(2) { color: var(--label-2); }
+.mk-vt { flex: 1; overflow: hidden; min-height: 0; -webkit-mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); }
+.mk-vt > div { flex-direction: column; animation-name: mk-roll; animation-duration: 24s; }
+@keyframes mk-tape { to { transform: translateX(-50%); } }
+@keyframes mk-roll { to { transform: translateY(-50%); } }
+.mk-paused .mk-lane > div, .mk-paused .mk-vt > div { animation-play-state: paused; }
 
 /* Spotify */
 .sp { position: relative; justify-content: space-between; gap: 0.5em; }
