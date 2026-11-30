@@ -87,7 +87,7 @@ export function createGlassLayer(host, opts) {
     // Drawn at the host's device resolution.
     const generate = (name, seed) => {
       const dpr = win.devicePixelRatio || 1;
-      return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed);
+      return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed, doc);
     };
     // An image without a stored file falls back to the default generated wallpaper.
     const pending = wp.kind === 'image'

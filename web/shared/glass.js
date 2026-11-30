@@ -38,6 +38,7 @@ void main(){
   vec2 p = vec2(v.x, 1. - v.y) * res;
   vec3 col = tex(sharp, p);
   float shadow = 0.;
+  bool inside = false;
   for (int i = 0; i < ${MAX}; i++) {
     if (i >= n) break;
     vec4 R = rects[i]; vec4 S = shape[i];
@@ -72,9 +73,10 @@ void main(){
     // Inner glow just inside the rim.
     g += (1. - smoothstep(0., bevel * .9, -d)) * .015;
     col = g;
-    shadow = 0.;
+    inside = true;
   }
-  col *= 1. - shadow;
+  // A pane is never darkened by another pane's contact shadow.
+  col *= 1. - (inside ? 0. : shadow);
   gl_FragColor = vec4(col, 1.);
 }`;
 
