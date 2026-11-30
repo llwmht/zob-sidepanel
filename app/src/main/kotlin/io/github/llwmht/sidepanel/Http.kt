@@ -25,31 +25,38 @@ class UrlConnectionHttp(private val readMs: Int = 2500) : Http {
     override fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResult {
         val u = URL(url)
         if (BuildConfig.DEBUG) Log.d(App.TAG, "http $method ${u.host}${u.path}")
-        val c = u.openConnection() as HttpURLConnection
-        try {
-            c.connectTimeout = connectMs
-            c.readTimeout = readMs
-            c.requestMethod = method
-            c.instanceFollowRedirects = false
-            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (method == "PUT" || method == "POST") {
-                // Spotify refuses a PUT/POST without a length, so an empty body is still sent.
-                val bytes = (body ?: "").toByteArray(Charsets.UTF_8)
-                c.doOutput = true
-                c.setFixedLengthStreamingMode(bytes.size)
-                c.outputStream.use { it.write(bytes) }
-            }
-            val status = c.responseCode
-            val stream = if (status >= 400) c.errorStream else c.inputStream
-            val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-            return HttpResult(status, text)
-        } catch (e: IOException) {
-            throw e
-        } catch (e: RuntimeException) {
-            // Some Android versions throw runtime exceptions for network failures.
-            throw IOException(e.message, e)
-        } finally {
-            c.disconnect()
+        return (u.openConnection() as HttpURLConnection).exchange(method, headers, body, connectMs, readMs)
+    }
+}
+
+/** Sends one request on this connection, reads the reply and disconnects. */
+internal fun HttpURLConnection.exchange(
+    method: String, headers: Map<String, String>, body: String?, connectMs: Int, readMs: Int,
+): HttpResult {
+    val c = this
+    try {
+        c.connectTimeout = connectMs
+        c.readTimeout = readMs
+        c.requestMethod = method
+        c.instanceFollowRedirects = false
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        if (method == "PUT" || method == "POST") {
+            // Spotify refuses a PUT/POST without a length, so an empty body is still sent.
+            val bytes = (body ?: "").toByteArray(Charsets.UTF_8)
+            c.doOutput = true
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
         }
+        val status = c.responseCode
+        val stream = if (status >= 400) c.errorStream else c.inputStream
+        val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+        return HttpResult(status, text)
+    } catch (e: IOException) {
+        throw e
+    } catch (e: RuntimeException) {
+        // Some Android versions throw runtime exceptions for network failures.
+        throw IOException(e.message, e)
+    } finally {
+        c.disconnect()
     }
 }
