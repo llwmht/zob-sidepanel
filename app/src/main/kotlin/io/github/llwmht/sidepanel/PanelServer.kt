@@ -21,6 +21,8 @@ class PanelServer(
     private val api: Api? = null,
     private val access: (AccessPolicy.Request) -> Int? = { null },
     private val wallpaper: WallpaperStore? = null,
+    /** Called after the stored wallpaper changed (PUT or DELETE), so the panel loads it again. */
+    private val onWallpaperChange: () -> Unit = {},
     /** Handles the Spotify sign-in redirect; returns the HTML page to show. */
     private val spotifyCallback: ((Map<String, String>) -> String)? = null,
 ) : NanoHTTPD(host, port) {
@@ -74,9 +76,10 @@ class PanelServer(
                     return text(415, "not a JPEG")
                 }
                 store.write(bytes)
+                onWallpaperChange()
                 noContent()
             }
-            Method.DELETE -> { store.delete(); noContent() }
+            Method.DELETE -> { store.delete(); onWallpaperChange(); noContent() }
             else -> text(405, "method not allowed")
         }
     }

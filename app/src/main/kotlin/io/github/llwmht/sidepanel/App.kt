@@ -108,7 +108,9 @@ class App : Application() {
             catalog = { widgetCatalog({ assets.list(it) }, { p -> try { assets.open(p) } catch (e: Exception) { null } }) },
             device = {
                 val m = resources.displayMetrics
-                JSONObject().put("width", (m.widthPixels / m.density).toInt()).put("height", (m.heightPixels / m.density).toInt()).toString()
+                // Size in dp (the editor's stage works in CSS px); density lets an upload match the real pixels.
+                JSONObject().put("width", (m.widthPixels / m.density).toInt()).put("height", (m.heightPixels / m.density).toInt())
+                    .put("density", m.density.toDouble()).toString()
             },
             reloadPanel = { onPanelReload?.invoke() },
         )
@@ -140,6 +142,7 @@ class App : Application() {
             host = if (lanEnabled) "0.0.0.0" else "127.0.0.1",
             api = editorApi,
             wallpaper = WallpaperStore(filesDir),
+            onWallpaperChange = { onPanelReload?.invoke() },
             spotifyCallback = spotifyAuth::complete,
             access = { r ->
                 val decision = AccessPolicy.decide(r, lanEnabled, pairing::isValid)

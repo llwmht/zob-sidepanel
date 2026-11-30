@@ -10,6 +10,12 @@ export function coverSize(iw, ih, sw, sh) {
   return { w, h, x: (sw - w) / 2, y: (sh - h) / 2 };
 }
 
+/** The screen in real pixels: /api/device gives CSS px (dp) and the density. */
+export function uploadSize(device) {
+  const k = device.density > 0 ? device.density : 1;
+  return { width: Math.round(device.width * k), height: Math.round(device.height * k) };
+}
+
 /** Sends a JPEG blob; resolves {ok, message} (and paired: false on 401). */
 export function sendWallpaper(blob, fetchFn) {
   const opts = { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', 'X-Sidepanel': '1' }, body: blob, credentials: 'same-origin' };
@@ -36,14 +42,15 @@ function decode(file) {
   });
 }
 
-/** Scales `file` to cover a screen of `device` {width, height}, encodes it and sends it. */
+/** Scales `file` to cover the screen of `device` (from /api/device), encodes it and sends it. */
 export function uploadWallpaper(file, device) {
+  const screen = uploadSize(device);
   return decode(file).then((img) => {
     if (!img || !img.naturalWidth) return { ok: false, message: 'This image cannot be read' };
     const canvas = document.createElement('canvas');
-    canvas.width = device.width;
-    canvas.height = device.height;
-    const c = coverSize(img.naturalWidth, img.naturalHeight, device.width, device.height);
+    canvas.width = screen.width;
+    canvas.height = screen.height;
+    const c = coverSize(img.naturalWidth, img.naturalHeight, screen.width, screen.height);
     canvas.getContext('2d').drawImage(img, c.x, c.y, c.w, c.h);
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92)).then((blob) =>
       (blob ? sendWallpaper(blob, (url, opts) => fetch(url, opts)) : { ok: false, message: 'This image cannot be read' }));
