@@ -12,11 +12,9 @@ function el(tag, cls, text) {
   return e;
 }
 
-/** Mounts one miniature in `pv` once its frame has loaded. */
-function miniature(ed, pv, entry) {
+/** Mounts a miniature of a `type` widget, `w` × `h` cells with `settings`, in `pv` once its frame has loaded. Returns its unmount. */
+export function miniature(ed, pv, type, w, h, settings) {
   const { width, height } = ed.state.device;
-  const m = entry.manifest;
-  const size = m.defaultSize || { w: 4, h: 2 };
   const iframe = el('iframe', 'mini');
   iframe.tabIndex = -1;
   iframe.title = '';
@@ -26,7 +24,7 @@ function miniature(ed, pv, entry) {
   iframe.src = 'frame.html?mini';
   iframe.addEventListener('load', () => {
     const frame = iframe.contentWindow.frame;
-    frame.render({ widgets: [{ id: 'mini', type: entry.type, x: 0, y: 0, w: size.w, h: size.h, settings: Object.assign(ed.defaultSettings(m), SAMPLE_SETTINGS[entry.type]) }] });
+    frame.render({ widgets: [{ id: 'mini', type, x: 0, y: 0, w, h, settings }] });
     const r = frame.cellRect();
     if (!r) return;
     // Fit the cell inside the preview box, centred.
@@ -88,7 +86,8 @@ export function openGallery(ed) {
     card.append(pv, el('div', 'n', m.name), el('div', 'd', m.description || ''));
     card.addEventListener('click', () => { close(); ed.addWidget(entry.type); });
     gallery.appendChild(card);
-    unmounts.push(miniature(ed, pv, entry));
+    const size = m.defaultSize || { w: 4, h: 2 };
+    unmounts.push(miniature(ed, pv, entry.type, size.w, size.h, Object.assign(ed.defaultSettings(m), SAMPLE_SETTINGS[entry.type])));
   }
   const firstCard = gallery.querySelector('.card');
   if (firstCard) firstCard.focus();

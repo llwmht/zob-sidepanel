@@ -5,6 +5,7 @@ import { coerceSetting, movePage, removePage } from './model.js';
 import { GLASS_PRESETS } from '../shared/look.js';
 import { WALLPAPER_NAMES, makeWallpaper } from '../shared/wallpapers.js';
 import { uploadWallpaper } from './wallpaper-upload.js';
+import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -88,12 +89,28 @@ function widgetPanel(ed, root) {
   const w = page.widgets.find((x) => x.id === state.selected);
   const m = ed.manifestOf(w.type);
   head(root, m.name, page.id + ' page · ' + w.w + ' × ' + w.h + ' cells');
-  const rows = Object.entries(m.settings || {}).map(([key, spec]) => {
+  const target = () => ed.currentPage().widgets.find((x) => x.id === w.id);
+  const style = (m.settings || {}).style;
+  if (style && style.type === 'choice' && style.preview) {
+    const settings = Object.assign(ed.defaultSettings(m), w.settings);
+    const node = stylePicker(ed, w, pickerKey(w, settings), style, coerceSetting(style, settings.style),
+      (v) => ed.edit(() => { target().settings.style = v; }));
+    // A picker kept from the last draw stays where it is (a frame taken out of the page reloads): the heading moves above it.
+    if (node.parentNode === root) root.prepend(...Array.from(root.children).filter((c) => c !== node));
+    else root.appendChild(node);
+  } else destroyPicker();
+  const rows = Object.entries(m.settings || {}).filter(([, spec]) => !(spec.type === 'choice' && spec.preview)).map(([key, spec]) => {
     const cur = w.settings[key] === undefined ? spec.default : w.settings[key];
-    const set = (raw) => ed.edit(() => {
-      const target = ed.currentPage().widgets.find((x) => x.id === w.id);
-      target.settings[key] = coerceSetting(spec, raw);
-    });
+    const set = (raw) => ed.edit(() => { target().settings[key] = coerceSetting(spec, raw); });
+    if (spec.type === 'choice') {
+      // Saved with a redraw, so the style thumbnails pick up the new value; the select keeps keyboard focus.
+      const s = choice(spec.options, coerceSetting(spec, cur), (v) => {
+        ed.change(() => { target().settings[key] = coerceSetting(spec, v); });
+        const again = document.getElementById(s.id);
+        if (again) again.focus();
+      });
+      return row(spec.label, s);
+    }
     if (spec.type === 'boolean') return row(spec.label, toggle(cur === true, set));
     const attrs = spec.type === 'number' ? { step: 'any' } : {};
     if (spec.placeholder) attrs.placeholder = spec.placeholder;
@@ -306,11 +323,18 @@ const PANELS = {
 export function drawInspector(ed) {
   const root = document.getElementById('inspector');
   const focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
-  root.textContent = '';
-  uid = 0;
-  const form = el('div', 'form');
-  root.appendChild(form);
   const panel = ed.state.panel === 'widget' && !ed.state.selected ? 'page' : ed.state.panel;
+  if (panel !== 'widget') destroyPicker();
+  // Everything is drawn again except a mounted style picker, which never leaves the page (its frames would reload).
+  let form = root.querySelector('.form');
+  const kept = form && form.querySelector(':scope > .picker');
+  if (kept) for (const c of Array.from(form.children)) { if (c !== kept) c.remove(); }
+  else {
+    root.textContent = '';
+    form = el('div', 'form');
+    root.appendChild(form);
+  }
+  uid = 0;
   PANELS[panel](ed, form);
   // A redraw after a change keeps keyboard focus on the same control.
   if (focused) { const again = document.getElementById(focused); if (again) again.focus(); }

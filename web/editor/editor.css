@@ -118,6 +118,13 @@ code { font-size: 12px; color: var(--label-2); word-break: break-all; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
 .thumb.on { box-shadow: 0 0 0 2px var(--accent); }
 .thumbs + .r { border-top: 1px solid var(--sep); }
+/* Style picker: a live miniature per style, the name under it, the current one ringed */
+.picks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 12px; }
+.pick { border: 0; border-radius: 4px; padding: 0; background: transparent; display: flex; flex-direction: column;
+  font-size: 12px; color: var(--label-2); text-align: center; }
+.pick .pv { display: block; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.pick.on { color: var(--label); font-weight: 600; }
+.pick.on .pv { box-shadow: 0 0 0 2px var(--accent); }
 .presets { display: flex; gap: 4px; margin: 0 0 20px; }
 .presets button, .presets .custom { flex: 1; height: 32px; border-radius: 16px; border: 0; background: var(--fill-1);
   display: inline-flex; align-items: center; justify-content: center; }
@@ -146,9 +153,9 @@ input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offs
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 12px; }
 .card { border: 0; border-radius: 12px; padding: 8px; background: rgba(255, 255, 255, .06); text-align: left; display: flex; flex-direction: column; gap: 4px; }
 .card:hover { background: rgba(255, 255, 255, .1); }
-.card .pv { position: relative; aspect-ratio: 4 / 3; border-radius: 4px; overflow: hidden; margin-bottom: 4px; background: rgba(0, 0, 0, .25); }
-.card .pv .mini { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; visibility: hidden; }
-.card .pv .mini.ready { visibility: visible; }
+.card .pv, .pick .pv { position: relative; aspect-ratio: 4 / 3; border-radius: 4px; overflow: hidden; margin-bottom: 4px; background: rgba(0, 0, 0, .25); }
+.pv .mini { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; visibility: hidden; }
+.pv .mini.ready { visibility: visible; }
 .card .n { font-weight: 600; padding: 0 4px; }
 .card .d { font-size: 12px; color: var(--label-2); padding: 0 4px 4px; }
 
