@@ -1,0 +1,8 @@
+{
+  "name": "PC stats",
+  "defaultSize": { "w": 4, "h": 4 },
+  "settings": {
+    "cpuTempWarn": { "type": "number", "default": 85, "label": "CPU warning (°C)" },
+    "gpuTempWarn": { "type": "number", "default": 80, "label": "GPU warning (°C)" }
+  }
+}
