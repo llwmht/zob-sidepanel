@@ -23,6 +23,15 @@ for (const n of [1, 4, 12, 24]) STATES.push([`${n} on`, { macros: macros(n), mic
 
 const keys = (html) => [...html.matchAll(/data-mac="([^"]*)"/g)].map((x) => x[1]);
 const moreOf = (html) => { const x = html.match(/>\+(\d+)/); return x ? +x[1] : 0; };
+// Whether a "+N" text sits inside a [data-mac] element (a tag scanner: self-closing tags push nothing).
+const moreInKey = (html) => {
+  const stack = [];
+  for (const t of html.matchAll(/<(\/?)([a-z]+)([^>]*?)(\/?)>|([^<]+)/g)) {
+    if (t[5] !== undefined) { if (/\+\d/.test(t[5]) && stack.includes(true)) return true; continue; }
+    if (t[1]) stack.pop(); else if (!t[4]) stack.push(/data-mac=/.test(t[3]));
+  }
+  return false;
+};
 
 test('KINDS holds the table', () => {
   assert.deepEqual(KINDS.program, { group: 'Apps', colour: '#64d2ff', words: 'Program' });
@@ -109,4 +118,25 @@ test('Grid: the title and PC name from 3x3, none without a PC name', () => {
 test('List: the words, and "Hold" on hold macros', () => {
   const { html } = STYLES.list({ macros: macros(12), mic: { muted: true } }, boxFor(8, 8), VIEW);
   for (const w of ['Program', 'Web page', 'Keys', 'Muted', 'Audio output', 'Screens', 'Lock', 'Hold']) assert.match(html, new RegExp(`>${w}<`), w);
+});
+
+test('"+N" is never inside a key', () => {
+  for (const s of FOUR) for (const [gw, gh] of SIZES) for (const [what, state] of STATES) {
+    assert.equal(moreInKey(STYLES[s](state, boxFor(gw, gh), VIEW).html), false, `${s} ${gw}x${gh} ${what}`);
+  }
+});
+
+test('Grid: 4 macros all show at 2x2 and 3x2', () => {
+  for (const [gw, gh] of [[2, 2], [3, 2]]) {
+    const { html } = STYLES.grid({ macros: macros(4), mic: { muted: false } }, boxFor(gw, gh), VIEW);
+    assert.equal(keys(html).length, 4, `${gw}x${gh}`);
+  }
+});
+
+test('List at 2x1 with a hold macro first shows its name and "+N" beside it', () => {
+  const ms = [{ id: 's', name: 'Sleep', icon: 'moon', kind: 'sleep', confirm: true }, ...macros(23)];
+  const { html } = STYLES.list({ macros: ms, mic: { muted: false } }, boxFor(2, 1), VIEW);
+  assert.deepEqual(keys(html), ['s']);
+  assert.match(html, />S[^<]*<\/div>/);
+  assert.equal(moreOf(html), 23);
 });

@@ -94,7 +94,7 @@ export const STYLES = {
   // Today's look: a glass key per macro, icon over name, sideways when much wider than tall; the muted mic red.
   grid(state, box, view) {
     const c = setup(state, box, view), head = c.gh >= 3 && c.gw >= 3;
-    const b = fitGrid(c.list.length, c.W, c.H - (head ? TITLE_H : 0), 1.4, c.gh === 1 ? 4 : 9, 1.15);
+    const b = fitGrid(c.list.length, c.W, c.H - (head ? TITLE_H : 0), 1.4, c.gh === 1 ? 4 : 7, 1.15);
     const s = Math.min(b.tileW, b.tileH), side = b.tileW > b.tileH * 2.2;
     const keys = c.list.slice(0, b.shown).map((m) => {
       const off = m.kind === 'micToggle' && c.muted;
@@ -139,18 +139,23 @@ export const STYLES = {
     const c = setup(state, box, view), one = c.gh === 1, rowH = one ? Math.min(c.H, 6.4) : 6.4;
     const cols = clamp(Math.floor(c.W / 30), 1, 3), per = one ? 1 : Math.max(1, Math.floor((c.H + 1) / (rowH + 0.8)));
     const fit = cols * per, n = c.list.length;
-    // One slot only: the first macro with "+N" at its end, so a macro still shows.
-    const shown = n > fit ? c.list.slice(0, Math.max(1, fit - 1)) : c.list, extra = n - shown.length, inline = extra && fit === 1;
-    const words = !one && c.W / cols > 24;
+    // One slot only: the first macro, and "+N" beside its key (not in it); the hold ring's outline then marks a hold
+    // macro instead of "Hold", to leave the name room.
+    const shown = n > fit ? c.list.slice(0, Math.max(1, fit - 1)) : c.list, extra = n - shown.length, inline = extra > 0 && fit === 1;
+    const words = !one && c.W / cols > 24, colW = (c.W - 3 * (cols - 1)) / cols;
+    const moreW = inline ? 1.4 + textW(`+${extra}`, 2.2) : 0;
     const row = (m) => {
-      const k = kindOf(m, c.muted);
-      return `<div ${keyAttrs(m)} class="mk-row" style="position:relative;height:${vm(rowH)};gap:1.4vmin;border-bottom:1px solid rgba(255,255,255,.07)">`
+      const k = kindOf(m, c.muted), hold = isHold(m), tail = inline ? '' : hold ? 'Hold' : '›';
+      const room = colW - 4.4 - 1.4 - (tail ? 1.4 + textW(tail, hold ? 2 : 2.4) : 0) - moreW;
+      const nm = cut(m.name == null ? '' : String(m.name), room, 2.3);
+      return `<div ${keyAttrs(m)} class="mk-row" style="position:relative;flex:1;height:${vm(rowH)};gap:1.4vmin;border-bottom:1px solid rgba(255,255,255,.07)">`
         + `<span style="flex:none;width:4.4vmin;height:4.4vmin;border-radius:1.2vmin;background:${hex(k.colour, 0.25)};color:${k.colour};display:grid;place-items:center;${fs(2.6)}">${glyph(c, m)}</span>`
-        + `<div style="min-width:0;flex:1;line-height:1.15"><div class="mk-ell" style="${fs(2.3)};font-weight:600">${nameOf(m)}</div>${words && k.words ? `<div class="mk-ell" style="${fs(2)};color:${L3}">${k.words}</div>` : ''}</div>`
-        + `${isHold(m) ? `<span style="${fs(2)};font-weight:600;color:${L3}">Hold</span>` : `<span style="${fs(2.4)};color:${L3}">›</span>`}`
-        + `${inline ? `<span style="flex:none;${fs(2.2)};font-weight:600;color:${L3}">+${extra}</span>` : ''}${ring(m, '#fff', 'transparent')}</div>`;
+        + `<div style="min-width:0;flex:1;line-height:1.15"><div class="mk-ell" style="${fs(2.3)};font-weight:600">${esc(nm)}</div>${words && k.words ? `<div class="mk-ell" style="${fs(2)};color:${L3}">${k.words}</div>` : ''}</div>`
+        + `${tail === 'Hold' ? `<span style="${fs(2)};font-weight:600;color:${L3}">Hold</span>` : tail ? `<span style="${fs(2.4)};color:${L3}">›</span>` : ''}`
+        + `${ring(m, '#fff', inline ? 'rgba(255,255,255,.22)' : 'transparent')}</div>`;
     };
+    const rows = inline ? `<div class="mk-row" style="height:${vm(rowH)};gap:1.4vmin">${row(shown[0])}<span style="flex:none;${fs(2.2)};font-weight:600;color:${L3}">+${extra}</span></div>` : shown.map(row).join('');
     const moreRow = extra && !inline ? `<div class="mk-row" style="height:${vm(rowH)};${fs(2.2)};font-weight:600;color:${L3}">+${extra} more</div>` : '';
-    return out(`<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(${per},auto);column-gap:3vmin;align-content:${one ? 'center' : 'start'};min-height:0">${shown.map(row).join('')}${moreRow}</div>`);
+    return out(`<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(${per},auto);column-gap:3vmin;align-content:${one ? 'center' : 'start'};min-height:0">${rows}${moreRow}</div>`);
   },
 };
