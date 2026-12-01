@@ -13,7 +13,7 @@ function files(dir) {
 }
 
 // Spotify actions go through the widget's act(method) helper, so the grep cannot see them.
-const SPOTIFY_ACTIONS = ['spotify.play', 'spotify.pause', 'spotify.next', 'spotify.previous', 'spotify.seek', 'spotify.volume', 'spotify.transfer'];
+const SPOTIFY_ACTIONS = ['spotify.play', 'spotify.pause', 'spotify.next', 'spotify.previous', 'spotify.seek', 'spotify.volume', 'spotify.transfer', 'spotify.shuffle', 'spotify.repeat', 'spotify.playUri', 'spotify.like'];
 
 test('sampleBridgeAnswersEveryWidgetCall', async () => {
   const names = new Set(SPOTIFY_ACTIONS);
@@ -82,4 +82,15 @@ test('markets.quotes series follows the range', async () => {
 test('actions do nothing and succeed', async () => {
   assert.deepEqual(await sampleBridge.call('pc.action', { type: 'macro', id: 'sleep' }), { ok: true });
   for (const name of SPOTIFY_ACTIONS) assert.equal(await sampleBridge.call(name, {}), null);
+});
+
+test('sample Spotify answers the M12 methods', async () => {
+  const q = await sampleBridge.call('spotify.queue');
+  assert.ok(q.length >= 5 && q.every((t) => t.uri && t.imageUrl));
+  assert.ok((await sampleBridge.call('spotify.recent'))[0].playedAt);
+  const st = await sampleBridge.call('spotify.state');
+  assert.equal(st.shuffle, true);
+  assert.equal(st.repeat, 'context');
+  assert.equal(await sampleBridge.call('spotify.liked', { id: 'x' }), false);
+  for (const m of ['shuffle', 'repeat', 'playUri', 'like']) assert.equal(await sampleBridge.call('spotify.' + m, {}), null);
 });

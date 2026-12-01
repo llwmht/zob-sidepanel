@@ -12,12 +12,19 @@ function series(n, base, swing, phase) {
   return out;
 }
 
-// Album art: a plain SVG, so no network and nothing licensed.
-const COVER = 'data:image/svg+xml,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1d1430"/>' +
-  '<circle cx="50" cy="54" r="30" fill="#e0457b"/><circle cx="50" cy="54" r="18" fill="#ff9f6b"/><circle cx="50" cy="54" r="5" fill="#1d1430"/></svg>');
+// Album art: generated SVGs (no network, nothing licensed), in the colours of the style prototype.
+const COVERS = [['#ff6a3d', '#7a1fa2', '#ffd166'], ['#0f4c81', '#38bdf8', '#e0f2fe'], ['#1b4332', '#95d5b2', '#f4a261'], ['#3a0ca3', '#f72585', '#4cc9f0'], ['#2b2d42', '#ef233c', '#edf2f4'], ['#5f0f40', '#fb8b24', '#e36414']];
+const cover = ([a, b, c]) => 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+  `<stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>` +
+  `<circle cx="77" cy="19" r="31" fill="${c}" opacity=".85"/><rect x="-10" y="66" width="120" height="40" fill="${b}" transform="rotate(-8 50 86)"/></svg>`);
+const TRACKS = [
+  ['Midnight Avenue', 'Nova Lane', 'City Lights', 214], ['Glass Harbour', 'The Tidelines', 'Low Tide', 247], ['Fern & Ember', 'Oak Theory', 'Canopy', 198],
+  ['Neon Sermon', 'Kaleido', 'Afterglow', 231], ['Paper Planes at Dawn', 'Mira Sol', 'Paper Planes', 189], ['Slow Orbit', 'Satellite Club', 'Gravity Well', 262],
+].map(([title, artists, album, s], i) => ({ id: 'sample' + i, uri: 'spotify:track:sample' + i, title, artists, album, imageUrl: cover(COVERS[i]), durationMs: s * 1000 }));
+const COVER = TRACKS[0].imageUrl;
 
-const TRACK_MS = 149000;
+const TRACK_MS = TRACKS[0].durationMs;
 const position = () => Date.now() % TRACK_MS;
 
 const QUOTES = {
@@ -98,15 +105,20 @@ const ANSWERS = {
   battery: () => ({ level: 76, charging: true }),
   'markets.quotes': (p) => ((p && p.symbols) || []).map((s) => quote(s, p && p.range)),
   'spotify.state': () => ({
-    connected: true, playing: true,
-    track: { title: 'Phantom', artists: 'EsDeeKid', album: 'Rebel', imageUrl: COVER, durationMs: TRACK_MS },
+    connected: true, playing: true, shuffle: true, repeat: 'context',
+    track: TRACKS[0],
     progressMs: position(),
-    device: { id: 'sample', name: 'Living room', type: 'Speaker', volumePercent: 60, supportsVolume: true },
+    device: { id: 'desk', name: 'Desk speakers', type: 'Speaker', volumePercent: 64, supportsVolume: true },
   }),
   'spotify.devices': () => [
-    { id: 'sample', name: 'Living room', type: 'Speaker', active: true, volumePercent: 60, supportsVolume: true },
-    { id: 'desk', name: 'Desk PC', type: 'Computer', active: false, volumePercent: 40, supportsVolume: true },
+    { id: 'desk', name: 'Desk speakers', type: 'Speaker', active: true, volumePercent: 64, supportsVolume: true },
+    { id: 'blade', name: 'BLADE-GODHEIM', type: 'Computer', active: false, volumePercent: 40, supportsVolume: true },
+    { id: 'shield', name: 'SHIELD Tablet', type: 'Tablet', active: false, volumePercent: 50, supportsVolume: true },
+    { id: 'tv', name: 'Living room TV', type: 'TV', active: false, volumePercent: 30, supportsVolume: false },
   ],
+  'spotify.queue': () => TRACKS.slice(1),
+  'spotify.recent': () => [5, 3, 2, 4, 1].map((i, n) => ({ ...TRACKS[i], playedAt: iso(Date.now() - [3, 8, 14, 22, 60][n] * MIN) })),
+  'spotify.liked': () => false,
   'pc.state': pcState,
   'pc.list': () => [
     { id: 'desk', name: 'Desk PC', online: true, selected: true },
@@ -117,7 +129,7 @@ const ANSWERS = {
   'pc.action': () => ({ ok: true }),
   'pc.select': () => null,
 };
-for (const a of ['play', 'pause', 'next', 'previous', 'seek', 'volume', 'transfer']) ANSWERS['spotify.' + a] = () => null;
+for (const a of ['play', 'pause', 'next', 'previous', 'seek', 'volume', 'transfer', 'shuffle', 'repeat', 'playUri', 'like']) ANSWERS['spotify.' + a] = () => null;
 
 export const sampleBridge = {
   call(method, params) {
