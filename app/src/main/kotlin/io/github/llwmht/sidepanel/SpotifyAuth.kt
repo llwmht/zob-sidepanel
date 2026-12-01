@@ -102,6 +102,9 @@ class SpotifyAuth(
         synchronized(this) {
             generation++
             store.put(KEY_CLIENT_ID, p.clientId)
+            // A new sign-in's grant replaces the old one; a reply without `scope` counts as the old two scopes.
+            scope = null
+            store.put(KEY_SCOPE, null)
             keepTokens(reply)
             lastError = null
         }

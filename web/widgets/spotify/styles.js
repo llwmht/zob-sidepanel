@@ -411,7 +411,10 @@ export const STYLES = {
     if (gh === 1) return out(line1(c, s, view, 'play'));
     const g = 0.8, list = (x) => (Array.isArray(x) ? x : []);
     const rest = [...list(view.queue).map((t) => [t, '']), ...list(view.recent).map((t) => [t, t.uri ? `recent:${t.uri}` : ''])];
-    if (!rest.length) return STYLES.now(s, box, view); // nothing queued or played yet: the current track only
+    if (!rest.length) { // nothing queued or played: the current track, then the note once a list has answered
+      if (view.queue == null && view.recent == null) return STYLES.now(s, box, view);
+      return STYLES.queue(s, box, { ...view, queue: view.queue === 'reconnect' || view.recent === 'reconnect' ? 'reconnect' : [] });
+    }
     const foot = gh >= 3 ? Math.max(TH(2.4), target(2.8, true)) + 1 : 0, Hc = H - foot;
     const tile = ([t, act], v) => (act && v >= 4.4 ? tap(act, art(t, v, 0.8, false), `flex:none;width:${vm(v)};height:${vm(v)};display:block`) : art(t, v, 0.8, false));
     const grid = (cols, rows, v) => `<div style="display:grid;grid-template-columns:repeat(${cols},${vm(v)});gap:${g}vmin">${rest.slice(0, cols * rows).map((x) => tile(x, v)).join('')}</div>`;
@@ -458,13 +461,13 @@ export const STYLES = {
       <div style="flex:1;display:flex;flex-direction:column;gap:.8vmin;min-height:0">${[...list.filter(on), ...list.filter((d) => !on(d))].slice(0, rows).map(row).join('')}</div>`);
   },
 
-  // The current track large with progress, and a card for the next queued track counting down to it. Without a next
-  // track (queue loading, empty or needing a reconnect): the current track only, as Now.
+  // The current track large with progress, and a card for the next queued track counting down to it. While the queue
+  // loads: the current track only, as Now; empty or needing a reconnect: as Queue, with its note.
   upNext(s, box, view) {
     const c = setup(box), { gw, gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     const nx = Array.isArray(view.queue) ? view.queue[0] : null;
-    if (!nx) return STYLES.now(s, box, view);
+    if (!nx) return view.queue == null ? STYLES.now(s, box, view) : STYLES.queue(s, box, view); // loading, else the note
     if (gh === 1) return STYLES.queue(s, box, view);
     const left = formatMs(dur(s.track) - pos(s));
     const card = (cv) => `<div class="mk-row" style="gap:1.4vmin;padding:1.2vmin;border-radius:2vmin;background:rgba(255,255,255,.08);min-width:0">${art(nx, cv, 0.8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">

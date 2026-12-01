@@ -148,12 +148,25 @@ test('Devices marks the active device, the others transfer on a tap', () => {
   assert.match(STYLES.devices(STATES.idle, boxFor(4, 6), VIEW).html, /data-sp="device:blade"/); // nothing playing: still a list
 });
 
-test('Up next shows the next track, or the current track only', () => {
+test('Up next shows the next track, else the current track and why there is none', () => {
   const html = STYLES.upNext(S, boxFor(4, 4), VIEW).html;
   assert.ok(html.includes('Up next') && html.includes(Q[0].title) && html.includes(S.track.title));
-  for (const queue of [[], null, 'reconnect']) for (const [gw, gh] of [[4, 4], [6, 2], [2, 3]]) {
+  const notes = [[[], 'Queue is empty'], [null, ''], ['reconnect', 'Reconnect Spotify in Settings to see this']];
+  for (const [queue, note] of notes) for (const [gw, gh] of [[4, 4], [6, 2], [2, 3]]) {
     const h = STYLES.upNext(S, boxFor(gw, gh), { ...VIEW, queue }).html;
-    assert.ok(h.includes(S.track.title) && !h.includes('Up next'), `${queue} ${gw}x${gh}`);
+    assert.ok(h.includes(S.track.title) && !h.includes('Up next') && h.includes(note), `${queue} ${gw}x${gh}`);
+    if (!note) assert.ok(!h.includes('Queue is empty') && !h.includes('Reconnect'), `loading ${gw}x${gh}`);
+  }
+});
+
+test('Mosaic without covers: the current track, then the queue note once a list has answered', () => {
+  const hint = 'Reconnect Spotify in Settings to see this';
+  for (const [gw, gh] of [[8, 4], [4, 4], [3, 2]]) {
+    const at = (queue, recent) => STYLES.mosaic(S, boxFor(gw, gh), { ...VIEW, queue, recent }).html;
+    assert.ok(!at(null, null).includes('Queue is empty') && at(null, null).includes(S.track.title), `loading ${gw}x${gh}`);
+    assert.ok(at([], []).includes('Queue is empty'), `empty ${gw}x${gh}`);
+    assert.ok(at([], null).includes('Queue is empty'), `queue empty, recent loading ${gw}x${gh}`);
+    assert.ok(at('reconnect', []).includes(hint) && at([], 'reconnect').includes(hint), `reconnect ${gw}x${gh}`);
   }
 });
 

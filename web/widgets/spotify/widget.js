@@ -54,6 +54,7 @@ export function mount(cell, ctx) {
   let dragVol = null;
   let likeBusy = false;
   let flashTimer = 0;
+  let taps = 0; // optimistic changes made so far
 
   const draw = () => {
     const now = Date.now();
@@ -100,23 +101,27 @@ export function mount(cell, ctx) {
     }
   };
   const refreshLists = async () => {
-    if (!LISTS[style]) return;
     listsAt = Date.now();
+    if (view.liked === 'reconnect') askLiked(); // the owner may have reconnected since
+    if (!LISTS[style]) return;
     const run = ++listRuns;
     await Promise.all(LISTS[style].map((l) => fetchList(l, run)));
     if (run === listRuns) render();
   };
 
+  const askLiked = () => {
+    const t = state.track, k = key;
+    if (!t || !t.id || !LIKE_STYLES.includes(style)) return;
+    ctx.bridge.call('spotify.liked', { id: t.id }).then(
+      (v) => { if (!dead && key === k) { view.liked = typeof v === 'boolean' ? v : null; render(); } },
+      (e) => { if (!dead && key === k) { view.liked = message(e) === 'reconnect' ? 'reconnect' : null; render(); } },
+    );
+  };
   // A new track: whether it is liked, its cover's colours, the lists again.
   const onTrack = () => {
     const t = state.track, k = key;
     view.liked = null;
-    if (t && t.id && LIKE_STYLES.includes(style)) {
-      ctx.bridge.call('spotify.liked', { id: t.id }).then(
-        (v) => { if (!dead && key === k) { view.liked = typeof v === 'boolean' ? v : null; render(); } },
-        (e) => { if (!dead && key === k) { view.liked = message(e) === 'reconnect' ? 'reconnect' : null; render(); } },
-      );
-    }
+    askLiked();
     if (COLOUR_STYLES.includes(style)) {
       const url = t && t.imageUrl;
       view.colours = GREY;
@@ -128,9 +133,10 @@ export function mount(cell, ctx) {
   const poll = serialized(async () => {
     if (dead) return;
     polledAt = Date.now();
+    const at = taps;
     try {
       const s = await ctx.bridge.call('spotify.state');
-      if (dead) return;
+      if (dead || at !== taps) return; // asked before a tap: it would undo what the tap shows (the tap polls again)
       state = s;
       fetchedAt = Date.now();
       if (s.device && s.device.id) lastDeviceId = s.device.id;
@@ -156,6 +162,7 @@ export function mount(cell, ctx) {
 
   // Shown at once, before Spotify answers; the next state confirms or corrects it.
   const local = (patch) => {
+    taps++;
     state = { ...state, progressMs: progressNow(state, fetchedAt, Date.now()), ...patch };
     fetchedAt = Date.now();
     render();
