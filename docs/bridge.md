@@ -55,12 +55,19 @@ The editor scales an upload to the screen from `GET /api/device` (paired editor 
 | `setNight` | `{enabled: boolean, from: "HH:MM", to: "HH:MM", mode: "dim" or "off"}` | null; the app keeps the schedule and, in "off" mode, turns the screen off and on |
 | `nightScreenOff` | – | null; in "off" night mode, during the night and with the owner's permission, turns the screen off |
 | `getLayout` | – | string: the unsaved preview from the editor if there is one, else `layout.json` from app storage; null when there is none |
-| `spotify.state` (background) | – | `{connected, playing, track: {title, artists, album, imageUrl, durationMs} or null, progressMs, device: {id, name, type, volumePercent, supportsVolume} or null, error?}`; never an error reply: problems come in `error`. Not signed in: `{connected: false, error?}` |
+| `spotify.state` (background) | – | `{connected, playing, shuffle, repeat: "off"\|"context"\|"track", track: {id, uri, title, artists, album, imageUrl, durationMs} or null, progressMs, device: {id, name, type, volumePercent, supportsVolume} or null, error?}`; never an error reply: problems come in `error`. Not signed in: `{connected: false, error?}` |
 | `spotify.devices` (background) | – | `[{id, name, type, active, volumePercent, supportsVolume}]` |
 | `spotify.play`, `spotify.pause`, `spotify.next`, `spotify.previous` (background) | – | null |
 | `spotify.seek` (background) | `{positionMs: number}` | null |
 | `spotify.volume` (background) | `{percent: number}` (clamped to 0–100) | null |
 | `spotify.transfer` (background) | `{deviceId: string, play: boolean}` | null; moves playback to that device |
+| `spotify.shuffle` (background) | `{on: boolean}` | null |
+| `spotify.repeat` (background) | `{mode: "off"\|"context"\|"track"}` | null |
+| `spotify.playUri` (background) | `{uri: string}` (`spotify:track:<id>` or `spotify:episode:<id>`) | null; plays that item on the active device |
+| `spotify.queue` (background) | – | the next items, at most 10, in order: `[{id, uri, title, artists, album, imageUrl, durationMs}]` (an episode's show stands in for artists and album; `id` and `uri` are null for local files). Fails with `reconnect` |
+| `spotify.recent` (background) | – | the last tracks played, at most 10, newest first: `[{id, uri, title, artists, album, imageUrl, playedAt}]` (`playedAt`: Spotify's ISO 8601 time). Fails with `reconnect` |
+| `spotify.liked` (background) | `{id: string}` (track id) | boolean: the track is in the owner's library. Fails with `reconnect` |
+| `spotify.like` (background) | `{id: string, on: boolean}` | null; saves the track to the library or removes it. Fails with `reconnect` |
 | `markets.quotes` (background) | `{symbols: string[], range?: "1d"\|"5d"\|"1mo"\|"1y"}` (at most 20 symbols; letters, digits, `. - ^ =`, up to 20 characters each) | one row per symbol, in order: `{symbol, name?, price, previousClose, change, changePercent, currency, series: number[]}`, or `{symbol, error}` for a symbol that failed. `previousClose`, `change` and `changePercent` are null when unknown. Data from Yahoo's chart endpoint (no key), cached per symbol and range (one minute for 1d). For other ranges, previousClose/change/changePercent cover the whole range; series has at most 300 points |
 | `pc.list` (background) | – | `[{id, name, online, selected}]`, the paired computers; `online` is the latest answer from that computer; a computer not asked for 30 seconds is probed in the background (`GET /state`), the call itself makes no network request |
 | `pc.select` (background) | `{id: string}` | null; the computer `pc.state`, `pc.action` and `pc.cover` talk to (an unknown id is ignored) |
@@ -72,6 +79,9 @@ Spotify methods need the owner signed in (Settings → Connect Spotify) and Spot
 messages are meant to be shown as they are: `Spotify Premium is needed to control playback`,
 `No active device. Pick one from the list.`, `Spotify is busy, try again in a moment`, `Offline`,
 `Sign in again on the device (Settings)`, `Spotify error <status>`. The access token never crosses the bridge.
+`spotify.queue`, `spotify.recent`, `spotify.liked` and `spotify.like` need scopes added in M12: they fail with
+`reconnect` when the sign-in did not grant them (signed in before M12) or Spotify answers 401/403; Settings then
+shows "Reconnect Spotify to enable Recent and Like".
 
 Computer methods need a computer paired in Settings → Computers. Their error messages are meant to be shown
 as they are: `Pair a computer in Settings`, `<name> is offline`, `Pair again (Settings)` (the computer

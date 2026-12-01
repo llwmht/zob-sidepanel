@@ -17,8 +17,8 @@ class SpotifyPlayerTest {
 
     private val playing = """
         {"device":{"id":"d1","is_active":true,"name":"Phone","type":"Smartphone","volume_percent":40,"supports_volume":true},
-         "progress_ms":61000,"is_playing":true,
-         "item":{"name":"Song","duration_ms":200000,"artists":[{"name":"A"},{"name":"B"}],
+         "progress_ms":61000,"is_playing":true,"shuffle_state":true,"repeat_state":"context",
+         "item":{"id":"t1","uri":"spotify:track:t1","name":"Song","duration_ms":200000,"artists":[{"name":"A"},{"name":"B"}],
            "album":{"name":"Alb","images":[{"url":"big","width":640},{"url":"mid","width":300},{"url":"small","width":64}]}}}
     """.trimIndent()
 
@@ -38,6 +38,10 @@ class SpotifyPlayerTest {
         assertEquals("Alb", t.getString("album"))
         assertEquals("mid", t.getString("imageUrl"))
         assertEquals(200000, t.getLong("durationMs"))
+        assertEquals("t1", t.getString("id"))
+        assertEquals("spotify:track:t1", t.getString("uri"))
+        assertTrue(s.getBoolean("shuffle"))
+        assertEquals("context", s.getString("repeat"))
         val d = s.getJSONObject("device")
         assertEquals("d1", d.getString("id")); assertEquals("Phone", d.getString("name")); assertEquals("Smartphone", d.getString("type"))
         assertEquals(40, d.getInt("volumePercent")); assertTrue(d.getBoolean("supportsVolume"))
@@ -136,6 +140,92 @@ class SpotifyPlayerTest {
         assertEquals(1, list.length())
         val d = list.getJSONObject(0)
         assertEquals("d1", d.getString("id")); assertTrue(d.getBoolean("active")); assertEquals(40, d.getInt("volumePercent"))
+    }
+
+    private fun track(n: Int) =
+        """{"type":"track","id":"t$n","uri":"spotify:track:t$n","name":"Song $n","duration_ms":${n * 1000},
+            "artists":[{"name":"A$n"}],"album":{"name":"Alb$n","images":[{"url":"img$n","width":300}]}}"""
+
+    @Test fun shuffleAndRepeat() {
+        repeat(3) { f.http.then(204) }
+        player.shuffle(true); player.repeat("track")
+        assertThrows(IllegalArgumentException::class.java) { player.repeat("all") }
+        player.repeat("off")
+        val base = "https://api.spotify.com/v1/me/player"
+        assertEquals(listOf("PUT $base/shuffle?state=true", "PUT $base/repeat?state=track", "PUT $base/repeat?state=off"),
+            f.http.requests.map { it.method + " " + it.url })
+    }
+
+    @Test fun queueKeepsOrderAndCapsAtTen() {
+        f.http.then(200, """{"currently_playing":${track(0)},"queue":[${(1..12).joinToString(",") { track(it) }}]}""")
+        val q = player.queue()
+        assertEquals("GET https://api.spotify.com/v1/me/player/queue", f.http.requests.single().let { it.method + " " + it.url })
+        assertEquals(10, q.length())
+        assertEquals((1..10).map { "Song $it" }, (0 until 10).map { q.getJSONObject(it).getString("title") })
+        val first = q.getJSONObject(0)
+        assertEquals("A1", first.getString("artists")); assertEquals("Alb1", first.getString("album"))
+        assertEquals("img1", first.getString("imageUrl")); assertEquals(1000, first.getLong("durationMs"))
+        assertEquals("spotify:track:t1", first.getString("uri"))
+    }
+
+    @Test fun queueMapsEpisodes() {
+        f.http.then(200, """{"currently_playing":null,"queue":[{"type":"episode","uri":"spotify:episode:e1","name":"Ep","duration_ms":5,
+            "images":[{"url":"epimg","width":300}],"show":{"name":"Show"}}]}""")
+        val e = player.queue().getJSONObject(0)
+        assertEquals("Ep", e.getString("title")); assertEquals("Show", e.getString("artists")); assertEquals("epimg", e.getString("imageUrl"))
+        assertTrue(e.isNull("id"))
+    }
+
+    @Test fun recentMapsPlayedAtAndCaps() {
+        f.http.then(200, """{"items":[${(1..12).joinToString(",") { """{"track":${track(it)},"played_at":"2026-12-01T10:0$it:00.000Z"}""" }}]}""")
+        val r = player.recent()
+        val req = f.http.requests.single()
+        assertEquals("GET https://api.spotify.com/v1/me/player/recently-played?limit=10", req.method + " " + req.url)
+        assertEquals(10, r.length())
+        val first = r.getJSONObject(0)
+        assertEquals("Song 1", first.getString("title")); assertEquals("2026-12-01T10:01:00.000Z", first.getString("playedAt"))
+        assertEquals("spotify:track:t1", first.getString("uri")); assertEquals("img1", first.getString("imageUrl"))
+    }
+
+    @Test fun playUriSendsUris() {
+        f.http.then(204)
+        player.playUri("spotify:track:t1")
+        val r = f.http.requests.single()
+        assertEquals("PUT https://api.spotify.com/v1/me/player/play", r.method + " " + r.url)
+        assertEquals("spotify:track:t1", JSONObject(r.body!!).getJSONArray("uris").getString(0))
+        assertThrows(IllegalArgumentException::class.java) { player.playUri("https://evil") }
+    }
+
+    // Library endpoints per the Web API reference (2026): GET /me/library/contains, PUT and DELETE /me/library, `uris` in the query.
+    @Test fun likedAndLike() {
+        f.http.then(200, "[true]").then(200).then(200)
+        assertTrue(player.liked("t1"))
+        player.like("t1", true); player.like("t1", false)
+        val lib = "https://api.spotify.com/v1/me/library"
+        assertEquals(listOf(
+            "GET $lib/contains?uris=spotify%3Atrack%3At1", "PUT $lib?uris=spotify%3Atrack%3At1", "DELETE $lib?uris=spotify%3Atrack%3At1",
+        ), f.http.requests.map { it.method + " " + it.url })
+        assertThrows(IllegalArgumentException::class.java) { player.liked("a/b") }
+    }
+
+    @Test fun missingScopeNeedsReconnectButOldCallsWork() {
+        val old = AuthFixture().connect(scope = null)
+        val p = SpotifyPlayer(old.http, old.auth)
+        for (call in listOf<() -> Unit>({ p.queue() }, { p.recent() }, { p.liked("t1") }, { p.like("t1", true) })) {
+            assertEquals("reconnect", assertThrows(SpotifyException::class.java) { call() }.message)
+        }
+        assertTrue(old.http.requests.isEmpty())
+        old.http.then(204)
+        p.play()
+        assertEquals(1, old.http.requests.size)
+    }
+
+    @Test fun refusedNewCallsNeedReconnect() {
+        f.http.then(403)
+        assertEquals("reconnect", assertThrows(SpotifyException::class.java) { player.queue() }.message)
+        f.http.then(401, "{}").then(200, f.tokenReply(access = "at2")).then(401, "{}")
+        assertEquals("reconnect", assertThrows(SpotifyException::class.java) { player.liked("t1") }.message)
+        assertEquals("Spotify Premium is needed to control playback", playError(403))
     }
 
     @Test fun notConnected() {

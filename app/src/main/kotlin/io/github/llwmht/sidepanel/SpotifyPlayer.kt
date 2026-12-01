@@ -3,6 +3,7 @@ package io.github.llwmht.sidepanel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 
 /**
  * Spotify Web API player calls (Premium needed for control). Replies are reshaped for the widget; the token
@@ -44,15 +45,61 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
         call("PUT", "", JSONObject().put("device_ids", JSONArray().put(deviceId)).put("play", play).toString())
     }
 
-    /** One authorised request; a 401 refreshes the token and retries once. */
-    private fun call(method: String, path: String, body: String? = null): HttpResult {
+    fun shuffle(on: Boolean) { call("PUT", "/shuffle?state=$on") }
+
+    fun repeat(mode: String) {
+        require(mode in listOf("off", "context", "track")) { "mode must be off, context or track" }
+        call("PUT", "/repeat?state=$mode")
+    }
+
+    fun playUri(uri: String) {
+        require(PLAYABLE.matches(uri)) { "not a Spotify track or episode uri" }
+        call("PUT", "/play", JSONObject().put("uris", JSONArray().put(uri)).toString())
+    }
+
+    /** The next (at most 10) items in the queue, in order. */
+    fun queue(): JSONArray {
+        val list = JSONObject(scoped("user-read-currently-playing", "GET", "/queue").body).optJSONArray("queue") ?: JSONArray()
+        return JSONArray((0 until minOf(10, list.length())).map { item(list.getJSONObject(it)) })
+    }
+
+    /** The last 10 tracks played, newest first. */
+    fun recent(): JSONArray {
+        val list = JSONObject(scoped("user-read-recently-played", "GET", "/recently-played?limit=10").body).optJSONArray("items") ?: JSONArray()
+        return JSONArray((0 until minOf(10, list.length())).map {
+            val h = list.getJSONObject(it)
+            item(h.getJSONObject("track")).apply { remove("durationMs") }.put("playedAt", h.optString("played_at"))
+        })
+    }
+
+    /** Whether the track is in the owner's library. */
+    fun liked(id: String): Boolean =
+        JSONArray(scoped("user-library-read", "GET", "$LIBRARY/contains?uris=" + trackUri(id)).body).optBoolean(0)
+
+    fun like(id: String, on: Boolean) { scoped("user-library-modify", if (on) "PUT" else "DELETE", "$LIBRARY?uris=" + trackUri(id)) }
+
+    private fun trackUri(id: String): String {
+        require(ID.matches(id)) { "bad track id" }
+        return URLEncoder.encode("spotify:track:$id", "UTF-8")
+    }
+
+    /** A call that needs a scope added in M12: fails with `reconnect` when it was not granted or Spotify refuses it. */
+    private fun scoped(scope: String, method: String, path: String): HttpResult {
+        if (auth.connected && !auth.hasScope(scope)) throw SpotifyException(RECONNECT)
+        return call(method, path, reconnect = true)
+    }
+
+    /** One authorised request (to [path] under the player, or a full URL); a 401 refreshes the token and retries once. */
+    private fun call(method: String, path: String, body: String? = null, reconnect: Boolean = false): HttpResult {
         var retried = false
         while (true) {
             val headers = mutableMapOf("Authorization" to "Bearer " + auth.accessToken())
             if (body != null) headers["Content-Type"] = "application/json"
-            val r = try { http.request(method, BASE + path, headers, body) } catch (e: IOException) { throw SpotifyException("Offline") }
+            val url = if (path.startsWith("https://")) path else BASE + path
+            val r = try { http.request(method, url, headers, body) } catch (e: IOException) { throw SpotifyException("Offline") }
             if (r.status == 401 && !retried) { auth.invalidate(); retried = true; continue }
             if (r.status in 200..299) return r
+            if (reconnect && (r.status == 401 || r.status == 403)) throw SpotifyException(RECONNECT)
             throw SpotifyException(message(r))
         }
     }
@@ -67,22 +114,30 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
 
     private fun idle() = JSONObject()
         .put("connected", true).put("playing", false).put("track", JSONObject.NULL)
-        .put("progressMs", 0).put("device", JSONObject.NULL)
+        .put("progressMs", 0).put("device", JSONObject.NULL).put("shuffle", false).put("repeat", "off")
+
+    /** A track, or an episode (its show stands in for artist and album). */
+    private fun item(it: JSONObject): JSONObject {
+        val artists = it.optJSONArray("artists")
+        val show = it.optJSONObject("show")?.optString("name")
+        return JSONObject()
+            // Local files have no id (JSON null; Android's optString would turn that into "null").
+            .put("id", if (it.isNull("id")) JSONObject.NULL else it.optString("id"))
+            .put("uri", if (it.isNull("uri")) JSONObject.NULL else it.optString("uri"))
+            .put("title", it.optString("name"))
+            .put("artists", artists?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.getJSONObject(i).optString("name") } } ?: show ?: "")
+            .put("album", it.optJSONObject("album")?.optString("name") ?: show ?: "")
+            .put("imageUrl", imageUrl(it.optJSONObject("album")?.optJSONArray("images") ?: it.optJSONArray("images")) ?: JSONObject.NULL)
+            .put("durationMs", it.optLong("duration_ms"))
+    }
 
     private fun mapState(p: JSONObject): JSONObject {
-        val item = p.optJSONObject("item")
-        val track = item?.let {
-            val artists = it.optJSONArray("artists") ?: JSONArray()
-            JSONObject()
-                .put("title", it.optString("name"))
-                .put("artists", (0 until artists.length()).joinToString(", ") { i -> artists.getJSONObject(i).optString("name") })
-                .put("album", it.optJSONObject("album")?.optString("name") ?: "")
-                .put("imageUrl", imageUrl(it.optJSONObject("album")?.optJSONArray("images")) ?: JSONObject.NULL)
-                .put("durationMs", it.optLong("duration_ms"))
-        }
+        val track = p.optJSONObject("item")?.let { item(it) }
         return JSONObject()
             .put("connected", true)
             .put("playing", p.optBoolean("is_playing"))
+            .put("shuffle", p.optBoolean("shuffle_state"))
+            .put("repeat", p.optString("repeat_state", "off"))
             .put("track", track ?: JSONObject.NULL)
             .put("progressMs", if (track == null) 0 else p.optLong("progress_ms"))
             .put("device", p.optJSONObject("device")?.let { device(it) } ?: JSONObject.NULL)
@@ -104,5 +159,10 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
 
     companion object {
         private const val BASE = "https://api.spotify.com/v1/me/player"
+        // Web API reference (2026): Save/Remove Items to/from Library and Check User's Saved Items, `uris` in the query.
+        private const val LIBRARY = "https://api.spotify.com/v1/me/library"
+        const val RECONNECT = "reconnect"
+        private val ID = Regex("[A-Za-z0-9]{1,64}")
+        private val PLAYABLE = Regex("spotify:(track|episode):[A-Za-z0-9]{1,64}")
     }
 }

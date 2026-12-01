@@ -46,6 +46,8 @@ class SpotifyAuth(
 
     private var pending: Pending? = null
     private var refresh: String? = store.get(KEY_REFRESH)?.let { cipher.decrypt(it) }
+    /** The scopes Spotify granted (its `scope` reply field); null for a sign-in from before M12. */
+    private var scope: String? = store.get(KEY_SCOPE)?.let { cipher.decrypt(it) }
     private var access: String? = null
     private var accessExpiresAt = 0L
     /** Bumped by every sign-in and disconnect, so a refresh that started before one of them is dropped. */
@@ -56,6 +58,9 @@ class SpotifyAuth(
     @Volatile var lastError: String? = null
 
     val connected: Boolean @Synchronized get() = refresh != null && store.get(KEY_CLIENT_ID) != null
+
+    /** Whether the sign-in granted [s]; one without a stored scope has only the two pre-M12 scopes. */
+    @Synchronized fun hasScope(s: String): Boolean = s in (scope ?: OLD_SCOPES).split(" ")
 
     /** Starts a sign-in: a new verifier and state; an earlier unfinished sign-in stops working. */
     @Synchronized fun authorizeUrl(clientId: String): String {
@@ -148,6 +153,8 @@ class SpotifyAuth(
         access = null
         store.put(KEY_REFRESH, null)
         store.put(KEY_CLIENT_ID, null)
+        scope = null
+        store.put(KEY_SCOPE, null)
         lastError = null
     }
 
@@ -160,6 +167,10 @@ class SpotifyAuth(
         reply.optString("refresh_token").takeIf { it.isNotEmpty() }?.let {
             refresh = it
             store.put(KEY_REFRESH, cipher.encrypt(it))
+        }
+        reply.optString("scope").takeIf { it.isNotEmpty() }?.let {
+            scope = it
+            store.put(KEY_SCOPE, cipher.encrypt(it))
         }
     }
 
@@ -179,13 +190,16 @@ class SpotifyAuth(
 
     companion object {
         const val REDIRECT_URI = "http://127.0.0.1:8770/spotify/callback"
-        const val SCOPES = "user-read-playback-state user-modify-playback-state"
+        const val SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing " +
+            "user-read-recently-played user-library-read user-library-modify"
+        private const val OLD_SCOPES = "user-read-playback-state user-modify-playback-state"
         const val SIGN_IN_AGAIN = "Sign in again on the device (Settings)"
         private const val TOKEN_URL = "https://accounts.spotify.com/api/token"
         private const val STATE_TTL_MS = 10 * 60_000L
         private const val EARLY_REFRESH_MS = 60_000L
         private const val KEY_REFRESH = "refresh"
         private const val KEY_CLIENT_ID = "clientId"
+        private const val KEY_SCOPE = "spotify_scope"
         private const val INVALID = "This sign-in link is no longer valid. Start again from Settings on the device."
 
         private fun formOf(vararg fields: Pair<String, String>) =
