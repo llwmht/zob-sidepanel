@@ -16,6 +16,24 @@ const hm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${Str
 const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`);
 // Temperature colours, as on iOS: cold blue to warm orange.
 const tempCol = (t) => (t <= 0 ? '#64d2ff' : t <= 5 ? '#5ac8fa' : t <= 10 ? '#a3e35a' : t <= 18 ? '#ffd60a' : '#ff9f0a');
+// Cold blue to warm orange across [lo, hi], for the chart styles.
+const heatCol = (t, lo, hi) => { const f = clamp((t - lo) / (hi - lo || 1), 0, 1); return `hsl(${(215 - f * 180).toFixed(1)} 82% ${(52 + f * 6).toFixed(1)}%)`; };
+const WIND = '#5ac8fa';
+const AIR_BANDS = [[0, 20, '#30d158', 'Good'], [20, 40, '#a3e35a', 'Fair'], [40, 60, '#ffd60a', 'Moderate'], [60, 80, '#ff9f0a', 'Poor'], [80, Infinity, '#ff453a', 'Very poor']];
+const airBand = (v) => AIR_BANDS.find(([, b]) => v < b);
+const compassOf = (d) => (num(d) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d / 45) % 8] : '');
+const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// The clock hour i hours from now, '11' for 11:00.
+const hourAt = (m, i) => m.hours[i]?.label ?? String((Math.floor(m.place.nowMin / 60) + i) % 24).padStart(2, '0');
+// The first of the sentences that fits `avail` vmin at `size`, else the last.
+const fitText = (list, avail, size) => list.find((s) => textW(s, size) <= avail) ?? list[list.length - 1];
+// Hour labels under a chart of n slots at x = X(i), 7vmin apart at least: 'Now', then the clock hours.
+function hourTicks(m, n, X, ch, u) {
+  const fsz = 2 * u, step = Math.max(1, Math.ceil(7 * u / (X(1) - X(0))));
+  let s = '';
+  for (let i = 0; i < n; i += step) s += `<text x="${X(i)}" y="${ch - fsz * 0.3}" fill="${L3}" font-size="${fsz}" font-weight="600" text-anchor="middle">${i ? hourAt(m, i) : 'Now'}</text>`;
+  return s;
+}
 const today = (m) => m.days[0] || {};
 // The next hours, the first one showing the current reading under 'Now'.
 const ahead = (m) => m.hours.map((x, i) => (i ? x : { ...x, t: m.now.t, kind: m.now.kind }));
@@ -255,13 +273,13 @@ export const STYLES = {
     const c = setup(box, 'details', view), { gh, w, h, u } = c, n = m.now;
     const compass = (px) => `<svg width="${px}" height="${px}" viewBox="0 0 40 40" style="flex:none"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/>${num(n.dir) ? `<path d="M20 6l5 16h-10z" fill="#fff" transform="rotate(${n.dir + 180} 20 20)"/>` : ''}</svg>`;
     const meter = (frac, grad) => `<div style="position:relative;height:.7vmin;border-radius:99px;background:${grad};margin-top:auto"><i style="position:absolute;top:50%;left:${clamp(frac, 0, 1) * 100}%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#fff;box-shadow:0 0 0 .3vmin rgba(0,0,0,.5)"></i></div>`;
-    const compassTxt = num(n.dir) ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(n.dir / 45) % 8] : '';
+    const compassTxt = compassOf(n.dir);
     const feelsTxt = !num(n.feels) || !num(n.t) ? '' : n.feels < n.t - 1 ? 'Wind chill' : n.feels > n.t + 1 ? 'Feels warmer' : 'Like the real one';
     const uvTxt = !num(n.uv) ? '' : n.uv < 3 ? 'Low' : n.uv < 6 ? 'Moderate' : n.uv < 8 ? 'High' : n.uv < 11 ? 'Very high' : 'Extreme';
     const p3 = m.hours[3]?.pres, trend = !num(n.pres) || !num(p3) ? '' : Math.abs(p3 - n.pres) <= 1 ? 'Steady' : p3 > n.pres ? 'Rising' : 'Falling';
     const visTxt = !num(n.vis) ? '' : n.vis >= 10 ? 'Clear' : n.vis >= 4 ? 'Hazy' : n.vis >= 1 ? 'Mist' : 'Fog';
     const a = m.air, aqi = a && num(a.aqi) ? a.aqi : null;
-    const aqiTxt = aqi === null ? '' : aqi < 20 ? 'Good' : aqi < 40 ? 'Fair' : aqi < 60 ? 'Moderate' : aqi < 80 ? 'Poor' : 'Very poor';
+    const aqiTxt = aqi === null ? '' : airBand(aqi)[3];
     const list1 = (tiles) => tiles.map(([k, v]) => txt(`<span class="w-muted">${k}</span> ${String(v).replace(/<small[^>]*>/, ' <small style="font-size:2vmin;color:var(--label-2)">')}`, 2.2, ';font-weight:500'));
     const TILES = [
       ['Feels like', T(n.feels), feelsTxt],
@@ -323,6 +341,194 @@ export const STYLES = {
       ${gw >= 6 ? '' : oneSub ? `<span class="w-muted" style="${fs(2)};white-space:nowrap">${esc(n.text)} · ${hiLo(m)}</span>`
     : `<span class="w-muted mk-ell" style="${fs(2)}">${esc(n.text)}</span><span class="w-muted" style="${fs(2)};white-space:nowrap">${hiLo(m)}</span>`}
       <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;margin-top:1vmin">${days.slice(0, k).map((d) => `<div class="mk-row" style="padding:.7vmin 0;border-top:1px solid rgba(255,255,255,.08)"><span style="width:${Math.max(0, ...days.map((x) => textW(x.name, 2.2))).toFixed(2)}vmin;font-weight:600;flex:none">${d.name}</span>${wxIcon(d.kind, 3.6 * u)}<span class="mk-fill"></span>${gw <= 2 ? '' : `<span class="w-tertiary">${T(d.lo)}</span>`}<b style="font-weight:600;width:4.4vmin;text-align:right">${T(d.hi)}</b></div>`).join('')}</div>`, charts: c.charts };
+  },
+
+  // The week as a chart: the highs and the lows as two curves with the band between them, the rain chance as
+  // bars, the days and icons along the bottom. As many days as their labels have room for, 4 at most when narrow.
+  band(m, box, view) {
+    const c = setup(box, 'band', view), { gw, gh, w, u } = c;
+    const known = m.days.filter((d) => num(d.lo) && num(d.hi));
+    if (gh === 1 || known.length < 2) {
+      const full = known.map((d) => inlineItem(d.name, d.kind, hl(d), u)); // only the highs when the first day does not fit
+      return { html: `${gh >= 3 ? head(c, view) : ''}${fitLine(c, !full.length ? [txt('—')] : full[0][1] <= w / u ? full : known.map((d) => inlineItem(d.name, d.kind, T(d.hi), u)))}`, charts: c.charts };
+    }
+    const lw = Math.max(...known.map((d) => Math.max(textW(d.name, 2), textW(T(d.hi), 2), textW(T(d.lo), 2)))); // widest label, vmin
+    const k = clamp(1 + Math.floor((w / u - lw - 1) / (lw + 1.2)), 2, Math.min(gw <= 3 ? 4 : 7, known.length)), list = known.slice(0, k);
+    const chart = c.chart((cw, ch, id) => {
+      const fsz = 2 * u, icS = ch > 18 * u ? 3.6 * u : 0, gap = icS ? 0.6 * u : 0, labH = fsz * 1.5, rainH = ch > 14 * u ? ch * 0.14 : 0;
+      const top = fsz * 1.8, bot = ch - labH - icS - gap - rainH - fsz * 1.6, pad = Math.max(3 * u, (lw / 2 + 0.5) * u);
+      const lo = Math.min(...list.map((d) => d.lo)), hi = Math.max(...list.map((d) => d.hi));
+      const X = (i) => pad + i * (cw - 2 * pad) / (k - 1), Y = (t) => top + (1 - (t - lo) / (hi - lo || 1)) * (bot - top);
+      const H = list.map((d, i) => [X(i), Y(d.hi)]), L = list.map((d, i) => [X(i), Y(d.lo)]);
+      let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SUN}" stop-opacity=".45"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".35"/></linearGradient></defs>
+        <path d="${smooth(H)}L${smooth([...L].reverse()).slice(1)}Z" fill="url(#${id})"/>
+        <path d="${smooth(H)}" fill="none" stroke="${SUN}" stroke-width="2.6"/><path d="${smooth(L)}" fill="none" stroke="${BLUE}" stroke-width="2.6"/>`;
+      const bw = Math.min(5 * u, (cw - 2 * pad) / k * 0.4);
+      list.forEach((d, i) => {
+        s += `<circle cx="${X(i)}" cy="${Y(d.hi)}" r="3.2" fill="${SUN}"/><circle cx="${X(i)}" cy="${Y(d.lo)}" r="3.2" fill="${BLUE}"/>
+          <text x="${X(i)}" y="${Y(d.hi) - fsz * 0.6}" fill="#fff" font-size="${fsz}" font-weight="600" text-anchor="middle">${T(d.hi)}</text>
+          <text x="${X(i)}" y="${Y(d.lo) + fsz * 1.3}" fill="${L2}" font-size="${fsz}" font-weight="600" text-anchor="middle">${T(d.lo)}</text>`;
+        if (rainH && num(d.prob)) { const bh = Math.max(2, rainH * d.prob / 100);
+          s += `<rect x="${X(i) - bw / 2}" y="${ch - labH - icS - gap - bh}" width="${bw}" height="${bh}" rx="3" fill="${BLUE}" opacity="${0.25 + 0.6 * d.prob / 100}"/>`; }
+        if (icS) s += wxIconAt(d.kind, X(i) - icS / 2, ch - labH - icS, icS);
+        s += `<text x="${X(i)}" y="${ch - fsz * 0.3}" fill="${L2}" font-size="${fsz}" font-weight="600" text-anchor="middle">${d.name}</text>`;
+      });
+      return s;
+    });
+    return { html: `${gh >= 3 ? head(c, view, note(`${k} days`), textW(`${k} days`, 2)) : ''}${chart}`, charts: c.charts };
+  },
+
+  // One square per hour for up to 7 days, coloured over the week's range; hours along the top, days down the
+  // side, a white line for now, a legend when tall. Narrow cells use 2-hour squares.
+  heatmap(m, box, view) {
+    const c = setup(box, 'heatmap', view), { gh, w, h, u } = c, vals = m.grid.flat().filter(num);
+    if (!vals.length) return { html: `${gh >= 3 ? head(c, view) : ''}${fitLine(c, [txt('—')])}`, charts: c.charts };
+    const lo = Math.min(...vals), hi = Math.max(...vals), titled = gh >= 3, legend = gh >= 4, top = gh >= 2 ? 3 : 0;
+    const rows = gh === 1 ? 1 : clamp(Math.floor((h / u - (titled ? 4.2 : 0) - (legend ? 3 : 0) - top) / 3.2), 1, m.grid.length);
+    const step = w < 40 * u ? 2 : 1, n = 24 / step;
+    const name = (r) => { const d = m.days[r]?.date; return d ? DAY3[new Date(d + 'T00:00Z').getUTCDay()] : ''; };
+    const chart = c.chart((cw, ch) => {
+      const fsz = 2 * u, labW = 5 * u, topH = top * u, cellW = (cw - labW) / n, cellH = (ch - topH) / rows;
+      let s = '';
+      if (topH) [0, 6, 12, 18].forEach((hh) => { s += `<text x="${labW + hh / step * cellW}" y="${fsz * 1.1}" fill="${L3}" font-size="${fsz}" font-weight="600">${String(hh).padStart(2, '0')}</text>`; });
+      m.grid.slice(0, rows).forEach((row, r) => {
+        s += `<text x="0" y="${topH + r * cellH + cellH / 2 + fsz * 0.35}" fill="rgba(235,235,245,.85)" font-size="${fsz}" font-weight="600">${name(r)}</text>`;
+        for (let i = 0; i < n; i++) { const t = row[i * step];
+          s += `<rect x="${labW + i * cellW + 0.8}" y="${topH + r * cellH + 0.8}" width="${Math.max(0, cellW - 1.6)}" height="${Math.max(0, cellH - 1.6)}" rx="${Math.min(3, cellW / 4)}" fill="${num(t) ? heatCol(t, lo, hi) : 'rgba(255,255,255,.08)'}"/>`; }
+      });
+      const nx = labW + m.place.nowMin / 60 / step * cellW;
+      return s + `<path d="M${nx},${Math.max(1, topH - 2)}V${topH + cellH}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`;
+    });
+    const long = `${rows} days, hour by hour`, said = rows === 1 ? 'Today, hour by hour' : long;
+    const tag = fitText([said, rows === 1 ? 'Today' : `${rows} days`], w / u, 2);
+    const key = `<div class="mk-row" style="gap:1vmin;margin-top:.6vmin"><span class="w-tertiary" style="${fs(2)}">${T(lo)}</span><i style="flex:1;max-width:24vmin;height:.8vmin;border-radius:99px;background:linear-gradient(90deg,${heatCol(lo, lo, hi)},${heatCol((lo + hi) / 2, lo, hi)},${heatCol(hi, lo, hi)})"></i><span class="w-tertiary" style="${fs(2)}">${T(hi)}</span></div>`;
+    return { html: `${titled ? head(c, view, note(tag), textW(tag, 2)) : ''}${chart}${legend ? key : ''}`, charts: c.charts };
+  },
+
+  // The next 24 hours around a dial, each hour coloured by temperature, night shaded, rain on an inner blue arc;
+  // now at the top, the temperature in the middle. In a strip, a short summary beside the dial.
+  clock(m, box, view) {
+    const c = setup(box, 'clock', view), { gw, gh, w, h, u } = c, n = m.now, hs = m.hours.slice(0, 24), s = m.sun;
+    const wet = hs.map((x) => wetH(x) || (num(x.prob) && x.prob >= 30)), i0 = wet.indexOf(true), dry = wet.indexOf(false);
+    const rain = !hs.length ? '' : wet[0] ? (dry < 0 ? 'Rain for 24 hours' : `Rain until ${hs[dry].label}:00`) : i0 < 0 ? 'Dry for 24 hours' : `Rain from ${hs[i0].label}:00`;
+    const ts = hs.filter((x) => num(x.t)), low = ts.length ? ts.reduce((a, b) => (b.t < a.t ? b : a)) : null;
+    const lowTxt = low ? `Low ${T(low.t)} at ${low.label}:00` : '';
+    if (gh === 1) return { html: fitLine(c, [icItem(n.kind, 3.4, u), tempItem(n.t), ...(rain ? [txt(rain, 2.2, ';font-weight:600')] : []), ...(lowTxt ? [txt(lowTxt, 2, ';color:var(--label-2)')] : [])]), charts: c.charts };
+    const strip = gh <= 2 && gw >= 4, titled = !strip && gh >= 3, legend = !strip && gh >= 4;
+    const S = Math.max(0, strip ? h : Math.min(w, h - (titled ? 4.2 * u : 0) - (legend ? 3.4 * u : 0)));
+    const labels = S >= 22 * u, V = labels ? 100 : 80; // hour labels at r=44 need 2vmin text to fit the 6-unit margin
+    const tsAll = hs.map((x) => x.t).filter(num), tlo = Math.min(...tsAll), thi = Math.max(...tsAll);
+    const night = (x) => num(s.riseMin) && num(s.setMin) && (x.hour * 60 + 30 < s.riseMin || x.hour * 60 + 30 >= s.setMin);
+    const seg = (i, r0, r1) => { const a0 = (i / 24) * 2 * Math.PI - Math.PI / 2 + 0.02, a1 = ((i + 1) / 24) * 2 * Math.PI - Math.PI / 2 - 0.02, P = (r, a) => `${(50 + r * Math.cos(a)).toFixed(2)},${(50 + r * Math.sin(a)).toFixed(2)}`;
+      return `M${P(r1, a0)}A${r1},${r1} 0 0 1 ${P(r1, a1)}L${P(r0, a1)}A${r0},${r0} 0 0 0 ${P(r0, a0)}Z`; };
+    let svg = hs.map((x, i) => `<path d="${seg(i, 28, 36)}" fill="${num(x.t) ? heatCol(x.t, tlo, thi) : 'rgba(255,255,255,.12)'}" opacity="${night(x) ? '.45' : '1'}"/>`).join('');
+    svg += hs.map((x, i) => (wet[i] ? `<path d="${seg(i, 23, 26)}" fill="${BLUE}"/>` : '')).join('');
+    if (labels) [0, 6, 12, 18].forEach((k) => { if (k >= hs.length) return; const a = k / 24 * 2 * Math.PI - Math.PI / 2;
+      svg += `<text x="${(50 + 44 * Math.cos(a)).toFixed(2)}" y="${(50 + 44 * Math.sin(a)).toFixed(2)}" fill="rgba(235,235,245,.55)" font-size="${(2 * u * V / S).toFixed(2)}" font-weight="600" text-anchor="middle" dominant-baseline="central">${k ? hs[k].label : 'Now'}</text>`; });
+    svg += '<circle cx="50" cy="11.5" r="2" fill="#fff"/>';
+    const inner = 56 * S / V / u, big = clamp(Math.min(inner * 0.34, inner * 0.8 / textW(T(n.t), 1)), 2, 12); // inner circle, vmin
+    const words = inner >= 12 && textW(n.text, 2) <= inner * 0.85;
+    const dial = !hs.length ? `<b class="w-big" style="${fs(5)}">${T(n.t)}</b>` : `<div style="position:relative;width:${S}px;height:${S}px;flex:none"><svg width="${S}" height="${S}" viewBox="${(50 - V / 2)} ${(50 - V / 2)} ${V} ${V}" style="display:block">${svg}</svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b class="w-big" style="${fs(big)}">${T(n.t)}</b>${words ? `<span class="w-muted" style="${fs(2)};font-weight:600;white-space:nowrap">${esc(n.text)}</span>` : ''}</div></div>`;
+    if (strip) {
+      const avail = (w - S) / u - 2.4, name = view.label || 'Weather';
+      const l1 = fitText([rain, rain.replace(/:00$/, '')], avail, 2.2), l2 = fitText([lowTxt, low ? `Low ${T(low.t)}` : ''], avail, 2);
+      return { html: `<div class="mk-row" style="flex:1;gap:2.4vmin">${dial}<div style="display:flex;flex-direction:column;gap:.6vmin;min-width:0">${textW(name, 2.3) <= avail ? `<span class="w-title">${esc(name)}</span>` : ''}${textW(l1, 2.2) <= avail ? `<span style="font-weight:600;white-space:nowrap">${l1}</span>` : ''}${textW(l2, 2) <= avail ? `<span class="w-muted" style="${fs(2)};white-space:nowrap">${l2}</span>` : ''}</div></div>`, charts: c.charts };
+    }
+    const keyFull = textW('Rain', 2) + 1.7 + 2 + textW('Shaded: night', 2) <= w / u;
+    const key = `<div class="mk-row" style="justify-content:center;gap:2vmin;${fs(2)};white-space:nowrap"><span class="w-muted"><i style="display:inline-block;width:1.1vmin;height:1.1vmin;border-radius:50%;background:${BLUE};margin-right:.6vmin"></i>Rain</span>${keyFull ? '<span class="w-tertiary">Shaded: night</span>' : ''}</div>`;
+    const tag = fitText(['Next 24 hours', '24 h'], w / u, 2);
+    return { html: `${titled ? head(c, view, note(tag), textW(tag, 2)) : ''}<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${dial}</div>${legend && hs.length ? key : ''}`, charts: c.charts };
+  },
+
+  // The wind now and its gusts in figures, then the speed over 12 or 24 hours as an area, the gusts dashed and
+  // arrows for where it blows from. A small cell shows the figures only.
+  wind(m, box, view) {
+    const c = setup(box, 'wind', view), { gw, gh, u } = c, n = m.now, list = m.hours.slice(0, gw >= 6 ? 24 : 12), k = list.length;
+    const sub = [compassOf(n.dir), num(n.gust) ? `gusts ${Math.round(n.gust)}` : ''].filter(Boolean).join(' · ') || '—';
+    const fig = (big) => `<div style="display:flex;flex-direction:column;gap:.3vmin;flex:none"><b class="w-big" style="${fs(big)};white-space:nowrap">${N(n.wind, 'km/h')}</b><span class="w-muted" style="${fs(2)};white-space:nowrap">${sub}</span></div>`;
+    if (gh === 1) return { html: fitLine(c, [txt('Wind', 2.2, ';color:var(--label-2);font-weight:600'), [`<b class="w-big" style="${fs(3.2)}">${N(n.wind, 'km/h')}</b>`, textW(num(n.wind) ? String(Math.round(n.wind)) : '—', 3.2) + (num(n.wind) ? textW('km/h', 2) + 0.4 : 0)], txt(sub, 2, ';color:var(--label-2)')]), charts: c.charts };
+    const title = '<span class="w-title">Wind</span>';
+    if (gh <= 2 && gw <= 3) return { html: `${title}${fig(4)}`, charts: c.charts };
+    const chart = list.filter((x) => num(x.wind)).length < 2 ? '' : c.chart((cw, ch, id) => {
+      const fsz = 2 * u, arrowH = ch > 14 * u ? 4 * u : 0, labH = fsz * 1.5, top = arrowH + fsz * 0.4, bot = ch - labH;
+      const max = Math.max(1, ...list.flatMap((x) => [x.wind, x.gust]).filter(num)) * 1.1;
+      const X = (i) => 3 * u + i * (cw - 6 * u) / (k - 1), Y = (v) => bot - v / max * (bot - top);
+      const S = list.flatMap((x, i) => (num(x.wind) ? [[X(i), Y(x.wind)]] : [])), G = list.flatMap((x, i) => (num(x.gust) ? [[X(i), Y(x.gust)]] : []));
+      let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${WIND}" stop-opacity=".5"/><stop offset="1" stop-color="${WIND}" stop-opacity="0"/></linearGradient></defs>
+        ${G.length >= 2 ? `<path d="${smooth(G)}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.8" stroke-dasharray="4 5"/>` : ''}
+        <path d="${smooth(S)}L${S[S.length - 1][0]},${bot}L${S[0][0]},${bot}Z" fill="url(#${id})"/><path d="${smooth(S)}" fill="none" stroke="${WIND}" stroke-width="2.6"/>`;
+      const step = Math.max(1, Math.ceil(7 * u / (X(1) - X(0))));
+      if (arrowH) list.forEach((x, i) => { if (i % step || !num(x.dir)) return;
+        s += `<g transform="translate(${X(i)} ${arrowH / 2}) rotate(${x.dir + 180})"><path d="M0,${-arrowH * 0.4}L${arrowH * 0.26},${arrowH * 0.3}L0,${arrowH * 0.14}L${-arrowH * 0.26},${arrowH * 0.3}Z" fill="#fff" opacity=".85"/></g>`; });
+      return s + hourTicks(m, k, X, ch, u);
+    });
+    if (gh <= 2) return { html: `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;gap:.4vmin">${title}${fig(4.4)}</div>${chart}</div>`, charts: c.charts };
+    const tag = gw >= 4 ? 'Wind, gusts dashed' : 'Wind';
+    return { html: `${head(c, view, note(tag), textW(tag, 2))}${fig(gw >= 6 ? 6 : 4.6)}<div style="flex:1;display:flex;flex-direction:column;margin-top:1vmin;min-height:0">${chart}</div>`, charts: c.charts };
+  },
+
+  // The next 12 or 24 hours as a solid line against the same clock hours yesterday, dashed, the gap filled.
+  // The sentence compares now with the same hour yesterday; within 1° it is the same.
+  yesterday(m, box, view) {
+    const c = setup(box, 'yesterday', view), { gw, gh, w, u } = c, n = m.now, k = Math.min(gw >= 6 ? 24 : 12, m.hours.length);
+    const y0 = m.yesterday[0], diff = num(n.t) && num(y0) ? Math.round(n.t - y0) : null;
+    const word = diff === null ? '' : diff < 0 ? 'colder' : 'warmer';
+    const says = diff === null ? ['—'] : Math.abs(diff) <= 1 ? ['Same as yesterday', 'As yesterday'] : [`${Math.abs(diff)}° ${word} than yesterday`, `${Math.abs(diff)}° ${word}`];
+    if (gh === 1) return { html: fitLine(c, [tempItem(n.t), txt(fitText(says, w / u - textW(T(n.t), 3.2) - 1.6, 2.2), 2.2, ';font-weight:600')]), charts: c.charts };
+    if (gh <= 2 && gw <= 3) return { html: `<b class="w-big" style="${fs(5)}">${T(n.t)}</b><span style="font-weight:600;margin-top:.6vmin;white-space:nowrap">${fitText(says, w / u, 2.2)}</span>`, charts: c.charts };
+    const pairs = [];
+    for (let i = 0; i < k; i++) if (num(m.hours[i].t) && num(m.yesterday[i])) pairs.push([i, m.hours[i].t, m.yesterday[i]]);
+    const chart = pairs.length < 2 ? '' : c.chart((cw, ch, id) => {
+      const fsz = 2 * u, labH = fsz * 1.5, ends = gw >= 4 && ch > 12 * u, top = fsz * (ends ? 1.8 : 0.6), bot = ch - labH - fsz * (ends ? 1.6 : 0.6);
+      const lo = Math.min(...pairs.flatMap(([, a, b]) => [a, b])) - 1, hi = Math.max(...pairs.flatMap(([, a, b]) => [a, b])) + 1;
+      const X = (i) => 3 * u + i * (cw - 6 * u) / (k - 1), Y = (t) => top + (1 - (t - lo) / (hi - lo)) * (bot - top);
+      const A = pairs.map(([i, t]) => [X(i), Y(t)]), B = pairs.map(([i, , t]) => [X(i), Y(t)]);
+      let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${BLUE}" stop-opacity=".3"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".05"/></linearGradient></defs>
+        <path d="${smooth(B)}L${smooth([...A].reverse()).slice(1)}Z" fill="url(#${id})"/>
+        <path d="${smooth(B)}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2" stroke-dasharray="4 5"/><path d="${smooth(A)}" fill="none" stroke="#fff" stroke-width="2.6"/>
+        <circle cx="${A[0][0]}" cy="${A[0][1]}" r="4" fill="#fff"/>`;
+      if (ends) { // the lower line's label goes under it when the two ends are close
+        const e = A[A.length - 1], f = B[B.length - 1], close = Math.abs(e[1] - f[1]) < fsz * 1.5;
+        const ya = close && e[1] >= f[1] ? e[1] + fsz * 1.3 : e[1] - fsz * 0.6, yb = close && f[1] > e[1] ? f[1] + fsz * 1.3 : f[1] - fsz * 0.6;
+        s += `<text x="${e[0]}" y="${ya}" fill="#fff" font-size="${fsz}" font-weight="600" text-anchor="end">Today</text><text x="${f[0]}" y="${yb}" fill="rgba(235,235,245,.6)" font-size="${fsz}" font-weight="600" text-anchor="end">Yesterday</text>`;
+      }
+      return s + hourTicks(m, k, X, ch, u);
+    });
+    if (gh <= 2) return { html: `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;gap:.4vmin;flex:none"><b class="w-big" style="${fs(4.6)}">${T(n.t)}</b><span class="w-muted" style="${fs(2)};font-weight:600;white-space:nowrap">${fitText(says, w / u * 0.45, 2)}</span></div>${chart}</div>`, charts: c.charts };
+    const say = fitText(says, w / u, 2), size = clamp(w / u / textW(say, 1), 2, gw >= 6 ? 3.6 : 2.6);
+    const tag = gw >= 4 ? 'dashed: yesterday' : '';
+    return { html: `${head(c, view, tag ? note(tag) : '', tag ? textW(tag, 2) : 0)}<span style="${fs(size)};font-weight:600;margin-bottom:1vmin;white-space:nowrap">${say}</span>${chart}`, charts: c.charts };
+  },
+
+  // The European AQI now and in words, then its next 12 or 24 hours over the coloured bands; the pollutants when
+  // roomy. A small cell shows the figures and the worst hour.
+  air(m, box, view) {
+    const c = setup(box, 'air', view), { gw, gh, w, u } = c, a = m.air;
+    if (!a) return { html: gh === 1 ? fitLine(c, [txt(fitText(['Air quality unavailable', 'No air data'], w / u, 2.2), 2.2, ';color:var(--label-2)')])
+      : `${gh >= 3 ? head(c, view) : ''}<div class="w-muted" style="margin:auto 0">Air quality unavailable</div>`, charts: c.charts };
+    const aqi = num(a.aqi) ? Math.round(a.aqi) : null, band = aqi === null ? null : airBand(aqi), word = band ? band[3] : '';
+    const list = (a.hours || []).slice(0, gw >= 6 ? 24 : 12), k = list.length, known = list.filter(num);
+    const top = known.length ? list.indexOf(Math.max(...known)) : -1;
+    const worsts = top < 0 ? [''] : [`Worst at ${hourAt(m, top)}:00 · ${Math.round(list[top])}`, `Worst ${hourAt(m, top)}:00`];
+    const fig = aqi === null ? '—' : String(aqi);
+    const big = (f) => `<div class="mk-row" style="gap:1.4vmin;align-items:baseline;white-space:nowrap"><b class="w-big" style="${fs(f)}">${fig}</b>${word ? `<span style="font-weight:600;color:${band[2]}">${word}</span>` : ''}</div>`;
+    const bigFit = (f) => clamp((w / u - (word ? textW(word, 2.2) + 1.4 : 0)) / textW(fig, 1), 2, f);
+    if (gh === 1) return { html: fitLine(c, [txt('AQI', 2, ';color:var(--label-2);font-weight:600'), [`<b class="w-big" style="${fs(3.2)}">${fig}</b>`, textW(fig, 3.2)], ...(word ? [txt(word, 2.2, `;font-weight:600;color:${band[2]}`)] : []), ...(worsts[0] ? [txt(worsts[0], 2, ';color:var(--label-2)')] : [])]), charts: c.charts };
+    const title = '<span class="w-title">Air quality</span>';
+    if (gh <= 2 && gw <= 3) { const ws = fitText(worsts, w / u, 2);
+      return { html: `${title}${big(bigFit(5))}${ws && textW(ws, 2) <= w / u ? `<span class="w-tertiary" style="${fs(2)};white-space:nowrap">${ws}</span>` : ''}`, charts: c.charts }; }
+    const chart = known.length < 2 ? '' : c.chart((cw, ch) => {
+      const fsz = 2 * u, labH = fsz * 1.5, y0 = 2, bot = ch - labH, max = Math.max(80, Math.max(...known) * 1.1);
+      const X = (i) => 3 * u + i * (cw - 6 * u) / (k - 1), Y = (v) => bot - v / max * (bot - y0);
+      let s = AIR_BANDS.filter(([lo]) => lo < max).map(([lo, hi, col]) => `<rect x="0" y="${Y(Math.min(hi, max))}" width="${cw}" height="${Y(lo) - Y(Math.min(hi, max))}" fill="${col}" opacity=".1"/>`).join('');
+      const P = list.flatMap((v, i) => (num(v) ? [[X(i), Y(v)]] : []));
+      s += `<path d="${smooth(P)}" fill="none" stroke="#fff" stroke-width="2.6"/>` + list.map((v, i) => (i % 3 || !num(v) ? '' : `<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="${airBand(v)[2]}"/>`)).join('');
+      return s + hourTicks(m, k, X, ch, u);
+    });
+    if (gh <= 2) return { html: `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;gap:.4vmin;flex:none">${title}${big(4.6)}</div>${chart}</div>`, charts: c.charts };
+    const chips = gw >= 6 && gh >= 4 ? `<div class="mk-row" style="gap:1vmin;margin-top:1vmin;white-space:nowrap">${[['PM2.5', a.pm2_5], ['PM10', a.pm10], ['NO₂', a.no2], ['O₃', a.o3]].map(([key, v]) => `<span style="background:var(--fill);border-radius:1.4vmin;padding:.5vmin 1.2vmin;${fs(2)}"><span class="w-muted" style="font-weight:600">${key}</span> <b style="font-weight:600">${num(v) ? Math.round(v) : '—'}</b> <span class="w-tertiary">µg</span></span>`).join('')}</div>` : '';
+    return { html: `${head(c, view, note('Air quality'), textW('Air quality', 2))}${big(bigFit(gw >= 6 ? 6 : 4.6))}${chips}<div style="flex:1;display:flex;flex-direction:column;margin-top:1vmin;min-height:0">${chart}</div>`, charts: c.charts };
   },
 };
 
