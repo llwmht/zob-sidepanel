@@ -15,7 +15,7 @@ let glass = null;
 let lookKey = '';
 let queued = false;
 
-const makeCtx = (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge: sampleBridge, active: () => true });
+const makeCtx = (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge: sampleBridge, active: () => true, mini });
 
 function loadWallpaperImage() {
   return new Promise((resolve) => {
