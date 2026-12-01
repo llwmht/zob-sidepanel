@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace ZobAgent;
 
 /// <summary>Runs `claude -p` hidden, at most every 30 min while a Claude Code widget is on screen, and reads the
-/// usage windows from its rate_limit_event. The first run and every fourth after it use Fable, the only model that reports the Fable window.
+/// usage windows from its rate_limit_event. Fable runs when there is no Fable reading or the last one is 2 h old (never twice in a row after a miss); Haiku otherwise.
 /// The run delegate gets the arguments and is injected (tests never start claude).</summary>
 public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task<string>> run, Action<string> log)
 {
@@ -12,12 +12,12 @@ public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task
 
     // No user settings (hooks, plugins), no saved session, no MCP servers; checked on Claude Code 2.1.322.
     public static string Args(string model) => $"-p ok --output-format stream-json --verbose --model {model} --setting-sources project,local --no-session-persistence --strict-mcp-config";
-    static readonly TimeSpan Interval = TimeSpan.FromMinutes(30), ShownWithin = TimeSpan.FromMinutes(2), Timeout = TimeSpan.FromSeconds(60);
+    static readonly TimeSpan FableEvery = TimeSpan.FromHours(2), Interval = TimeSpan.FromMinutes(30), ShownWithin = TimeSpan.FromMinutes(2), Timeout = TimeSpan.FromSeconds(60);
 
     readonly object gate = new();
     DateTime? lastAttempt;
     bool inFlight, failureLogged;
-    int attempts;
+    bool fableMissed; // the last attempt ran Fable and got no Fable window
     (DateTime At, JsonObject Usage)? lastSuccess;
     (DateTime At, JsonObject Window)? lastFable;
     JsonObject? lastResult;
@@ -41,19 +41,19 @@ public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task
             if (lastAttempt is { } last && t - last < Interval) return;
             lastAttempt = t; // a failure waits the full interval too
             inFlight = true;
-            model = attempts++ % 4 == 0 ? Fable : "haiku"; // the first after a start too: Fable is not lost for 2 h
+            model = !fableMissed && (lastFable is not { } lf || t - lf.At >= FableEvery) ? Fable : "haiku"; // the first after a start too
         }
-        _ = Probe(Args(model));
+        _ = Probe(model);
     }
 
-    async Task Probe(string args)
+    async Task Probe(string model)
     {
         string? error = null;
         JsonObject? usage = null;
         try
         {
             using var cts = new CancellationTokenSource(Timeout);
-            var output = await run(args, cts.Token).WaitAsync(cts.Token);
+            var output = await run(Args(model), cts.Token).WaitAsync(cts.Token);
             usage = Parse(output);
             if (usage == null) error = "no rate_limit_event in the output";
         }
@@ -69,6 +69,7 @@ public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task
                 if (usage["windows"]!.AsArray().FirstOrDefault(w => (string?)w!["key"] == FableKey) is JsonObject f) lastFable = (t, f);
                 failureLogged = false;
             }
+            fableMissed = model == Fable && lastFable?.At != t;
             lastResult = new JsonObject { ["at"] = t.ToString("o"), ["ok"] = usage != null, ["text"] = usage != null ? Text(usage) : error };
             if (usage != null || failureLogged) return;
             failureLogged = true;

@@ -153,7 +153,7 @@ Three sources, best first:
 
 1. **Probe**: the agent runs Claude Code itself, hidden, and reads the 5-hour and weekly percentages from
    the `rate_limit_event` line of its output. Each run is one tiny Haiku request on your subscription
-   (the first and every fourth one Fable, below).
+   (Fable when it is due, below).
 2. **claude-hud file**, used instead when it is newer than the last probe (below).
 3. **Local token count**, when neither gives a fresh percentage: the widget shows token counts for this PC
    instead of percentages.
@@ -169,10 +169,12 @@ claude.exe -p ok --output-format stream-json --verbose --model haiku --setting-s
 
 - `-p ok --output-format stream-json --verbose`: one JSON object per line, among them the
   `rate_limit_event` (stream-json needs `--verbose` with `-p`).
-- `--model haiku`: the cheapest request. The first attempt after the agent starts and every fourth one after it
-  (failed ones count, so at most every 2 h while the widget is shown) use `--model claude-fable-5-2` instead: only a Fable request reports the Fable window
-  (`seven_day_overage_included`). The last Fable window is kept and added to Haiku readings with its own
-  `updatedAt`, `stale: true` once 4 hours old, dropped after 24 hours.
+- `--model haiku`: the cheapest request. Fable (`--model claude-fable-5-2`) runs instead when there is no Fable
+  reading yet (so the first probe after a start) or the last one is 2 hours old or more, and never twice in a row
+  after a Fable attempt that failed; only a Fable request reports the Fable window (`seven_day_overage_included`).
+  The last Fable window is kept and added to every other percentage reading (Haiku probe and claude-hud file; the
+  hud file's `windows` are built from its two limits) with its own `updatedAt`, `stale: true` once 4 hours old or
+  past its `resetsAt`, dropped after 24 hours.
 - `--setting-sources project,local`: no user settings, so none of your hooks (ours included, or the probe
   would show up as a session) or plugins load.
 - `--no-session-persistence`: no saved session.

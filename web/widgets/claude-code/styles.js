@@ -16,13 +16,14 @@ const STATE = {
   working: ['#30d158', 'Working', 'WORKING', 'Working'],
 };
 const RANK = { permission: 0, waiting: 1 }; // any other state counts as working
-const stateOf = (s) => STATE[s.state] || STATE.working;
-const waits = (s) => s.state in RANK;
+const stateOf = (s) => (Object.hasOwn(STATE, s.state) && STATE[s.state]) || STATE.working;
+const rank = (s) => (Object.hasOwn(RANK, s.state) ? RANK[s.state] : 2);
+const waits = (s) => rank(s) < 2;
 const TITLE_H = 3.7; // the title row and its margin, in vmin
 
 // Sessions needing a permission first, then waiting, then working; the order among equals is kept.
 const ordered = (list) => (Array.isArray(list) ? list : []).filter(Boolean).map((s, i) => [s, i])
-  .sort((a, b) => (RANK[a[0].state] ?? 2) - (RANK[b[0].state] ?? 2) || a[1] - b[1]).map(([s]) => s);
+  .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([s]) => s);
 const nameOf = (s) => String(s.project || 'Session');
 const doing = (s, sep = ' · ') => [s.tool, s.detail].filter((x) => typeof x === 'string' && x).join(sep);
 
@@ -314,7 +315,7 @@ export const STYLES = {
     const chart = c.chart((cw, ch) => {
       const f = 2 * u, labW = gw >= 4 ? Math.min(18, W * 0.3) * u : 0, axis = f * 1.6, tw = cw - labW;
       const fit = Math.max(1, Math.floor((ch - axis) / (2.6 * u))), more = S.length > fit && fit > 1; // the last row says "+N more"
-      const n = Math.min(S.length, more ? fit - 1 : fit), rowH = Math.min(6 * u, (ch - axis) / (more ? fit : n));
+      const n = Math.min(S.length, more ? fit - 1 : fit), rowH = Math.max(0, Math.min(6 * u, (ch - axis) / (more ? fit : n)));
       const X = (t) => labW + clamp(1 - (now - t) / HOUR, 0, 1) * tw;
       let s = '';
       (tw > 50 * u ? [60, 45, 30, 15, 0] : tw > 22 * u ? [60, 30, 0] : [60, 0]).forEach((m) => {

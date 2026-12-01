@@ -41,7 +41,7 @@ export function limits(usage) {
     : valid([['five_hour', usage.fiveHour], ['seven_day', usage.sevenDay]].filter(([, w]) => w).map(([key, w]) => ({ key, ...w })));
   return list.map((w) => {
     const key = String(w.key || ''), words = key.replace(/_/g, ' ').trim() || 'Limit';
-    const [name, short, colour, note] = LIMITS[key] || [words[0].toUpperCase() + words.slice(1), words[0].toUpperCase() + words.slice(1), '#8e8e93', ''];
+    const [name, short, colour, note] = (Object.hasOwn(LIMITS, key) && LIMITS[key]) || [words[0].toUpperCase() + words.slice(1), words[0].toUpperCase() + words.slice(1), '#8e8e93', ''];
     const percent = Math.max(0, Math.min(100, Math.round(w.percent)));
     return {
       key, name, short, percent, resetsAt: msOrNull(w.resetsAt), updatedAt: msOrNull(w.updatedAt),

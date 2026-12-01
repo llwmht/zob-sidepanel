@@ -51,15 +51,17 @@ export function mount(cell, ctx) {
   ro.observe(cell);
 
   message('Loading…');
-  const stop = pollWhileActive(ctx, POLL_MS, async () => {
+  let stop;
+  const poll = async () => {
     try {
       const state = await ctx.bridge.call('pc.state', { claude: true });
       if (!dead) show(state);
     } catch (e) {
       if (dead) return;
-      if (isBridgeUnavailable(e)) { stop(); message('Claude Code shows on the tablet'); return; } // a desktop browser: no app
+      if (isBridgeUnavailable(e)) { stop?.(); message('Claude Code shows on the tablet'); return; } // a desktop browser: no app
       show({ online: false, error: 'PC unavailable' });
     }
-  });
+  };
+  stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
   return () => { dead = true; stop(); cancelAnimationFrame(frame); ro.disconnect(); };
 }

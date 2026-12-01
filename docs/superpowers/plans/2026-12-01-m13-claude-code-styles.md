@@ -25,8 +25,9 @@ Fable); the web side adds pure `limits()` and `styles.js` and renders like Weath
   grey `#8e8e93`. ≥ 75 % orange `#ff9f0a`, ≥ 90 % red `#ff453a`.
 - Session states: permission `#ff453a` "Needs permission", waiting `#ffd60a` "Waiting for you", working `#30d158`
   "Working"; order permission, waiting, working.
-- Probe: Haiku as today; every fourth probe uses `--model claude-fable-5-2`; Fable window kept between Fable probes,
-  stale after 4 h; at most every 30 min while shown (unchanged).
+- Probe: Haiku as today; Fable (`--model claude-fable-5-2`) when there is no Fable reading or the last is >= 2 h old,
+  never twice in a row after a failed Fable attempt; the Fable window is kept for every percentage reading (hud too,
+  with `windows` built from its two limits), stale after 4 h or after its `resetsAt`; at most every 30 min while shown (unchanged).
 
 ## Tasks
 

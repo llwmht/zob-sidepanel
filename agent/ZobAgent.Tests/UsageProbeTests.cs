@@ -27,18 +27,25 @@ public class UsageProbeTests
         Assert.Equal(2, UsageProbe.Parse(Sample)!["windows"]!.AsArray().Count);
     }
 
-    [Fact]
-    public void FirstThenEveryFourthAttemptUsesFable()
+    List<string> Models(bool fableAnswers, int attempts, int failAt = -1)
     {
         var models = new List<string>();
         var p = Make((args, _) =>
         {
             models.Add(args.Contains("--model " + UsageProbe.Fable + " ") ? "fable" : args.Contains("--model haiku ") ? "haiku" : args);
-            return models.Count == 2 ? throw new InvalidOperationException("boom") : Task.FromResult(Sample); // a failure counts
+            return models.Count == failAt ? throw new InvalidOperationException("boom") : Task.FromResult(fableAnswers && models[^1] == "fable" ? FableLine + "\n" : Sample);
         });
-        for (var i = 0; i < 5; i++, now = now.AddMinutes(30)) p.MaybeRun(true, now);
-        Assert.Equal(["fable", "haiku", "haiku", "haiku", "fable"], models);
+        for (var i = 0; i < attempts; i++, now = now.AddMinutes(30)) p.MaybeRun(true, now);
+        return models;
     }
+
+    [Fact]
+    public void FableWhenMissingOrTwoHoursOld() =>
+        Assert.Equal(["fable", "haiku", "haiku", "haiku", "fable"], Models(true, 5));
+
+    [Fact]
+    public void HaikuRightAfterAFailedFableAttempt() =>
+        Assert.Equal(["fable", "haiku", "fable", "haiku"], Models(false, 4, failAt: 1)); // no Fable reading yet, so Fable again after one Haiku
 
     [Fact]
     public void ParsesRateLimitEvent()

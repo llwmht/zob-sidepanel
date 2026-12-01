@@ -60,7 +60,7 @@ public class UsageSourcesTests : IDisposable
         Assert.Equal("hud", (string?)u["source"]);
         Assert.Equal(42, (int)u["fiveHour"]!["percent"]!);
         Assert.False((bool)u["stale"]!);
-        Assert.Null(u["windows"]); // the hud file has no windows: the web falls back to fiveHour/sevenDay
+        Assert.Equal(["five_hour", "seven_day"], u["windows"]!.AsArray().Select(x => (string?)x!["key"])); // built from the hud limits
     }
 
     [Fact]
@@ -88,6 +88,33 @@ public class UsageSourcesTests : IDisposable
         Assert.True((bool)Make().Usage()!["windows"]![2]!["stale"]!);
         now = fableAt.AddHours(24).AddSeconds(1);
         Assert.Equal(2, Make().Usage()!["windows"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void FreshHudKeepsTheFableWindow()
+    {
+        fableAnswers = true;
+        probe.MaybeRun(true, now); // Fable reading at 12:00
+        WriteHud(now.AddMinutes(10));
+        now = now.AddMinutes(11);
+        var u = Make().Usage()!;
+        Assert.Equal("hud", (string?)u["source"]);
+        var w = u["windows"]!.AsArray();
+        Assert.Equal(["five_hour", "seven_day", "seven_day_overage_included"], w.Select(x => (string?)x!["key"]));
+        Assert.Equal(42, (int)w[0]!["percent"]!);
+        Assert.Equal(5, (int)w[2]!["percent"]!);
+    }
+
+    [Fact]
+    public void KeptFableWindowAfterItsResetIsStale()
+    {
+        var line = UsageProbeTests.FableLine.Replace("1796446800", "1796043600");
+        var p = new UsageProbe(() => now, (_, _) => Task.FromResult(line + "\n"), _ => { });
+        p.MaybeRun(true, now);
+        now = now.AddMinutes(61); // the Fable window reset at 13:00; the reading is only 61 min old
+        WriteHud(now);
+        var u = new UsageSources(p, true, new UsageReader(Hud, () => now), new TokenCounter(Projects, () => now), () => now).Usage()!;
+        Assert.True((bool)u["windows"]![2]!["stale"]!);
     }
 
     [Fact]
