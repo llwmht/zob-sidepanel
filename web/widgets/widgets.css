@@ -190,7 +190,6 @@
 .w.pcs { justify-content: flex-start; gap: 0.6em; }
 .pcs-message { margin: auto; text-align: center; }
 .pcs-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.pcs [hidden] { display: none; } /* .w-title and .pcs-body set a display, which would beat [hidden] */
 .pcs-note { font-size: 2vmin; }
 .pcs-note:empty { display: none; }
 .pcs-hot { color: var(--red); }

@@ -87,6 +87,23 @@ test('hotTurnsRed: a CPU at or above its warning is red, below it is not', async
     assert.match(STYLES[st](hotCpu, boxFor(8, 4), VIEW).html, hotDeg, st);
     assert.doesNotMatch(STYLES[st](hotCpu, boxFor(8, 4), { ...VIEW, cpuWarn: 95 }).html, /pcs-hot/, st + ' below');
   }
+  // The captions beside or under a hot part: Gauges (strip, tall, grid), Chart's range and the Rings legend.
+  const hotCap = (st, gw, gh, re) => {
+    assert.match(STYLES[st](hotCpu, boxFor(gw, gh), VIEW).html, re, `${st} ${gw}x${gh}`);
+    assert.doesNotMatch(STYLES[st](hotCpu, boxFor(gw, gh), { ...VIEW, cpuWarn: 95 }).html, /pcs-hot/, `${st} ${gw}x${gh} below`);
+  };
+  hotCap('gauges', 9, 2, /class="[^"]*pcs-hot[^"]*"[^>]*>\d+% load/);
+  hotCap('gauges', 3, 4, /class="[^"]*pcs-hot[^"]*"[^>]*>\d+%</);
+  hotCap('gauges', 8, 4, /class="[^"]*pcs-hot[^"]*"[^>]*>\d+% load/);
+  hotCap('chart', 8, 4, /class="[^"]*pcs-hot[^"]*"[^>]*>\d+° – \d+°/);
+  hotCap('rings', 8, 4, /class="[^"]*pcs-hot[^"]*"[^>]*>90°/);
+});
+
+test('ringsLegend: stacked under the rings the legend keeps its height; beside them it fills the row', async () => {
+  const s = await sample();
+  const legend = (gw, gh) => STYLES.rings(s, boxFor(gw, gh), VIEW).html.match(/gap:[\d.]+vmin;min-width:0;flex:([^"]+)"/)[1];
+  assert.equal(legend(3, 4), 'none');
+  assert.equal(legend(8, 4), '1');
 });
 
 test('idPrefix: two widgets rendering the same style share no gradient id', async () => {
