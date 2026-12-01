@@ -8,6 +8,7 @@ import { uploadWallpaper } from './wallpaper-upload.js';
 import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
 import { placeSearch, placeSettings } from './place-search.js';
 import { symbolSearch } from './symbol-search.js';
+import { citySearch } from './city-search.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -123,15 +124,17 @@ function widgetPanel(ed, root) {
       s.node.removeAttribute('id');
       return r;
     }
-    if (spec.type === 'symbols') {
+    if (spec.type === 'symbols' || spec.type === 'cities') {
       // Chips over the full width; each add or remove is one undo step, and the search field keeps focus.
-      const s = symbolSearch(cur, (v) => {
+      const onChange = (v) => {
         ed.change(() => { target().settings[key] = v; });
-        const again = document.querySelector('.symbols input');
+        const again = document.getElementById(r.id)?.querySelector('.symbols input');
         if (again && !again.disabled) again.focus();
-      }, ed.api);
+      };
+      const s = spec.type === 'symbols' ? symbolSearch(cur, onChange, ed.api) : citySearch(cur, onChange);
       const r = row(spec.label, s.node);
       r.classList.add('stack');
+      r.id = 'set-' + key; // stable across redraws, to put focus back in this control
       s.input.id = s.node.id; // the label points at the search field
       s.node.removeAttribute('id');
       return r;
