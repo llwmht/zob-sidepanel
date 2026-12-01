@@ -114,6 +114,32 @@ test('limits: names, colours and the fallback to fiveHour and sevenDay', () => {
   assert.deepEqual(limits({ source: 'probe', fiveHour: null, sevenDay: { percent: 5 } }).map((x) => x.key), ['seven_day']);
 });
 
+test('Budget: too early to tell in the first tenth of the window; grey when stale', () => {
+  const at = (percent, minLeft, view = VIEW) => STYLES.budget({ usage: { ...USAGE.two, fiveHour: { percent, resetsAt: iso(NOW + minLeft * MIN) } }, sessions: [] }, boxFor(12, 8), view).html;
+  assert.match(at(20, 290), /Too early to tell/);
+  assert.doesNotMatch(at(20, 290), /hit the limit/);
+  assert.match(at(62, 192, { ...VIEW, stale: true }), /color:var\(--label-3\)">At this pace/);
+});
+
+test('Timeline says how many sessions it leaves out', () => {
+  const many = Array.from({ length: 9 }, (_, i) => ({ project: 'p' + i, state: 'working', since: iso(NOW - i * MIN) }));
+  const out = STYLES.timeline({ usage: USAGE.three, sessions: many }, boxFor(4, 3), VIEW);
+  assert.match(out.charts[0](45 * 8, 20 * 8), /\+\d more/);
+  assert.doesNotMatch(STYLES.timeline({ usage: USAGE.three, sessions: SESSIONS }, boxFor(8, 4), VIEW).charts[0](98 * 8, 33 * 8), /more/);
+});
+
+test('stale arcs are grey in Gauges, Rings, Rings only and Dials', () => {
+  for (const s of ['gauges', 'rings', 'ringsOnly', 'dials']) {
+    const html = STYLES[s]({ usage: USAGE.three, sessions: [] }, boxFor(8, 4), { ...VIEW, stale: true }).html;
+    assert.doesNotMatch(html, /#d97757|#64d2ff|#bf5af2/, s);
+    assert.match(html, /#8e8e93/, s);
+  }
+});
+
+test('limits: windows with nothing valid fall back to fiveHour and sevenDay', () => {
+  assert.deepEqual(limits({ ...USAGE.two, windows: [{ key: 'five_hour', percent: null }] }).map((x) => x.key), ['five_hour', 'seven_day']);
+});
+
 test('limits: an unknown key in words and grey, rounding, and the window\'s own stale', () => {
   const [x, y] = limits({ source: 'probe', windows: [{ key: 'seven_day_opus', percent: 12.6, resetsAt: 'soon' }, { key: 'five_hour', percent: 140, stale: true }, { key: 'x', percent: null }] });
   assert.deepEqual([x.name, x.short, x.colour, x.percent, x.resetsAt, x.note, x.stale], ['Seven day opus', 'Seven day opus', '#8e8e93', 13, null, '', false]);

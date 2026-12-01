@@ -91,6 +91,7 @@ const pctFit = (p, avail, max) => { let s = Math.max(2, max); while (s > 2 && pc
 
 const isStale = (c, l) => c.stale || l.stale;
 const pctCol = (c, l) => (isStale(c, l) ? L3 : l.percent >= 75 ? l.colour : '#fff');
+const arcCol = (c, l) => (isStale(c, l) ? GREY : l.colour); // bars, rings and dials
 // The reset in words, long to short: "Resets in 1 h 48" (or "1 h 48 left"), or "Updated 40 min ago" when stale.
 function resetTexts(c, l, suffix = '') {
   if (isStale(c, l)) {
@@ -151,7 +152,7 @@ function bar(c, l, avail, o = {}) {
   const resets = resetTexts(c, l), reset = o.reset ? pick([...(o.note && l.note ? resets.map((t) => `${l.note} · ${t}`) : []), ...resets], avail, 2) : '';
   return `<div style="display:flex;flex-direction:column;gap:.5vmin;min-width:0;flex:1">
     <div class="mk-row">${name ? span(esc(name), 2.1, MUTED) : ''}<span class="mk-fill"></span>${pct(l.percent, big, pctCol(c, l), 500)}</div>
-    <div style="position:relative;height:1vmin;border-radius:99px;background:rgba(255,255,255,.1)"><i style="position:absolute;inset:0 auto 0 0;width:${l.percent}%;border-radius:99px;background:${isStale(c, l) ? GREY : l.colour}"></i></div>
+    <div style="position:relative;height:1vmin;border-radius:99px;background:rgba(255,255,255,.1)"><i style="position:absolute;inset:0 auto 0 0;width:${l.percent}%;border-radius:99px;background:${arcCol(c, l)}"></i></div>
     ${reset ? span(esc(reset), 2, FAINT) : ''}</div>`;
 }
 const barH = (reset) => (reset ? 7.4 : 4.4);
@@ -166,7 +167,7 @@ function sessRow(c, s, o = {}) {
 function ring(c, l, S, inside = true) {
   const C = 2 * Math.PI * 42, ps = inside ? pctFit(l.percent, S * 0.62, S * 0.22) : 0;
   const name = ps && S >= 16 && textW(l.short, 2) <= S * 0.55 ? l.short : '';
-  return `<div style="position:relative;flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin"><svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="${l.colour}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * l.percent / 100).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 50 50)"/></svg>
+  return `<div style="position:relative;flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin"><svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="${arcCol(c, l)}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * l.percent / 100).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 50 50)"/></svg>
     ${ps ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${pct(l.percent, ps, pctCol(c, l))}${name ? span(esc(name), 2, MUTED) : ''}</div>` : ''}</div>`;
 }
 
@@ -186,11 +187,12 @@ const grid = (cols, inner) => `<div style="flex:1;display:grid;grid-template-col
 const col = (inner, gap = 0.6) => `<div style="display:flex;flex-direction:column;align-items:center;gap:${gap}vmin;min-width:0">${inner}</div>`;
 
 // The limits as nested rings S vmin wide, the first one outside.
-function ringsSvg(L, S, thick) {
+function ringsSvg(c, L, S, thick) {
   const th = Math.min(100 * thick, 42 / (L.length * 1.3 + 0.3)), gap = th * 0.3; // the inner ring keeps a hole
   return `<svg viewBox="0 0 100 100" style="flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin;transform:rotate(-90deg)">${L.map((l, i) => {
     const r = (50 - th / 2 - i * (th + gap)).toFixed(2), C = 2 * Math.PI * r;
-    return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${l.colour}" stroke-opacity=".2" stroke-width="${th.toFixed(2)}"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${l.colour}" stroke-width="${th.toFixed(2)}" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, C * l.percent / 100).toFixed(2)} ${C.toFixed(2)}"/>`;
+    const col = arcCol(c, l);
+    return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-opacity=".2" stroke-width="${th.toFixed(2)}"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="${th.toFixed(2)}" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, C * l.percent / 100).toFixed(2)} ${C.toFixed(2)}"/>`;
   }).join('')}</svg>`;
 }
 
@@ -201,7 +203,7 @@ function dial(c, l, S, inside = true, named = true) {
   const arc = (a, b) => { const [x0, y0] = pt(a), [x1, y1] = pt(b); return `M${x0},${y0}A${r},${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x1},${y1}`; };
   const [ex, ey] = pt(a0 + sweep * f), ps = inside ? pctFit(l.percent, S * 0.6, S * 0.28) : 0, ns = Math.max(2, S * 0.1);
   const name = named && ps && textW(l.short, ns) <= S * 0.6 && ps + ns * 1.25 <= S * 0.7 ? l.short : '';
-  return `<div style="position:relative;flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin"><svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${l.colour}" stop-opacity=".35"/><stop offset="1" stop-color="${l.colour}"/></linearGradient></defs><path d="${arc(a0, a0 + sweep)}" stroke="rgba(255,255,255,.1)" stroke-width="10" fill="none" stroke-linecap="round"/><path d="${arc(a0, a0 + sweep * f)}" stroke="url(#${id})" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="3.2" fill="#fff"/></svg>
+  return `<div style="position:relative;flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin"><svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${arcCol(c, l)}" stop-opacity=".35"/><stop offset="1" stop-color="${arcCol(c, l)}"/></linearGradient></defs><path d="${arc(a0, a0 + sweep)}" stroke="rgba(255,255,255,.1)" stroke-width="10" fill="none" stroke-linecap="round"/><path d="${arc(a0, a0 + sweep * f)}" stroke="url(#${id})" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="3.2" fill="#fff"/></svg>
     ${ps ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">${pct(l.percent, ps, pctCol(c, l))}${name ? span(esc(name), ns, MUTED) : ''}</div>` : ''}</div>`;
 }
 
@@ -311,7 +313,8 @@ export const STYLES = {
     const HOUR = 3600e3;
     const chart = c.chart((cw, ch) => {
       const f = 2 * u, labW = gw >= 4 ? Math.min(18, W * 0.3) * u : 0, axis = f * 1.6, tw = cw - labW;
-      const n = Math.max(1, Math.min(S.length, Math.floor((ch - axis) / (2.6 * u)))), rowH = Math.min(6 * u, (ch - axis) / n);
+      const fit = Math.max(1, Math.floor((ch - axis) / (2.6 * u))), more = S.length > fit && fit > 1; // the last row says "+N more"
+      const n = Math.min(S.length, more ? fit - 1 : fit), rowH = Math.min(6 * u, (ch - axis) / (more ? fit : n));
       const X = (t) => labW + clamp(1 - (now - t) / HOUR, 0, 1) * tw;
       let s = '';
       (tw > 50 * u ? [60, 45, 30, 15, 0] : tw > 22 * u ? [60, 30, 0] : [60, 0]).forEach((m) => {
@@ -323,6 +326,7 @@ export const STYLES = {
         if (labW) s += `<text x="0" y="${(y + bh / 2 + f * 0.35).toFixed(1)}" fill="#fff" font-size="${f}" font-weight="600">${esc(cut(nameOf(ss), labW / u - 1.4, 2))}</text>`;
         s += `<rect x="${Math.min(x0, cw - bh).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bh, cw - x0).toFixed(1)}" height="${bh.toFixed(1)}" rx="${(bh / 2).toFixed(1)}" fill="${stateOf(ss)[0]}" opacity=".85"/>`;
       });
+      if (more) s += `<text x="0" y="${(n * rowH + rowH / 2 + f * 0.35).toFixed(1)}" fill="rgba(235,235,245,.5)" font-size="${f}" font-weight="600">+${S.length - n} more</text>`;
       return s;
     });
     return out(c, `${gh >= 3 ? title(c, ['last hour']) : ''}${chart}`);
@@ -336,9 +340,11 @@ export const STYLES = {
     const hitIn = gone === null || used <= 0 ? 0 : (1 - used) / (used / (Math.max(gone, 0.01) * 300)) * 60e3;
     const verdict = used >= 1 ? ['#ff453a', ['Limit reached']]
       : gone === null ? null
+      : gone < 0.1 ? [L2, ['Too early to tell', 'Too early']] // a pace from the first 30 min says little
       : used / Math.max(gone, 0.01) > 1.15 ? ['#ff9f0a', [`At this pace you hit the limit in ${leftText(hitIn)}`, `Limit in ${leftText(hitIn)}`, 'Fast pace']]
       : ['#30d158', ['On pace to last the window', 'On pace']];
     const vText = (avail, size) => (verdict ? pick(verdict[1], avail, size) : '');
+    if (verdict && isStale(c, five)) verdict[0] = L3; // an old reading: no colour
     const vSpan = (avail, size) => { const t = vText(avail, size); return t ? span(esc(t), size, `;font-weight:600;color:${verdict[0]}`) : ''; };
     const pc = pctCol(c, five), fill = isStale(c, five) ? GREY : five.colour;
     const meter = (h) => `<div style="position:relative;height:${h}vmin;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i style="position:absolute;inset:0 auto 0 0;width:${five.percent}%;background:linear-gradient(90deg,${fill}aa,${fill})"></i></div>`;
@@ -400,7 +406,7 @@ export const STYLES = {
   rings(claude, box, view) {
     const c = setup(claude, box, view, 'rings'), { gw, gh, W, H, L } = c;
     if (!L.length) return noLimits(c);
-    if (gh === 1) return out(c, line(c, [[ringsSvg(L, H * 0.9, 0.13), H * 0.9], ...L.map((l) => limItem(c, l))]));
+    if (gh === 1) return out(c, line(c, [[ringsSvg(c, L, H * 0.9, 0.13), H * 0.9], ...L.map((l) => limItem(c, l))]));
     const ps = gh <= 2 ? 2.6 : 3.2, rowGap = gh <= 2 ? 0.4 : 1, hdr = gh >= 3 ? TITLE_H : 0;
     const lh = L.length * ps * 1.25 + (L.length - 1) * rowGap;
     const rowW = (full, reset) => Math.max(...L.map((l) => 4.4 + pctW(l.percent, ps) + (full ? textW(l.short, 2.1) + 1 : 0) + (reset ? 13 : 0)));
@@ -413,9 +419,9 @@ export const STYLES = {
         if (S >= 6 && (!best || score > best.score)) best = { S, side, full, reset, lw, score };
       }
     }
-    const legend = (full, reset) => `<div style="display:flex;flex-direction:column;gap:${rowGap}vmin;min-width:0">${L.map((l) => `<div class="mk-row" style="gap:1vmin">${dot(l.colour)}${full ? span(esc(l.short), 2.1, MUTED) : ''}<span class="mk-fill"></span>${pct(l.percent, ps, pctCol(c, l), 400)}${reset ? `<span style="${fs(2)};width:12vmin;text-align:right;white-space:nowrap;color:${L3}">${esc(pick(resetTexts(c, l, 'left'), 12, 2))}</span>` : ''}</div>`).join('')}</div>`;
+    const legend = (full, reset) => `<div style="display:flex;flex-direction:column;gap:${rowGap}vmin;min-width:0">${L.map((l) => `<div class="mk-row" style="gap:1vmin">${dot(arcCol(c, l))}${full ? span(esc(l.short), 2.1, MUTED) : ''}<span class="mk-fill"></span>${pct(l.percent, ps, pctCol(c, l), 400)}${reset ? `<span style="${fs(2)};width:12vmin;text-align:right;white-space:nowrap;color:${L3}">${esc(pick(resetTexts(c, l, 'left'), 12, 2))}</span>` : ''}</div>`).join('')}</div>`;
     if (!best) return out(c, `${hdr ? title(c) : ''}${legend(rowW(true, false) <= W, false)}`);
-    const rings = ringsSvg(L, best.S, 0.13);
+    const rings = ringsSvg(c, L, best.S, 0.13);
     if (best.side) {
       const titled = hdr && textW('Claude Code', 2.3) + 1 <= W - best.S - 3 && TITLE_H + lh <= H;
       return out(c, `<div class="mk-row" style="flex:1;gap:3vmin">${rings}<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center">${titled ? title(c) : ''}${legend(best.full, best.reset)}</div></div>`);
@@ -433,7 +439,7 @@ export const STYLES = {
       const s = Math.min(S, H * 0.9); // too small for the % inside: beside it
       return out(c, line(c, L.map((l) => [`<span class="mk-row" style="gap:.6vmin">${ring(c, l, s, false)}${pct(l.percent, 2.2, pctCol(c, l), 400)}</span>`, s + 0.6 + pctW(l.percent, 2.2)]), 1.6, 'flex:1;justify-content:space-around'));
     }
-    return out(c, `<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${ringsSvg(L, Math.min(W, H) * 0.94, 0.14)}</div>`);
+    return out(c, `<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${ringsSvg(c, L, Math.min(W, H) * 0.94, 0.14)}</div>`);
   },
 
   // A 240° dial per limit, the % and name inside, the time to its reset under it.
