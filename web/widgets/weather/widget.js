@@ -7,6 +7,7 @@ import { STYLES, STYLE_NAMES } from './styles.js';
 const REFRESH_MS = 15 * 60 * 1000;
 const RETRY_MS = 2 * 60 * 1000;
 const TICK_MS = 60 * 1000;
+const CHECK_MS = 5000; // a page coming into view catches up within 5 s
 const AIR_STYLES = ['air', 'details'];
 let mounted = 0; // gives each widget its own gradient ids
 
@@ -28,8 +29,10 @@ export function mount(cell, ctx) {
 
   let data = null; // {forecast, air, now}: now is fixed for the samples, the clock otherwise
   let dead = false;
+  let renderedAt = 0;
   const render = () => {
     if (dead || !data) return;
+    renderedAt = Date.now();
     const m = parseWeather(data.forecast, data.air, data.now ?? Date.now());
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
     const { html, charts } = STYLES[style](m, box, view);
@@ -82,14 +85,14 @@ export function mount(cell, ctx) {
     }
   };
 
-  // One timer, only while the page is shown: re-renders so "now" and the countdowns move, and fetches when due.
+  // One timer, only while the page is shown: re-renders each minute so "now" and the countdowns move, and fetches when due.
   const tick = () => {
     if (!ctx.active()) return;
-    render();
+    if (Date.now() - renderedAt >= TICK_MS) render();
     if (!busy && Date.now() - fetchedAt >= wait) refresh();
   };
   message('Loading…');
   tick();
-  const timer = setInterval(tick, TICK_MS);
+  const timer = setInterval(tick, CHECK_MS);
   return () => { stop(); clearInterval(timer); };
 }
