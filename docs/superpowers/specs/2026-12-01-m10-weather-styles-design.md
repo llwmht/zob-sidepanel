@@ -49,12 +49,13 @@ again 2 minutes after a failure.
 | `hourly` | `temperature_2m, weather_code, is_day, precipitation_probability, precipitation, wind_speed_10m, wind_direction_10m, wind_gusts_10m, pressure_msl` | Hourly, Rain, Clock, Wind, Yesterday, Heatmap, Details (pressure trend), Now and Hero (next hours) |
 | `minutely_15` | `precipitation` | Rain |
 | `daily` | `weather_code, temperature_2m_max, temperature_2m_min, precipitation_probability_max, sunrise, sunset, daylight_duration` | Week, Band, Heatmap (labels), Sun, Compact, Now (high and low) |
-| other | `forecast_days=7`, `past_days=1`, `forecast_minutely_15=12`, `timezone=auto`, `wind_speed_unit=kmh` | |
+| other | `forecast_days=7`, `past_days=1`, `forecast_minutely_15=14` (it starts at the current quarter's own stamp, which the model skips; 14 keeps 12 quarters ahead until the next refresh), `timezone=auto`, `wind_speed_unit=kmh` | |
 
 **Air request:** `air-quality-api.open-meteo.com/v1/air-quality` with `current=european_aqi,pm2_5,pm10,
 nitrogen_dioxide,ozone`, `hourly=european_aqi` and `forecast_days=2`. It is sent only while the chosen
-style is Air or Details, on the same timer as the forecast request. If it fails, Air shows "Air quality
-unavailable" and Details leaves out its air tile. The rest of the widget is not affected.
+style is Air or Details, on the same timer as the forecast request. The forecast is shown without waiting
+for it, and the air data is added when it arrives. If it fails, the last air data stays; with none yet, Air
+shows "Air quality unavailable" and Details leaves out its air tile. The rest of the widget is not affected.
 
 **Model:** a pure `parseWeather(json, air, now)` turns the responses into one object for the styles:
 - `now`: the current values, plus `kind` (the icon) and `text` (the words).
