@@ -16,8 +16,9 @@ const QUEUE = ['queue', 'spotify.queue'], RECENT = ['recent', 'spotify.recent'];
 const LISTS = { queue: [QUEUE], upNext: [QUEUE], mosaic: [QUEUE, RECENT], recent: [RECENT], devices: [['devices', 'spotify.devices']] };
 const LIKE_STYLES = ['cover', 'controls'];
 const COLOUR_STYLES = ['ambient', 'bars', 'cassette', 'poster'];
-// The styles that draw time or progress (Mosaic and Recent through their fallbacks): redrawn each second while playing.
-const TIMED = ['now', 'cover', 'ambient', 'vinyl', 'queue', 'mini', 'bars', 'recent', 'ring', 'cassette', 'poster', 'mosaic', 'upNext'];
+// The styles that draw time or progress: redrawn each second while playing.
+const TIMED = ['now', 'cover', 'ambient', 'vinyl', 'queue', 'mini', 'bars', 'ring', 'cassette', 'poster', 'upNext'];
+const has = (l) => Array.isArray(l) && l.length > 0;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 let mounted = 0; // gives each widget its own ids
 
@@ -241,8 +242,8 @@ export function mount(cell, ctx) {
   body.addEventListener('click', onClick);
   body.addEventListener('pointerdown', onDown);
   body.addEventListener('pointermove', onMove);
-  addEventListener('pointerup', onUp);
-  addEventListener('pointercancel', onUp);
+  addEventListener('pointerup', onUp, true); // capture: nothing can stop it before the widget hears it
+  addEventListener('pointercancel', onUp, true);
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   view.reduceMotion = motion.matches;
@@ -257,7 +258,9 @@ export function mount(cell, ctx) {
     root.classList.toggle('sp-paused', !on);
     if (!on) return;
     if (Date.now() - polledAt >= POLL_MS) poll();
-    else if (TIMED.includes(style) && state && state.playing && state.track) render();
+    // Recent and Mosaic show the current track (as Mini and Now) only until their lists arrive.
+    else if (state && state.playing && state.track && (TIMED.includes(style) || (style === 'recent' && view.recent === null)
+      || (style === 'mosaic' && !has(view.queue) && !has(view.recent)))) render();
     if (state && state.connected && Date.now() - listsAt >= LIST_MS) refreshLists();
   };
   render();
@@ -269,8 +272,8 @@ export function mount(cell, ctx) {
     clearTimeout(flashTimer);
     cancelAnimationFrame(frame);
     ro.disconnect();
-    removeEventListener('pointerup', onUp);
-    removeEventListener('pointercancel', onUp);
+    removeEventListener('pointerup', onUp, true);
+    removeEventListener('pointercancel', onUp, true);
     motion.removeEventListener('change', onMotion);
   };
 }
