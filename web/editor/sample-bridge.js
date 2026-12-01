@@ -103,14 +103,22 @@ function pcState() {
       positionMs: position(), durationMs: TRACK_MS, canPrevious: true, canNext: true, volume: 70, coverVersion: 'a1b2c3',
     },
     claude: {
+      // As the style prototype: three limits (the Fable one too) and four sessions, one of each state and two working.
       usage: {
-        source: 'probe', updatedAt: iso(now - MIN),
-        fiveHour: { percent: 11, resetsAt: iso(now + 135 * MIN) },
-        sevenDay: { percent: 19, resetsAt: iso(now + 4 * 24 * 60 * MIN) },
+        source: 'probe', updatedAt: iso(now - MIN), stale: false,
+        fiveHour: { percent: 62, resetsAt: iso(now + 108 * MIN) },
+        sevenDay: { percent: 38, resetsAt: iso(now + 53 * 60 * MIN) },
+        windows: [
+          { key: 'five_hour', percent: 62, resetsAt: iso(now + 108 * MIN) },
+          { key: 'seven_day', percent: 38, resetsAt: iso(now + 53 * 60 * MIN) },
+          { key: 'seven_day_overage_included', percent: 6, resetsAt: iso(now + 74 * 60 * MIN), updatedAt: iso(now - 40 * MIN), stale: false },
+        ],
       },
       sessions: [
-        { project: 'sidepanel', state: 'working', since: iso(now - 2 * MIN) },
-        { project: 'notes', state: 'waiting', since: iso(now - 7 * MIN) },
+        { id: 's1', project: 'zob-sidepanel', state: 'permission', tool: 'Bash', detail: 'git push origin m13', since: iso(now - 2 * MIN) },
+        { id: 's2', project: 'bot-dashboard', state: 'working', tool: 'Edit', detail: 'src/routes/widget.ts', since: iso(now - 11 * MIN) },
+        { id: 's3', project: 'notes', state: 'waiting', detail: 'Which format do you want?', since: iso(now - 26 * MIN) },
+        { id: 's4', project: 'infra', state: 'working', tool: 'Read', detail: 'terraform/main.tf', since: iso(now - 41 * MIN) },
       ],
     },
     macros: [
