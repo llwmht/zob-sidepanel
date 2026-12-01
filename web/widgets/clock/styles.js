@@ -355,7 +355,8 @@ export const STYLES = {
     if (!cd) return out(c, message('Set a date in the editor', 'Set a date'));
     const at = cd.at, leftMin = Math.max(0, (at - now) / 60000);
     const target = `${cd.weekly ? DAYS[at.getDay()].slice(0, 3) : dateShort(at)} ${hhmm(at)}`;
-    if (!cd.weekly && at < now) return out(c, message(`Passed · ${target}`, 'Passed'));
+    // Passed once its minute is over: at the exact minute it shows 0, as a weekly one does.
+    if (!cd.weekly && at < new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes())) return out(c, message(`Passed · ${target}`, 'Passed'));
     const parts = [[Math.floor(leftMin / 1440), 'days'], [Math.floor((leftMin % 1440) / 60), 'hours'], [Math.floor(leftMin % 60), 'min']];
     const f = clamp(leftMin / (leftMin < 1440 ? 1440 : 10080), 0, 1), L = 2 * Math.PI * 44;
     const ring = (S) => face(S, `<circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/><circle cx="50" cy="50" r="44" fill="none" stroke="${ACCENT}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, L * f)} ${L}" transform="rotate(-90 50 50)"/>`);

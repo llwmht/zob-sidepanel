@@ -66,8 +66,9 @@ export const CITIES = [
 ];
 
 /** A city's wall-clock minutes and its calendar-day offset from the local day; null for an unknown name. */
+const plain = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 export function cityTime(name, date) {
-  const row = CITIES.find(([n]) => n.toLowerCase() === String(name).trim().toLowerCase());
+  const row = CITIES.find(([n]) => plain(n) === plain(name));
   if (!row) return null;
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: row[1], hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',

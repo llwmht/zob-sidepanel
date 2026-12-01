@@ -104,7 +104,7 @@ the editor thumbnails show the live time (no network is involved).
   idPrefix}`), `web/widgets/clock/widget.js` (ticks once a second while active and once a minute without
   seconds; Analog's sweep may use `requestAnimationFrame` while active and motion is allowed; Timer handles taps on
   `[data-timer]` elements; battery from `ctx.bridge.call('battery')` once a minute when needed).
-- `web/widgets/clock/format.js` keeps `batteryLine`.
+- `web/widgets/clock/format.js` and its test are removed: the styles take the battery level as a number.
 - Tests in node: every style at every size with no NaN/undefined, `time.js` functions (week numbers at year ends,
   Paris sun times on 1 Dec and 21 Jun, a polar case, moon phase on a known full moon, words at :00/:15/:30/:45/:55,
   city offsets including a DST zone, countdown parsing both forms and past dates), the label escaped (countdown
