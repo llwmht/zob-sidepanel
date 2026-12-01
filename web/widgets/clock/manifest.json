@@ -15,6 +15,6 @@
     "longitude": { "type": "number", "default": null, "label": "Longitude" },
     "cities": { "type": "cities", "default": "London, New York, Tokyo", "label": "Cities" },
     "countdownLabel": { "type": "string", "default": "Weekend", "label": "Countdown label" },
-    "countdownAt": { "type": "string", "default": "Fri 18:00", "label": "Countdown to" }
+    "countdownAt": { "type": "when", "default": "Fri 18:00", "label": "Countdown to" }
   }
 }

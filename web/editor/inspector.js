@@ -9,6 +9,7 @@ import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
 import { placeSearch, placeSettings } from './place-search.js';
 import { symbolSearch } from './symbol-search.js';
 import { citySearch } from './city-search.js';
+import { whenPicker } from './when-picker.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -136,6 +137,15 @@ function widgetPanel(ed, root) {
       r.classList.add('stack');
       r.id = 'set-' + key; // stable across redraws, to put focus back in this control
       s.input.id = s.node.id; // the label points at the search field
+      s.node.removeAttribute('id');
+      return r;
+    }
+    if (spec.type === 'when') {
+      // Its own fields switch in place, so a field edit (ed.edit) is enough: no redraw.
+      const s = whenPicker(cur, (v) => ed.edit(() => { target().settings[key] = v; }));
+      const r = row(spec.label, s.node);
+      r.classList.add('stack');
+      s.input.id = s.node.id;
       s.node.removeAttribute('id');
       return r;
     }
