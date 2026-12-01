@@ -1,6 +1,11 @@
 {
   "name": "Claude Code",
-  "description": "Claude Code usage and sessions on your PC",
+  "description": "Claude Code usage and sessions on your PC, in 11 styles",
   "defaultSize": { "w": 4, "h": 5 },
-  "settings": {}
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "overview", "preview": true,
+      "options": [["overview", "Overview"], ["gauges", "Gauges"], ["sessions", "Sessions"], ["attention", "Attention"], ["timeline", "Timeline"], ["budget", "Budget"], ["compact", "Compact"], ["board", "Board"], ["rings", "Rings"], ["ringsOnly", "Rings only"], ["dials", "Dials"]]
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { STYLES, STYLE_NAMES } from '../../web/widgets/claude-code/styles.js';
 import { limits } from '../../web/widgets/claude-code/format.js';
 import { boxFor } from '../../web/widgets/draw.js';
@@ -34,6 +35,12 @@ const clean = (out, where) => {
 
 test('the first 8 styles, in the manifest order', () => {
   assert.deepEqual(STYLE_NAMES.slice(0, 8), ['overview', 'gauges', 'sessions', 'attention', 'timeline', 'budget', 'compact', 'board']);
+});
+
+test('STYLE_NAMES matches the manifest options, in order', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../web/widgets/claude-code/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(STYLE_NAMES, manifest.settings.style.options.map(([v]) => v));
+  assert.equal(manifest.settings.style.default, 'overview');
 });
 
 test('every style at every size renders clean, with 3, 2, token or no limits and with or without sessions', () => {
@@ -71,6 +78,13 @@ test('Attention: all clear while every session works, the most urgent one first 
   const html = STYLES.attention({ usage: USAGE.three, sessions: SESSIONS }, boxFor(4, 4), VIEW).html;
   assert.match(html, /Needs permission/);
   assert.ok(html.indexOf('a-very-long') < html.indexOf('notes'));
+});
+
+test('Rings, Rings only and Dials adapt to two limits', () => {
+  for (const s of ['rings', 'ringsOnly', 'dials']) {
+    const count = (usage) => (STYLES[s]({ usage, sessions: [] }, boxFor(8, 4), VIEW).html.match(/stroke-dasharray|<linearGradient/g) || []).length;
+    assert.deepEqual([count(USAGE.three), count(USAGE.two)], [3, 2], s); // one ring or dial per limit
+  }
 });
 
 test('Overview and Gauges show token counts when Claude gives no percentages', () => {
