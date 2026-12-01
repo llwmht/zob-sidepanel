@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { STYLES, STYLE_NAMES } from '../../web/widgets/clock/styles.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
@@ -48,4 +49,30 @@ test('svg ids start with the view prefix', () => {
 test('day ring keeps its sun line from 3 high, and its date on one line without a location', () => {
   for (const [gw, gh] of [[2, 3], [4, 3], [12, 3], [4, 4], [8, 4]]) assert.match(STYLES.dayRing(NOW, boxFor(gw, gh), VIEW).html, /Sunset in 6 h 36/, `${gw}x${gh}`);
   assert.match(STYLES.dayRing(NOW, boxFor(5, 1), { ...VIEW, sun: null }).html, /Tuesday 1 December/);
+});
+test('STYLE_NAMES matches the manifest options, in order', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../web/widgets/clock/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(STYLE_NAMES, manifest.settings.style.options.map(([v]) => v));
+  assert.equal(manifest.settings.style.default, 'digital');
+});
+test('countdown: label escaped, past and missing targets', () => {
+  assert.ok(!STYLES.countdown(NOW, boxFor(4, 4), { ...VIEW, countdown: { ...VIEW.countdown, label: '<b>x' } }).html.includes('<b>x'));
+  assert.match(STYLES.countdown(NOW, boxFor(4, 4), { ...VIEW, countdown: { label: 'Trip', at: new Date(2026, 10, 1), weekly: false } }).html, /Passed/);
+  assert.match(STYLES.countdown(NOW, boxFor(4, 4), { ...VIEW, countdown: null }).html, /Set a date in the editor/);
+});
+test('countdown: days, hours and minutes left', () => {
+  assert.match(STYLES.countdown(NOW, boxFor(4, 4), VIEW).html, />3<[^]*>7<[^]*>39</); // Tue 10:20:23 to Fri 18:00
+});
+test('timer states', () => {
+  for (const state of ['idle', 'running', 'paused', 'done']) assert.match(STYLES.timer(NOW, boxFor(4, 4), { ...VIEW, timer: { ...VIEW.timer, state } }).html, /data-timer/);
+  for (const [gw, gh] of SIZES) assert.match(STYLES.timer(NOW, boxFor(gw, gh), VIEW).html, /data-timer="toggle"/, `${gw}x${gh}`);
+  assert.match(STYLES.timer(NOW, boxFor(4, 4), VIEW).html, /data-timer="25"/);
+  assert.match(STYLES.timer(NOW, boxFor(4, 4), { ...VIEW, timer: { ...VIEW.timer, state: 'done', left: 0 } }).html, /ck-flash/);
+});
+test('sky and timeline without a location', () => {
+  for (const s of ['sky', 'timeline']) clean(STYLES[s](NOW, boxFor(4, 4), { ...VIEW, sun: null }), s);
+  assert.doesNotMatch(STYLES.timeline(NOW, boxFor(8, 4), { ...VIEW, sun: null }).html, /Sunset|Sunrise/);
+});
+test('moon phase on a known full moon', () => {
+  assert.match(STYLES.moon(new Date(Date.UTC(2026, 0, 3, 10)), boxFor(4, 4), VIEW).html, /Full moon/);
 });
