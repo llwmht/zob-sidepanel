@@ -1,16 +1,13 @@
 // Macros: a grid of the selected PC's macros. `confirm` ones need a 1 s hold (a ring fills).
 // Data and actions go through the app (`pc.state`, `pc.action`, docs/bridge.md).
 import { fitText } from '../fit.js';
-import { icon, ICON_NAMES } from '../../shared/icons.js';
+import { icon } from '../../shared/icons.js';
+import { macroIcon } from './styles.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
 
 const POLL_MS = 5000;
 const HOLD_MS = 1000;
 const FLASH_MS = 3000;
-
-// The agent's macro icon names that differ from the icon set's; any other name must be in the set.
-const ALIASES = { app: 'pages', web: 'link', keys: 'keyboard', music: 'headphones' };
-const GENERIC = 'keyboard';
 
 /** Hold progress 0..1 and whether the hold is long enough to fire. */
 export function holdState(startedAt, now) {
@@ -23,11 +20,7 @@ export function pointInRect(x, y, r) {
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
-/** The icon-set name for a macro's icon; unknown names get a keyboard. */
-export function macroIcon(name) {
-  const n = Object.prototype.hasOwnProperty.call(ALIASES, name) ? ALIASES[name] : name;
-  return ICON_NAMES.includes(n) ? n : GENERIC;
-}
+export { macroIcon } from './styles.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
