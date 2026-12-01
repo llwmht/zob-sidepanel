@@ -492,3 +492,6 @@ export const STYLES = {
 };
 
 export const STYLE_NAMES = Object.keys(STYLES);
+
+// The building blocks PC Now Playing's own styles reuse (pc-media/styles.js), so controls and covers stay one code.
+export { setup, out, fs, vm, ic, art, controls, playBtn, idle, clamp, num, dur, pos, HEX };

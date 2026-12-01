@@ -1,6 +1,11 @@
 {
   "name": "PC Now Playing",
-  "description": "What your PC is playing, with controls",
+  "description": "What your PC is playing, with controls, in 13 styles",
   "defaultSize": { "w": 6, "h": 4 },
-  "settings": {}
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "now", "preview": true,
+      "options": [["now", "Now"], ["cover", "Cover"], ["ambient", "Ambient"], ["vinyl", "Vinyl"], ["controls", "Controls"], ["mini", "Mini"], ["bars", "Bars"], ["ring", "Ring"], ["cassette", "Cassette"], ["poster", "Poster"], ["volume", "Volume"], ["source", "Source"], ["strip", "Strip"]]
+    }
+  }
 }
