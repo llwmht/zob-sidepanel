@@ -65,7 +65,7 @@ The editor scales an upload to the screen from `GET /api/device` (paired editor 
 | `spotify.repeat` (background) | `{mode: "off"\|"context"\|"track"}` | null |
 | `spotify.playUri` (background) | `{uri: string}` (`spotify:track:<id>` or `spotify:episode:<id>`) | null; plays that item on the active device |
 | `spotify.queue` (background) | – | the next items, at most 10, in order: `[{id, uri, title, artists, album, imageUrl, durationMs}]` (an episode's show stands in for artists and album; `id` and `uri` are null for local files). Fails with `reconnect` |
-| `spotify.recent` (background) | – | the last tracks played, at most 10, newest first: `[{id, uri, title, artists, album, imageUrl, playedAt}]` (`playedAt`: Spotify's ISO 8601 time). Fails with `reconnect` |
+| `spotify.recent` (background) | – | the last tracks played, at most 10, newest first: `[{id, uri, title, artists, album, imageUrl, playedAt}]` (`playedAt`: Spotify's ISO 8601 time; `id` and `uri` are null for local files). Fails with `reconnect` |
 | `spotify.liked` (background) | `{id: string}` (track id) | boolean: the track is in the owner's library. Fails with `reconnect` |
 | `spotify.like` (background) | `{id: string, on: boolean}` | null; saves the track to the library or removes it. Fails with `reconnect` |
 | `markets.quotes` (background) | `{symbols: string[], range?: "1d"\|"5d"\|"1mo"\|"1y"}` (at most 20 symbols; letters, digits, `. - ^ =`, up to 20 characters each) | one row per symbol, in order: `{symbol, name?, price, previousClose, change, changePercent, currency, series: number[]}`, or `{symbol, error}` for a symbol that failed. `previousClose`, `change` and `changePercent` are null when unknown. Data from Yahoo's chart endpoint (no key), cached per symbol and range (one minute for 1d). For other ranges, previousClose/change/changePercent cover the whole range; series has at most 300 points |
@@ -82,6 +82,8 @@ messages are meant to be shown as they are: `Spotify Premium is needed to contro
 `spotify.queue`, `spotify.recent`, `spotify.liked` and `spotify.like` need scopes added in M12: they fail with
 `reconnect` when the sign-in did not grant them (signed in before M12) or Spotify answers 401/403; Settings then
 shows "Reconnect Spotify to enable Recent and Like".
+Spotify's reference lists extra scopes on the library endpoints (`user-follow-*`, `playlist-*`) for artists, users
+and playlists; tracks need only `user-library-read` and `user-library-modify` (to be confirmed on the device).
 
 Computer methods need a computer paired in Settings → Computers. Their error messages are meant to be shown
 as they are: `Pair a computer in Settings`, `<name> is offline`, `Pair again (Settings)` (the computer

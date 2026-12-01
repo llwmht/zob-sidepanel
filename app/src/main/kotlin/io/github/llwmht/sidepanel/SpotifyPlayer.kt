@@ -121,9 +121,10 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
         val artists = it.optJSONArray("artists")
         val show = it.optJSONObject("show")?.optString("name")
         return JSONObject()
-            // Local files have no id (JSON null; Android's optString would turn that into "null").
+            // Local files have no id (JSON null; Android's optString would turn that into "null") and a
+            // spotify:local: uri that cannot be played or liked, so both come out null.
             .put("id", if (it.isNull("id")) JSONObject.NULL else it.optString("id"))
-            .put("uri", if (it.isNull("uri")) JSONObject.NULL else it.optString("uri"))
+            .put("uri", if (it.isNull("id") || it.isNull("uri")) JSONObject.NULL else it.optString("uri"))
             .put("title", it.optString("name"))
             .put("artists", artists?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.getJSONObject(i).optString("name") } } ?: show ?: "")
             .put("album", it.optJSONObject("album")?.optString("name") ?: show ?: "")
