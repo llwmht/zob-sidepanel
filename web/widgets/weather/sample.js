@@ -13,7 +13,7 @@ const rise = dates.map((_, i) => 8 * 60 + 21 + i);
 const set = dates.map((_, i) => 16 * 60 + 57 - i);
 const round1 = (v) => Math.round(v * 10) / 10;
 
-const rainOf = []; // rain during the hour starting at each stamp
+const rainOf = [], probOf = []; // rain and its chance during the hour starting at each stamp
 const hourly = { time: [], temperature_2m: [], weather_code: [], is_day: [], precipitation_probability: [], precipitation: [],
   wind_speed_10m: [], wind_direction_10m: [], wind_gusts_10m: [], pressure_msl: [] };
 DAYS.forEach(([lo, hi, prob, code], d) => {
@@ -25,7 +25,7 @@ DAYS.forEach(([lo, hi, prob, code], d) => {
     hourly.temperature_2m.push(round1(lo + (hi - lo) * (1 - Math.cos((2 * Math.PI * (h - 3)) / 24)) / 2)); // low at 03h, high at 15h
     hourly.weather_code.push(d === 1 ? (todayRain ? 61 : 3) : code);
     hourly.is_day.push(h * 60 >= rise[d] && h * 60 < set[d] ? 1 : 0);
-    hourly.precipitation_probability.push(d === 1 ? (todayRain ? 80 : 15) : prob);
+    probOf.push(d === 1 ? (todayRain ? 80 : 15) : prob);
     rainOf.push(wet ? round1(0.4 + 0.4 * Math.sin(n) + (todayRain ? 0.6 : 0)) : 0);
     const wind = round1(14 + 4 * Math.sin(n / 5));
     hourly.wind_speed_10m.push(wind);
@@ -34,13 +34,15 @@ DAYS.forEach(([lo, hi, prob, code], d) => {
     hourly.pressure_msl.push(round1(1018 + 3 * Math.sin(n / 30)));
   }
 });
-// Open-Meteo stamps each total at the end of its hour.
+// Open-Meteo stamps each total and chance at the end of its hour.
 hourly.precipitation = [0, ...rainOf.slice(0, -1)];
+hourly.precipitation_probability = [probOf[0], ...probOf.slice(0, -1)];
 
 // mm/h for the quarters from 11:30 (prototype), stored as Open-Meteo does: mm per quarter.
 const RAIN = [0, 0, 0.3, 0.9, 1.6, 1.9, 1.4, 0.9, 0.5, 0.2, 0, 0];
-// Stamped at the end of each quarter: the 11:45 entry is the 11:30 quarter.
-const start = Date.UTC(2026, 11, 1, 11, 45);
+// Stamped at the end of each quarter: the 11:45 entry is the 11:30 quarter. As live, the first entry is the current
+// quarter's own stamp (the quarter before it) and there are 14.
+const start = Date.UTC(2026, 11, 1, 11, 30), QUARTERS = [0, ...RAIN, 0];
 
 export const SAMPLE_FORECAST = {
   latitude: 48.86, longitude: 2.34, timezone: 'Europe/Paris', utc_offset_seconds: OFFSET,
@@ -51,8 +53,8 @@ export const SAMPLE_FORECAST = {
   },
   hourly,
   minutely_15: {
-    time: RAIN.map((_, i) => new Date(start + i * 900000).toISOString().slice(0, 16)),
-    precipitation: RAIN.map((v) => v / 4),
+    time: QUARTERS.map((_, i) => new Date(start + i * 900000).toISOString().slice(0, 16)),
+    precipitation: QUARTERS.map((v) => v / 4),
   },
   daily: {
     time: dates,

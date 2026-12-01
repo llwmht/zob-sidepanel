@@ -36,6 +36,28 @@ test('rainSummary', () => {
   assert.equal(rainSummary(wet([1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0])).line1, 'Rain stops in 35 min'); // 12:15 from 11:40
   assert.equal(rainSummary(wet(Array(12).fill(1))).line1, 'Rain for the next 3 hours');
 });
+test('rainSummary: steady rain over all the live quarters lasts 3 hours', () => {
+  const q = SAMPLE_FORECAST.minutely_15, f = { ...SAMPLE_FORECAST, minutely_15: { ...q, precipitation: q.precipitation.map(() => 0.5) } };
+  for (const min of [0, 6]) assert.equal(rainSummary(parseWeather(f, null, SAMPLE_NOW + min * 60000)).line1, 'Rain for the next 3 hours');
+});
+test('rainSummary hourly: the current hour is "now", never a past clock time', () => {
+  const at1240 = parseWeather(SAMPLE_FORECAST, null, SAMPLE_NOW + 60 * 60000); // 12:40, in the 12:00 to 15:00 shower
+  assert.equal(rainSummary({ ...at1240, min15: null }).line1, 'Rain likely now');
+  assert.equal(rainSummary({ ...m, min15: null }).line1, 'Rain likely at 12:00');
+});
+test('Rain axis: only the first and last marks when narrow', () => {
+  const marks = (mm, gw) => { const b = boxFor(gw, 4), out = STYLES.rain(mm, b, VIEW); return out.charts.at(-1)(b.w - 2.8 * b.u, 60).match(/<text/g).length; };
+  for (const mm of [m, { ...m, min15: null }]) { assert.equal(marks(mm, 2), 2); assert.equal(marks(mm, 4), 4); }
+});
+test('Clock marks an hour wet by the same rule as Rain', () => {
+  const x = { ...m, min15: null, hours: m.hours.map((h, i) => ({ ...h, mm: 0, prob: i === 2 ? 40 : 10 })) };
+  assert.equal(rainSummary(x).line1, 'No rain in the next 12 hours');
+  assert.doesNotMatch(STYLES.clock(x, boxFor(4, 4), VIEW).html, /#64d2ff"\/>/);
+});
+test('Air chips: µg/m³ when every chip fits, no unit otherwise', () => {
+  assert.match(STYLES.air(m, boxFor(12, 8), VIEW).html, /µg\/m³/);
+  assert.doesNotMatch(STYLES.air(m, boxFor(6, 4), VIEW).html, /µg/);
+});
 test('skyOf gives a gradient per sky', () => {
   const skies = new Set([['sun', true], ['sun', false], ['cloud', true], ['rain', true], ['snow', true], ['storm', true], ['fog', true]].map(([k, d]) => skyOf(k, d)));
   assert.equal(skies.size, 7);

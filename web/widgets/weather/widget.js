@@ -65,15 +65,19 @@ export function mount(cell, ctx) {
   let fetchedAt = 0;
   let wait = 0; // REFRESH_MS after a success, RETRY_MS after a failure
   let busy = false;
+  let runs = 0; // only the latest refresh's air answer is kept
+  let lastAir = null;
   const refresh = async () => {
     busy = true;
-    // The air request only for the styles that show it; its failure leaves the forecast shown.
+    const run = ++runs;
+    // The air request only for the styles that show it. The forecast does not wait for it; when it arrives it
+    // replaces the air data, and a failure keeps the last air data.
     const air = AIR_STYLES.includes(style) ? getJson(airUrl(latitude, longitude)).catch(() => null) : null;
+    air?.then((a) => { if (dead || !a || run !== runs) return; lastAir = a; if (data) show(data.forecast, a); });
     try {
       const forecast = await getJson(forecastUrl(latitude, longitude));
-      const a = await air;
       if (dead) return;
-      show(forecast, a);
+      show(forecast, lastAir);
       wait = REFRESH_MS;
     } catch (e) {
       if (dead) return;

@@ -6,7 +6,7 @@ const m = parseWeather(SAMPLE_FORECAST, SAMPLE_AIR, SAMPLE_NOW);
 
 test('urls ask for what the styles need', () => {
   const f = forecastUrl(48.85, 2.35);
-  for (const s of ['latitude=48.85', 'longitude=2.35', 'past_days=1', 'forecast_days=7', 'forecast_minutely_15=12', 'timezone=auto',
+  for (const s of ['latitude=48.85', 'longitude=2.35', 'past_days=1', 'forecast_days=7', 'forecast_minutely_15=14', 'timezone=auto',
     'apparent_temperature', 'precipitation_probability', 'wind_gusts_10m', 'pressure_msl', 'uv_index', 'visibility', 'is_day', 'sunrise', 'daylight_duration'])
     assert.ok(f.includes(s), s);
   assert.ok(f.startsWith('https://api.open-meteo.com/v1/forecast?'));
@@ -50,6 +50,19 @@ test('precipitation covers the period after its label', () => {
   assert.deepEqual(m.min15.slice(0, 6), [0, 0, 0.3, 0.9, 1.6, 1.9]);
   const h = SAMPLE_FORECAST.hourly;
   assert.equal(m.hours[1].mm, h.precipitation[h.time.indexOf('2026-12-01T13:00')]);
+});
+test('min15 has 12 quarters until the next refresh, the live data starting at the current quarter', () => {
+  assert.equal(SAMPLE_FORECAST.minutely_15.time[0], '2026-12-01T11:30');
+  for (const min of [0, 6, 19]) assert.ok(parseWeather(SAMPLE_FORECAST, null, SAMPLE_NOW + min * 60000).min15.every((v) => v != null), `+${min} min`);
+});
+test('the chance of rain is over the hour before its stamp, like the mm', () => {
+  const h = SAMPLE_FORECAST.hourly;
+  assert.equal(m.hours[1].prob, h.precipitation_probability[h.time.indexOf('2026-12-01T13:00')]);
+  assert.equal(m.hours[1].prob, 80); assert.equal(m.hours[0].prob, 15); assert.equal(m.hours[4].prob, 15); // the 12:00 to 15:00 shower
+});
+test('air hourly times without european_aqi: no hours, no throw', () => {
+  const air = { ...SAMPLE_AIR, hourly: { time: SAMPLE_AIR.hourly.time } };
+  assert.deepEqual(parseWeather(SAMPLE_FORECAST, air, SAMPLE_NOW).air.hours, []);
 });
 test('min15 null when minutely_15 has times but no precipitation', () => {
   assert.equal(parseWeather({ ...SAMPLE_FORECAST, minutely_15: { time: SAMPLE_FORECAST.minutely_15.time } }, null, SAMPLE_NOW).min15, null);

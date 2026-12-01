@@ -9,7 +9,7 @@ const HOUR = 3600000;
 
 export function forecastUrl(lat, lon) {
   return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=${CURRENT}&hourly=${HOURLY}`
-    + `&minutely_15=precipitation&daily=${DAILY}&forecast_days=7&past_days=1&forecast_minutely_15=12&timezone=auto&wind_speed_unit=kmh`;
+    + `&minutely_15=precipitation&daily=${DAILY}&forecast_days=7&past_days=1&forecast_minutely_15=14&timezone=auto&wind_speed_unit=kmh`;
 }
 
 export function airUrl(lat, lon) {
@@ -49,15 +49,16 @@ export function parseWeather(forecast, air, nowMs) {
   for (let i = h0; h0 >= 0 && i < h0 + 24 && i < h.time.length; i++) {
     hours.push({
       time: h.time[i], hour: +h.time[i].slice(11, 13), label: h.time[i].slice(11, 13), t: at(h.temperature_2m, i),
-      kind: describeCode(h.weather_code?.[i], h.is_day?.[i] === 1).kind, prob: at(h.precipitation_probability, i),
+      kind: describeCode(h.weather_code?.[i], h.is_day?.[i] === 1).kind, prob: at(h.precipitation_probability, i + 1),
       mm: at(h.precipitation, i + 1), wind: at(h.wind_speed_10m, i), gust: at(h.wind_gusts_10m, i),
       dir: at(h.wind_direction_10m, i), pres: at(h.pressure_msl, i),
     });
     yesterday.push(i >= 24 ? at(h.temperature_2m, i - 24) : null);
   }
 
-  // Open-Meteo precipitation is the total of the period BEFORE its stamp, so the current quarter is the
-  // entry stamped at its end (and an hour's mm is the entry an hour later). minutely_15 is mm per quarter; the styles want mm/h.
+  // Open-Meteo precipitation (and its probability) is over the period BEFORE its stamp, so the current quarter is the
+  // entry stamped at its end (and an hour's mm and prob are the entries an hour later). minutely_15 starts at the
+  // current quarter's own stamp, so 14 quarters keep 12 ahead until the next refresh. It is mm per quarter; the styles want mm/h.
   const q = forecast.minutely_15;
   const q0 = q?.precipitation ? slot(q.time, local + HOUR / 4, HOUR / 4) : -1;
   const quarters = q0 < 0 ? [] : q.precipitation.slice(q0, q0 + 12).map((v) => (v == null ? null : Math.round(v * 400) / 100));
@@ -91,7 +92,7 @@ export function parseWeather(forecast, air, nowMs) {
     const a0 = slot(air.hourly?.time, nowMs + (air.utc_offset_seconds ?? offset) * 1000, HOUR);
     airModel = {
       aqi: val(a.european_aqi), pm2_5: val(a.pm2_5), pm10: val(a.pm10), no2: val(a.nitrogen_dioxide), o3: val(a.ozone),
-      hours: a0 < 0 ? [] : air.hourly.european_aqi.slice(a0, a0 + 24).map(val),
+      hours: a0 < 0 ? [] : air.hourly.european_aqi?.slice(a0, a0 + 24).map(val) ?? [],
     };
   }
 

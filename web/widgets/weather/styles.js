@@ -92,15 +92,15 @@ export function rainSummary(m) {
     }
     return { line1: `Rain in ${inMin(q.findIndex(wetQ))} min`, line2 };
   }
-  const h = m.hours.slice(0, 13).find(wetH);
-  return { line1: h ? `Rain likely at ${h.label}:00` : 'No rain in the next 12 hours', line2: '' };
+  const i = m.hours.slice(0, 13).findIndex(wetH);
+  return { line1: i < 0 ? 'No rain in the next 12 hours' : i ? `Rain likely at ${m.hours[i].label}:00` : 'Rain likely now', line2: '' };
 }
 
 // The rain sentence in fewer words when the full one does not fit `avail` vmin at `size`.
 function shortRain(line1, avail, size) {
   if (textW(line1, size) <= avail) return line1;
   return line1.replace('Rain stops in', 'Stops in').replace('Rain for the next 3 hours', 'Rain for 3 h')
-    .replace('Rain likely at', 'Rain at').replace('No rain in the next 12 hours', 'No rain');
+    .replace('Rain likely at', 'Rain at').replace('Rain likely now', 'Rain now').replace('No rain in the next 12 hours', 'No rain');
 }
 
 const SKIES = {
@@ -217,7 +217,9 @@ export const STYLES = {
       let s = `<path d="M0,${ch - labH}H${cw}" stroke="rgba(255,255,255,.2)"/>`;
       vals.forEach((v, i) => { if (v === null) return; const bh = Math.max(2, (ch - labH - 2) * v / max);
         s += `<rect x="${i * (bw + 3)}" y="${ch - labH - bh}" width="${bw}" height="${bh}" rx="${Math.min(4, bw / 3)}" fill="${BLUE}" opacity="${v ? 0.45 + 0.55 * v / max : 0.2}"/>`; });
-      if (labH) marks.forEach((t, i) => { s += `<text x="${i === 3 ? cw : i * cw / 3}" y="${ch - fsz * 0.2}" fill="${L3}" font-size="${fsz}" font-weight="600" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}">${t}</text>`; });
+      // All four marks when each pair is 1vmin apart, else the first and the last only.
+      const mw = marks.map((t) => textW(t, 2)), all = Math.max(mw[0] + mw[1] / 2, (mw[1] + mw[2]) / 2, mw[2] / 2 + mw[3]) + 1 <= cw / u / 3;
+      if (labH) marks.forEach((t, i) => { if (!all && i % 3) return; s += `<text x="${i === 3 ? cw : i * cw / 3}" y="${ch - fsz * 0.2}" fill="${L3}" font-size="${fsz}" font-weight="600" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}">${t}</text>`; });
       return s;
     }, o.style || ''));
     const l2 = line2 ? [txt(line2, 2, ';color:var(--label-2)')] : [];
@@ -414,7 +416,7 @@ export const STYLES = {
   // now at the top, the temperature in the middle. In a strip, a short summary beside the dial.
   clock(m, box, view) {
     const c = setup(box, 'clock', view), { gw, gh, w, h, u } = c, n = m.now, hs = m.hours.slice(0, 24), s = m.sun;
-    const wet = hs.map((x) => wetH(x) || (num(x.prob) && x.prob >= 30)), i0 = wet.indexOf(true), dry = wet.indexOf(false);
+    const wet = hs.map(wetH), i0 = wet.indexOf(true), dry = wet.indexOf(false);
     const rain = !hs.length ? '' : wet[0] ? (dry < 0 ? 'Rain for 24 hours' : `Rain until ${hs[dry].label}:00`) : i0 < 0 ? 'Dry for 24 hours' : `Rain from ${hs[i0].label}:00`;
     const ts = hs.filter((x) => num(x.t)), low = ts.length ? ts.reduce((a, b) => (b.t < a.t ? b : a)) : null;
     const lowTxt = low ? `Low ${T(low.t)} at ${low.label}:00` : '';
@@ -537,7 +539,9 @@ export const STYLES = {
       return s + hourTicks(m, k, X, ch, u);
     });
     if (gh <= 2) return { html: `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;gap:.4vmin;flex:none">${title}${big(4.6)}</div>${chart}</div>`, charts: c.charts };
-    const chips = gw >= 6 && gh >= 4 ? `<div class="mk-row" style="gap:1vmin;margin-top:1vmin;white-space:nowrap">${[['PM2.5', a.pm2_5], ['PM10', a.pm10], ['NO₂', a.no2], ['O₃', a.o3]].map(([key, v]) => `<span style="background:var(--fill);border-radius:1.4vmin;padding:.5vmin 1.2vmin;${fs(2)}"><span class="w-muted" style="font-weight:600">${key}</span> <b style="font-weight:600">${num(v) ? Math.round(v) : '—'}</b> <span class="w-tertiary">µg</span></span>`).join('')}</div>` : '';
+    const pol = [['PM2.5', a.pm2_5], ['PM10', a.pm10], ['NO₂', a.no2], ['O₃', a.o3]].map(([key, v]) => [key, num(v) ? Math.round(v) : '—']);
+    const unit = pol.reduce((sum, [key, v]) => sum + textW(`${key} ${v} µg/m³`, 2) + 3.4, -1) <= w / u; // every chip's unit, or none
+    const chips = gw >= 6 && gh >= 4 ? `<div class="mk-row" style="gap:1vmin;margin-top:1vmin;white-space:nowrap">${pol.map(([key, v]) => `<span style="background:var(--fill);border-radius:1.4vmin;padding:.5vmin 1.2vmin;${fs(2)}"><span class="w-muted" style="font-weight:600">${key}</span> <b style="font-weight:600">${v}</b>${unit ? ' <span class="w-tertiary">µg/m³</span>' : ''}</span>`).join('')}</div>` : '';
     return { html: `${head(c, view, note('Air quality'), textW('Air quality', 2))}${big(bigFit(gw >= 6 ? 6 : 4.6))}${chips}<div style="flex:1;display:flex;flex-direction:column;margin-top:1vmin;min-height:0">${chart}</div>`, charts: c.charts };
   },
 };
