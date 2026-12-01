@@ -231,3 +231,14 @@ Weather styles. Tablet with the debug build, editor open on the PC and paired; a
 3. [ ] Air with the network on, then with `air-quality-api.open-meteo.com` blocked (for example in the router, or a hosts entry on a rooted tablet): Air says "Air quality unavailable", the other styles keep working, and Details loses only its air tile.
 4. [ ] Editor picker: open the Weather inspector; the 14 thumbnails show at once, scrolling and picking do not lag, and the stage follows the choice. The thumbnails make no weather request: the editor's devtools Network tab shows no `open-meteo.com` request from the thumbnail frames (`frame.html?mini`).
 5. [ ] A place outside Europe (for example Tokyo, 35.68, 139.69): Rain still says something true (it falls back to the hourly data there).
+
+## M11
+
+Clock styles. Tablet with the debug build, editor open on the PC and paired; a Clock widget.
+
+1. [ ] Each of the 18 styles (Digital, Analog, Words, Flip, World, Day ring, Calendar, Progress, Arcs, Binary, Timeline, Countdown, Stack, Moon, Sky, Dots, Timer, Year) at 4x4, 9x2 and 3x2: pick each in the editor and Save. Nothing is cut or overlaps, and the text is readable at two metres.
+2. [ ] Seconds on time: turn on Show seconds and watch Digital, then Analog, for a minute each. The seconds and Analog's second hand move once a second, never lag behind or skip one, and the minute turns over with the seconds.
+3. [ ] Timer: tap the ring to start (it counts down and says when it ends), tap to pause, tap to resume, tap the 5 min chip (it starts over at 5:00). Let it finish: the ring flashes at 0:00, and a tap brings it back to idle. Start it again, switch to another page for a minute and come back: the time left is right.
+4. [ ] World against a phone's world clock: with the default cities (London, New York, Tokyo), each time and day matches the phone.
+5. [ ] Sun times: set Paris's coordinates (48.86, 2.35). Digital's sunrise and sunset, and Day ring and Sky, are within 3 minutes of a weather app's.
+6. [ ] Editor picker: open the Clock inspector; the style picker shows 18 live thumbnails (the Timer one shows 17:48 running), opens at once, and scrolling and picking do not lag.
