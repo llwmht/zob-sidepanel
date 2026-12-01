@@ -1,13 +1,13 @@
-// Macros: a grid of the selected PC's macros. `confirm` ones need a 1 s hold (a ring fills).
-// Data and actions go through the app (`pc.state`, `pc.action`, docs/bridge.md).
-import { fitText } from '../fit.js';
-import { icon } from '../../shared/icons.js';
-import { macroIcon } from './styles.js';
+// Shortcuts: the selected PC's macros in one of 8 styles (styles.js). A tap runs a macro; hold macros (isHold) need a
+// 1 s hold that fills their ring. Data and actions go through the app (`pc.state`, `pc.action`, docs/bridge.md); the
+// widget polls only while on screen, and the editor's thumbnails (ctx.mini) ask once and take no taps.
+import { STYLES, STYLE_NAMES } from './styles.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
 
 const POLL_MS = 5000;
 const HOLD_MS = 1000;
 const FLASH_MS = 3000;
+let mounted = 0; // gives each widget its own ids
 
 /** Hold progress 0..1 and whether the hold is long enough to fire. */
 export function holdState(startedAt, now) {
@@ -20,6 +20,12 @@ export function pointInRect(x, y, r) {
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
+/** What the keys are drawn from: the macros list and whether the mic is muted (pc.state's other fields change often). */
+export function keyOf(state) {
+  const macros = state && Array.isArray(state.macros) ? state.macros : [];
+  return JSON.stringify([macros, !!(state && state.mic && state.mic.muted)]);
+}
+
 export { macroIcon } from './styles.js';
 
 function el(tag, cls, text) {
@@ -30,130 +36,136 @@ function el(tag, cls, text) {
 }
 
 export function mount(cell, ctx) {
+  const style = STYLE_NAMES.includes(ctx.settings.style) ? ctx.settings.style : 'grid';
+  const view = { idPrefix: 'mac' + mounted++ + '-', pcName: '' };
   const root = el('div', 'w mac');
-  cell.appendChild(root);
-  const title = el('div', 'w-title', 'Shortcuts');
-  const unfit = fitText(cell, root, 0.06, 2.2);
-  const message = el('div', 'mac-message w-muted', 'Loading…');
-  const grid = el('div', 'mac-grid');
+  const body = el('div', 'mac-body');
   const note = el('div', 'mac-note');
-  root.append(title, message, grid, note);
+  note.hidden = true;
+  cell.appendChild(root);
+  const message = (text) => root.replaceChildren(el('div', 'w-title', 'Shortcuts'), el('div', 'w-muted', text));
 
-  let stop = () => {};
-  let key = null; // the macros list the grid was built from
-  let micBtn = null;
-  let micGlyph = null;
-  let flashTimer = null;
-  let cancelHold = null;
+  let dead = false;
+  let state = null; // the last pc.state answer
+  let drawn = null; // what the screen shows: keyOf, the pcView message and the PC name
+  let hold = null; // the hold in progress: {key (the held element), id, startedAt, raf}
+  let pending = false; // a redraw waits for the hold to end
+  let flashTimer = 0;
 
-  const flash = (text, bad) => {
-    note.textContent = text;
-    note.classList.toggle('mac-bad', !!bad);
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { note.textContent = ''; }, FLASH_MS);
+  // A redraw replaces every key, so none happens while a hold runs: it waits for the hold to end.
+  const render = () => {
+    if (dead || !state) return;
+    if (hold) { pending = true; return; }
+    pending = false;
+    const v = pcView(state);
+    const macros = v.kind === 'ok' && Array.isArray(state.macros) ? state.macros.filter(Boolean) : [];
+    if (!macros.length) { message(v.kind !== 'ok' ? v.message : 'No macros on this computer'); return; }
+    if (body.parentNode !== root) root.replaceChildren(body, note);
+    view.pcName = state.name || '';
+    body.hidden = false;
+    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    // Less than a chip's height (4.2vmin) left beside the note: the note stands in for the keys for its 3 s.
+    if (!note.hidden && box.h < 4.4 * box.u) { body.hidden = true; return; }
+    const focused = body.contains(document.activeElement) ? document.activeElement.closest('[data-mac]') : null;
+    body.innerHTML = STYLES[style](state, box, view).html;
+    if (focused) [...body.querySelectorAll('[data-mac]')].find((k) => k.dataset.mac === focused.dataset.mac)?.focus();
+  };
+  let frame = 0;
+  const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); }); };
+  const ro = new ResizeObserver(redraw);
+  ro.observe(cell);
+
+  // Redrawn only when what it shows changes, so a poll never cuts a hold in progress.
+  const show = (s) => {
+    state = s;
+    const next = JSON.stringify([keyOf(s), pcView(s).message || '', (s && s.name) || '']);
+    if (next !== drawn) { drawn = next; render(); }
   };
 
-  const run = async (m) => {
+  message('Loading…');
+  let stop = () => {};
+  const poll = async () => {
     try {
-      const r = await ctx.bridge.call('pc.action', { type: 'macro', id: m.id });
+      const s = await ctx.bridge.call('pc.state');
+      if (!dead) show(s);
+    } catch (e) {
+      if (dead) return;
+      if (isBridgeUnavailable(e)) { stop(); message('Shortcuts show on the tablet'); return; } // a desktop browser: no app
+      show({ online: false, error: 'PC unavailable' });
+    }
+  };
+  stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
+
+  // The "Done" / error line under the style; the body shrinks for it, so it redraws.
+  const flash = (text, bad) => {
+    if (dead) return;
+    note.textContent = text;
+    note.classList.toggle('mac-bad', !!bad);
+    note.hidden = false;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { note.hidden = true; redraw(); }, FLASH_MS);
+    redraw();
+  };
+  const run = async (id) => {
+    try {
+      const r = await ctx.bridge.call('pc.action', { type: 'macro', id });
       if (r && r.ok) flash('Done'); else flash((r && r.error) || 'Failed', true);
     } catch (e) {
       flash(e && e.message ? e.message : String(e), true);
     }
-    stop.now();
+    if (!dead) stop.now();
   };
 
-  // Pointer events cover mouse, touch and pen on Chrome 101; touch events are a fallback and the
-  // `holding` flag keeps one press from starting twice.
-  const attachHold = (b, m) => {
-    let startedAt = 0;
-    let raf = 0;
-    let holding = false;
-    const end = () => {
-      if (!holding) return;
-      holding = false;
-      cancelAnimationFrame(raf);
-      b.classList.remove('mac-holding');
-      b.style.setProperty('--p', '0');
-      cancelHold = null;
-    };
-    const frame = () => {
-      const h = holdState(startedAt, Date.now());
-      b.style.setProperty('--p', String(h.progress));
-      if (h.fire) { end(); run(m); return; }
-      raf = requestAnimationFrame(frame);
-    };
-    const start = (e) => {
-      if (holding) return;
-      e.preventDefault();
-      // Touch pointers are captured implicitly; release so pointerleave/move can see the finger slide off.
-      if (e.pointerId !== undefined && b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
-      holding = true;
-      startedAt = Date.now();
-      b.classList.add('mac-holding');
-      cancelHold = end;
-      raf = requestAnimationFrame(frame);
-    };
-    b.addEventListener('pointerdown', start);
-    b.addEventListener('touchstart', start, { passive: false });
-    for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'touchend', 'touchcancel', 'keyup']) b.addEventListener(t, end);
-    const move = (e) => {
-      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
-      if (holding && !pointInRect(pt.clientX, pt.clientY, b.getBoundingClientRect())) end();
-    };
-    b.addEventListener('pointermove', move);
-    b.addEventListener('touchmove', move);
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
-    b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) start(e); });
+  const endHold = () => {
+    if (!hold) return;
+    cancelAnimationFrame(hold.raf);
+    hold.key.style.setProperty('--p', '0');
+    hold = null;
+    if (pending) redraw();
   };
-
-  const build = (macros) => {
-    if (cancelHold) cancelHold();
-    grid.textContent = '';
-    micBtn = null;
-    micGlyph = null;
-    for (const m of macros) {
-      const b = el('button', 'w-key mac-btn' + (m.confirm ? ' mac-confirm is-hold' : ''));
-      b.type = 'button';
-      b.setAttribute('aria-label', m.name + (m.confirm ? ' (hold to run)' : ''));
-      const g = el('span', 'w-key-glyph');
-      g.innerHTML = icon(macroIcon(m.icon));
-      b.append(g, el('span', 'mac-name', m.name));
-      if (m.confirm) attachHold(b, m);
-      else b.addEventListener('click', () => run(m));
-      if (m.kind === 'micToggle') { micBtn = b; micGlyph = g; }
-      grid.appendChild(b);
-    }
+  const holdFrame = () => {
+    const h = holdState(hold.startedAt, Date.now());
+    hold.key.style.setProperty('--p', String(h.progress));
+    if (h.fire) { const { id } = hold; endHold(); run(id); return; }
+    hold.raf = requestAnimationFrame(holdFrame);
   };
-
-  const render = (state) => {
-    const v = pcView(state);
-    const macros = v.kind === 'ok' ? state.macros || [] : [];
-    message.hidden = macros.length > 0;
-    message.textContent = v.kind !== 'ok' ? v.message : 'No macros on this computer';
-    // Rebuilt only when the list changes, so a poll never cancels a hold in progress.
-    const next = JSON.stringify(macros);
-    if (next !== key) { key = next; build(macros); }
-    if (micBtn) {
-      const muted = !!(state.mic && state.mic.muted);
-      micBtn.classList.toggle('is-off', muted);
-      micGlyph.innerHTML = icon(muted ? 'mic-off' : 'mic');
-    }
+  const keyAt = (e) => {
+    const k = e.target && e.target.closest ? e.target.closest('[data-mac]') : null;
+    return k && body.contains(k) ? k : null;
   };
+  // Pointer events cover mouse, touch and pen on Chrome 101; touch events are a fallback and `hold` keeps one press
+  // from starting twice.
+  const start = (e) => {
+    const k = keyAt(e);
+    if (!k || !k.hasAttribute('data-hold') || hold) return;
+    e.preventDefault();
+    // Touch pointers are captured implicitly by the pressed element (often the icon); release so pointerleave and
+    // pointermove see the finger slide off.
+    if (e.pointerId !== undefined && e.target.hasPointerCapture && e.target.hasPointerCapture(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+    hold = { key: k, id: k.dataset.mac, startedAt: Date.now(), raf: 0 };
+    hold.raf = requestAnimationFrame(holdFrame);
+  };
+  const move = (e) => {
+    const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+    if (hold && !pointInRect(pt.clientX, pt.clientY, hold.key.getBoundingClientRect())) endHold();
+  };
+  if (!ctx.mini) {
+    body.addEventListener('pointerdown', start);
+    body.addEventListener('touchstart', start, { passive: false });
+    for (const t of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'keyup']) body.addEventListener(t, endHold);
+    // pointerleave does not bubble: caught on the way down, and only the held key's own counts (not its icon's).
+    body.addEventListener('pointerleave', (e) => { if (hold && e.target === hold.key) endHold(); }, true);
+    body.addEventListener('pointermove', move);
+    body.addEventListener('touchmove', move);
+    body.addEventListener('contextmenu', (e) => { if (keyAt(e)) e.preventDefault(); });
+    body.addEventListener('click', (e) => { const k = keyAt(e); if (k && !k.hasAttribute('data-hold')) run(k.dataset.mac); });
+    body.addEventListener('keydown', (e) => {
+      const k = keyAt(e);
+      if (!k || (e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+      if (k.hasAttribute('data-hold')) start(e);
+      else { e.preventDefault(); run(k.dataset.mac); }
+    });
+  }
 
-  stop = pollWhileActive(ctx, POLL_MS, async () => {
-    try {
-      render(await ctx.bridge.call('pc.state'));
-    } catch (e) {
-      if (isBridgeUnavailable(e)) {
-        // Editor preview in a desktop browser: no app, so a placeholder.
-        stop();
-        root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'Shortcuts show on the tablet'));
-        return;
-      }
-      render({ online: false, error: 'PC unavailable' });
-    }
-  });
-  return () => { stop(); if (cancelHold) cancelHold(); clearTimeout(flashTimer); unfit(); };
+  return () => { dead = true; stop(); endHold(); clearTimeout(flashTimer); cancelAnimationFrame(frame); ro.disconnect(); };
 }
