@@ -220,3 +220,5 @@
 .mac-note { min-height: 1.2em; text-align: center; color: var(--green); font-size: max(2vmin, 0.8em); }
 .mac-note:empty { display: none; }
 .mac-note.mac-bad { color: var(--orange); }
+/* A hold key's progress (styles.js ring()): an outline filled clockwise from --p (0..1) set on the key, over a --track at rest. */
+.mac-ring { position: absolute; inset: 0; border-radius: inherit; padding: 0.3vmin; background: conic-gradient(currentColor calc(var(--p, 0) * 360deg), var(--track, transparent) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
