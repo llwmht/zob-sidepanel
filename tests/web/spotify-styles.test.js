@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { STYLES, STYLE_NAMES } from '../../web/widgets/spotify/styles.js';
+import { sampleBridge } from '../../web/editor/sample-bridge.js';
+import { boxFor } from '../../web/widgets/draw.js';
+
+const NOW = Date.parse('2026-12-01T12:00:00Z');
+const S = { ...(await sampleBridge.call('spotify.state')), progressMs: 82000 };
+const Q = await sampleBridge.call('spotify.queue');
+const R = (await sampleBridge.call('spotify.recent')).map((t, i) => ({ ...t, playedAt: new Date(NOW - [3, 8, 14, 22, 60][i] * 60000).toISOString() }));
+const D = await sampleBridge.call('spotify.devices');
+const VIEW = { queue: Q, recent: R, devices: D, liked: false, colours: ['#ff6a3d', '#3d1a0f', '#ffd1c2'], reduceMotion: false, idPrefix: 'sp0-', error: null, now: NOW };
+const SIZES = [[2, 1], [5, 1], [2, 2], [3, 2], [6, 2], [9, 2], [2, 3], [4, 3], [12, 3], [3, 4], [4, 4], [8, 4], [4, 5], [3, 6], [5, 7], [2, 8], [12, 8]];
+const NINE = ['now', 'cover', 'ambient', 'vinyl', 'queue', 'controls', 'mini', 'bars', 'recent'];
+const JA = 'の夜明けに駆ける星と海'.repeat(11).slice(0, 120);
+
+const STATES = {
+  playing: S,
+  paused: { ...S, playing: false },
+  idle: { ...S, playing: false, track: null },
+  noDevice: { ...S, playing: false, track: null, device: null },
+  signedOut: { connected: false },
+  signedOutError: { connected: false, error: 'Spotify sign-in expired' },
+  loading: null,
+  bare: { ...S, track: { ...S.track, id: null, uri: null, imageUrl: null, durationMs: 0, album: '' }, device: null, progressMs: undefined },
+  japanese: { ...S, track: { ...S.track, title: JA, artists: JA, album: JA } },
+  error: { ...S, error: 'Premium required' },
+};
+const VIEWS = {
+  sample: VIEW,
+  loading: { ...VIEW, queue: null, recent: null, liked: null, colours: undefined },
+  empty: { ...VIEW, queue: [], recent: [], devices: [] },
+  reconnect: { ...VIEW, queue: 'reconnect', recent: 'reconnect', liked: null, error: 'reconnect' },
+  liked: { ...VIEW, liked: true, reduceMotion: true },
+  local: { ...VIEW, queue: Q.map((t) => ({ ...t, id: null, uri: null, imageUrl: null, durationMs: undefined })), recent: R.map((t) => ({ ...t, uri: null, playedAt: 'not a date' })) },
+};
+const clean = (out, where) => {
+  for (const s of [out.html, ...out.charts.map((c) => c(300, 120))]) assert.doesNotMatch(s, /NaN|undefined|null|Infinity/, where);
+};
+
+test('the first 9 styles, in the manifest order', () => {
+  assert.deepEqual(STYLE_NAMES.slice(0, 9), NINE);
+});
+
+test('every style at every size, in every state, renders clean', () => {
+  for (const name of NINE) for (const [gw, gh] of SIZES) for (const [sk, s] of Object.entries(STATES)) for (const [vk, v] of Object.entries(VIEWS)) {
+    clean(STYLES[name](s, boxFor(gw, gh), v), `${name} ${gw}x${gh} ${sk} ${vk}`);
+  }
+});
+
+test('titles, artists, albums, device names and list titles are escaped', () => {
+  const x = '<b>x';
+  const s = { ...S, track: { ...S.track, title: x, artists: x, album: x }, device: { ...S.device, name: x }, error: x };
+  const v = { ...VIEW, queue: Q.map((t) => ({ ...t, title: x, artists: x })), recent: R.map((t) => ({ ...t, title: x, artists: x })) };
+  for (const name of NINE) for (const [gw, gh] of SIZES) {
+    assert.ok(!STYLES[name](s, boxFor(gw, gh), v).html.includes(x), `${name} ${gw}x${gh}`);
+    assert.ok(!STYLES[name]({ ...s, error: undefined }, boxFor(gw, gh), v).html.includes(x), `${name} ${gw}x${gh}`);
+  }
+});
+
+test('Recent asks to reconnect; Queue says when it is empty', () => {
+  const hint = 'Reconnect Spotify in Settings to see this';
+  for (const [gw, gh] of [[4, 4], [3, 2], [12, 8], [2, 3]]) {
+    assert.ok(STYLES.recent(S, boxFor(gw, gh), VIEWS.reconnect).html.includes(hint), `recent ${gw}x${gh}`);
+    assert.ok(STYLES.queue(S, boxFor(gw, gh), VIEWS.reconnect).html.includes(hint), `queue ${gw}x${gh}`);
+    assert.ok(STYLES.queue(S, boxFor(gw, gh), VIEWS.empty).html.includes('Queue is empty'), `queue ${gw}x${gh}`);
+  }
+  assert.ok(STYLES.recent({ ...S, track: null }, boxFor(4, 4), VIEWS.reconnect).html.includes(hint));
+});
+
+test('Queue lists the next tracks, Recent the last ones with when and a tap to play', () => {
+  const q = STYLES.queue(S, boxFor(4, 6), VIEW).html;
+  assert.ok(q.includes(Q[0].title) && q.includes('Next up'));
+  const r = STYLES.recent(S, boxFor(4, 6), VIEW).html;
+  assert.ok(r.includes(R[0].title) && r.includes('3 min ago'));
+  assert.ok(r.includes(`data-sp="recent:${R[0].uri}"`));
+  assert.ok(!STYLES.recent(S, boxFor(4, 6), VIEWS.local).html.includes('data-sp="recent:'));
+  // Recent still lists when nothing plays.
+  assert.ok(STYLES.recent({ ...S, track: null }, boxFor(4, 6), VIEW).html.includes(R[0].title));
+});
+
+test('play or pause, seek and like carry their action', () => {
+  for (const name of NINE.filter((n) => n !== 'recent')) {
+    assert.match(STYLES[name](S, boxFor(4, 4), VIEW).html, /data-sp="pause"/, name);
+    assert.match(STYLES[name]({ ...S, playing: false }, boxFor(4, 4), VIEW).html, /data-sp="play"/, name);
+  }
+  for (const name of ['now', 'cover', 'ambient', 'vinyl', 'queue', 'mini', 'bars']) assert.match(STYLES[name](S, boxFor(4, 4), VIEW).html, /data-sp="seek"/, name);
+  const ctl = STYLES.controls(S, boxFor(4, 4), VIEW).html;
+  for (const a of ['previous', 'next', 'shuffle', 'repeat', 'like', 'volume']) assert.match(ctl, new RegExp(`data-sp="${a}"`), a);
+  assert.doesNotMatch(STYLES.controls(S, boxFor(4, 4), { ...VIEW, liked: null }).html, /data-sp="like"/);
+  assert.doesNotMatch(STYLES.controls({ ...S, device: { ...S.device, supportsVolume: false } }, boxFor(4, 4), VIEW).html, /data-sp="volume"/);
+  // Nothing playing: play resumes on the last device; signed out: no controls.
+  assert.match(STYLES.now(STATES.idle, boxFor(4, 4), VIEW).html, /data-sp="play"/);
+  assert.match(STYLES.now(STATES.idle, boxFor(4, 4), VIEW).html, /Nothing playing/);
+  assert.doesNotMatch(STYLES.now(STATES.signedOut, boxFor(4, 4), VIEW).html, /data-sp=/);
+});
+
+test('covers are the real image, or a placeholder note', () => {
+  const html = STYLES.now(S, boxFor(4, 4), VIEW).html;
+  assert.ok(html.includes(`<img src="${S.track.imageUrl.replace(/'/g, '&#39;')}"`));
+  const bare = STYLES.now(STATES.bare, boxFor(4, 4), VIEW).html;
+  assert.doesNotMatch(bare, /<img/);
+  assert.match(bare, /<svg/);
+});
+
+test('animations only while playing and motion is allowed', () => {
+  assert.match(STYLES.vinyl(S, boxFor(4, 4), VIEW).html, /sp-spin/);
+  assert.match(STYLES.bars(S, boxFor(4, 4), VIEW).html, /sp-eq/);
+  for (const [s, v] of [[{ ...S, playing: false }, VIEW], [S, { ...VIEW, reduceMotion: true }]]) {
+    assert.doesNotMatch(STYLES.vinyl(s, boxFor(4, 4), v).html, /sp-spin/);
+    assert.doesNotMatch(STYLES.bars(s, boxFor(4, 4), v).html, /sp-eq/);
+  }
+});
