@@ -318,7 +318,7 @@ export const STYLES = {
       const n = Math.min(S.length, more ? fit - 1 : fit), rowH = Math.max(0, Math.min(6 * u, (ch - axis) / (more ? fit : n)));
       const X = (t) => labW + clamp(1 - (now - t) / HOUR, 0, 1) * tw;
       let s = '';
-      (tw > 50 * u ? [60, 45, 30, 15, 0] : tw > 22 * u ? [60, 30, 0] : [60, 0]).forEach((m) => {
+      (tw > 60 * u ? [60, 45, 30, 15, 0] : tw > 22 * u ? [60, 30, 0] : [60, 0]).forEach((m) => {
         const x = X(now - m * 60e3), anchor = m === 60 ? 'start' : m ? 'middle' : 'end';
         s += `<path d="M${x.toFixed(1)},0V${(ch - axis).toFixed(1)}" stroke="rgba(255,255,255,.08)"/><text x="${x.toFixed(1)}" y="${(ch - f * 0.3).toFixed(1)}" fill="rgba(235,235,245,.5)" font-size="${f}" font-weight="600" text-anchor="${anchor}">${m ? '−' + m + ' min' : 'Now'}</text>`;
       });
