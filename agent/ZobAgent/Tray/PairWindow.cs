@@ -13,6 +13,7 @@ public sealed class PairWindow : Form
     public PairWindow(string code, Func<bool> stillOpen)
     {
         Text = "Pair a device";
+        Icon = TrayApp.Logo;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
