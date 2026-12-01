@@ -8,7 +8,9 @@ test('isoWeek and dayOfYear at year ends', () => {
 });
 test('sunTimes for Paris within 3 minutes; polar null', () => {
   const near = (m, hh, mm) => assert.ok(Math.abs(m - (hh * 60 + mm)) <= 3, `${m} vs ${hh}:${mm}`);
-  const dec = sunTimes(new Date('2026-12-01T12:00:00+01:00'), 48.8566, 2.3522); near(dec.rise, 8, 22); near(dec.set, 16, 56);
+  const dec = sunTimes(new Date('2026-12-01T12:00:00+01:00'), 48.8566, 2.3522, 60); near(dec.rise, 8, 22); near(dec.set, 16, 56);
+  // Far from its meridian (Paris time at 150°E) the times wrap into 0–1440.
+  const far = sunTimes(new Date('2026-12-01T12:00:00Z'), 48.8566, 150, 60); assert.ok(far.rise >= 0 && far.set < 1440);
   assert.equal(sunTimes(new Date('2026-06-21T12:00:00Z'), 78.2, 15.6), null);
   assert.equal(sunTimes(new Date('2026-12-21T12:00:00Z'), 78.2, 15.6), null);
 });
