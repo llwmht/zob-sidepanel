@@ -66,9 +66,9 @@ public class UsageSourcesTests : IDisposable
     public void FableKeptFromAnEarlierProbe()
     {
         var start = now;
-        for (var i = 0; i < 5; i++, now = now.AddMinutes(30)) probe.MaybeRun(true, now); // 4th attempt is Fable
-        var fableAt = start.AddMinutes(90);
-        now = start.AddMinutes(130);
+        for (var i = 0; i < 2; i++, now = now.AddMinutes(30)) probe.MaybeRun(true, now); // Fable, then Haiku
+        var fableAt = start;
+        now = start.AddMinutes(40);
         var u = Make().Usage()!;
         Assert.Equal("probe", (string?)u["source"]);
         Assert.Equal(3, (int)u["fiveHour"]!["percent"]!); // the Haiku reading, old fields unchanged
@@ -91,7 +91,7 @@ public class UsageSourcesTests : IDisposable
     [Fact]
     public void FableReadingCarriesItsOwnWindow()
     {
-        for (var i = 0; i < 4; i++, now = now.AddMinutes(30)) probe.MaybeRun(true, now);
+        probe.MaybeRun(true, now); // the first probe is Fable
         var w = Make().Usage()!["windows"]!.AsArray();
         Assert.Equal(3, w.Count);
         Assert.Equal(5, (int)w[2]!["percent"]!);
