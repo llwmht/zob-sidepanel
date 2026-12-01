@@ -10,6 +10,7 @@
     "seconds": { "type": "boolean", "default": false, "label": "Show seconds" },
     "date": { "type": "boolean", "default": true, "label": "Show date" },
     "battery": { "type": "boolean", "default": false, "label": "Show battery" },
+    "place": { "type": "place", "label": "Search a city", "fields": {"latitude": "latitude", "longitude": "longitude"} },
     "latitude": { "type": "number", "default": null, "label": "Latitude" },
     "longitude": { "type": "number", "default": null, "label": "Longitude" },
     "cities": { "type": "string", "default": "London, New York, Tokyo", "label": "Cities" },
