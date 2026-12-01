@@ -71,7 +71,8 @@ export function mount(cell, ctx) {
     if (focused) [...body.querySelectorAll('[data-mac]')].find((k) => k.dataset.mac === focused.dataset.mac)?.focus();
   };
   let frame = 0;
-  const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); }); };
+  // Inactive (hidden page): forget what is drawn, so the first poll once active again redraws.
+  const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); else drawn = null; }); };
   const ro = new ResizeObserver(redraw);
   ro.observe(cell);
 
