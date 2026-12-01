@@ -3,8 +3,8 @@
 // through the app (`POST /api/symbols`), since Yahoo sends no CORS headers. The setting stays the same
 // comma-separated string, so the widget reads it as before.
 import { parseSymbols, MAX_SYMBOLS } from '../widgets/markets/format.js';
+import { chipList, addItem } from './chip-list.js';
 
-const WAIT_MS = 350;
 const CHECKS_IN_FLIGHT = 3;
 
 export { MAX_SYMBOLS };
@@ -15,11 +15,7 @@ export const splitSymbols = parseSymbols;
 export const joinSymbols = (list) => list.join(', ');
 
 /** `list` with `symbol` appended (uppercased), unchanged when empty, already there or `max` is reached. */
-export function addSymbol(list, symbol, max = MAX_SYMBOLS) {
-  const s = String(symbol || '').trim().toUpperCase();
-  if (!s || list.includes(s) || list.length >= max) return list;
-  return list.concat(s);
-}
+export const addSymbol = (list, symbol, max = MAX_SYMBOLS) => addItem(list, String(symbol ?? '').toUpperCase(), max);
 
 export const removeSymbol = (list, symbol) => list.filter((s) => s !== symbol);
 
@@ -67,97 +63,24 @@ function check(api, symbol, done) {
   pump(api);
 }
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-/**
- * The control: chips for the symbols in `text`, then a search field with its results under it.
- * `onChange(newText)` is called with the new comma-separated string. `api` is the editor's api().
- */
+/** The control (see chip-list.js); `onChange(newText)` gets the new comma-separated string, `api` is the editor's api(). */
 export function symbolSearch(text, onChange, api) {
-  const symbols = splitSymbols(text);
-  const wrap = el('div', 'symbols');
-  const chips = el('div', 'chips');
-  const fill = (chip, s) => {
-    if (!known.has(s)) return;
-    const r = known.get(s);
-    const name = chip.querySelector('.chip-name');
-    name.textContent = r ? r.name || '' : 'Not found';
-    name.title = r ? describe(r) : '';
-    chip.querySelector('.chip-exch').textContent = r && r.exchange ? (r.name ? '· ' : '') + r.exchange : '';
-    chip.classList.toggle('missing', !r);
-  };
-  for (const s of symbols) {
-    const chip = el('span', 'chip');
-    const x = el('button', 'chip-x', '×');
-    x.type = 'button';
-    x.setAttribute('aria-label', 'Remove ' + s);
-    x.addEventListener('click', () => onChange(joinSymbols(removeSymbol(symbols, s))));
-    chip.append(el('span', 'chip-sym', s), el('span', 'chip-name'), el('span', 'chip-exch'), x);
-    chips.appendChild(chip);
-    fill(chip, s);
-    if (!known.has(s)) check(api, s, () => fill(chip, s));
-  }
-
-  const full = symbols.length >= MAX_SYMBOLS;
-  const box = el('div', 'place');
-  const input = el('input');
-  input.type = 'search';
-  input.placeholder = full ? 'At most ' + MAX_SYMBOLS + ' symbols' : 'Add a symbol or company';
-  input.disabled = full;
-  input.spellcheck = false;
-  input.autocomplete = 'off';
-  const list = el('div', 'place-list');
-  list.hidden = true;
-  box.append(input, list);
-  wrap.append(chips, box);
-
-  const add = (r) => {
-    known.set(String(r.symbol).toUpperCase(), r);
-    list.hidden = true;
-    input.value = '';
-    const next = addSymbol(symbols, r.symbol);
-    if (next !== symbols) onChange(joinSymbols(next));
-  };
-  const show = (items, note) => {
-    list.textContent = '';
-    if (note) list.appendChild(el('p', 'place-note', note));
-    for (const r of items) {
-      const b = el('button', 'place-item');
-      b.type = 'button';
-      const top = el('span', 'place-name', r.symbol);
-      if (symbols.includes(String(r.symbol).toUpperCase())) top.append(el('span', 'place-detail', ' · added'));
-      b.append(top, el('span', 'place-detail', [describe(r), r.type].filter(Boolean).join(' · ')));
-      b.addEventListener('click', () => add(r));
-      list.appendChild(b);
-    }
-    list.hidden = !note && items.length === 0;
-  };
-
-  let timer = 0;
-  let asked = 0;
-  const run = async (enter) => {
-    const q = input.value.trim();
-    const n = ++asked;
-    if (!q) { show([]); return; }
-    try {
-      const found = await search(api, q.slice(0, 40));
-      if (n !== asked || !wrap.isConnected) return; // a redraw or another widget since: this list is stale
-      const hit = enter && exactMatch(found, q);
-      if (hit) add(hit);
-      else show(found, found.length ? '' : 'No symbol found');
-    } catch (e) {
-      if (n === asked) show([], 'Search unavailable, check the connection');
-    }
-  };
-  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => run(false), WAIT_MS); });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); run(true); }
-    if (e.key === 'Escape') { list.hidden = true; }
+  return chipList({
+    items: splitSymbols(text),
+    onChange: (list) => onChange(joinSymbols(list)),
+    label: (s) => { const r = known.get(s); return r ? { name: r.name, detail: r.exchange } : r; },
+    lookup: (s, done) => check(api, s, done),
+    // Every result is what Yahoo knows about that exact symbol, so a picked one needs no check.
+    search: (q) => search(api, q.slice(0, 40)).then((list) => list.map((r) => {
+      const value = String(r.symbol).toUpperCase();
+      known.set(value, r);
+      return { value, title: r.symbol, detail: [describe(r), r.type].filter(Boolean).join(' · ') };
+    })),
+    exact: (found, q) => found.find((f) => f.value === q.trim().toUpperCase()) || null,
+    max: MAX_SYMBOLS,
+    key: (s) => s.toUpperCase(),
+    placeholder: 'Add a symbol or company',
+    fullNote: 'At most ' + MAX_SYMBOLS + ' symbols',
+    noneNote: 'No symbol found',
   });
-  return { node: wrap, input };
 }
