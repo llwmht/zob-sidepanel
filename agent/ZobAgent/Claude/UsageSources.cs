@@ -7,7 +7,7 @@ namespace ZobAgent;
 /// counts, else the newer stale percentage, else null.</summary>
 public class UsageSources(UsageProbe probe, bool probeEnabled, UsageReader hud, TokenCounter tokens, Func<DateTime> now)
 {
-    static readonly TimeSpan ProbeFresh = TimeSpan.FromMinutes(30);
+    static readonly TimeSpan ProbeFresh = TimeSpan.FromMinutes(30), FableFresh = TimeSpan.FromHours(4), FableKept = TimeSpan.FromHours(24);
 
     /// <summary>Called on every /state with the last time a tablet showed the Claude Code widget.</summary>
     public void Shown(DateTime? claudeShownAt) => probe.MaybeRun(probeEnabled, claudeShownAt);
@@ -35,12 +35,26 @@ public class UsageSources(UsageProbe probe, bool probeEnabled, UsageReader hud, 
         return best.Usage != null ? Percentages(best, true) : null;
     }
 
-    static JsonObject Percentages((string Source, DateTime At, JsonObject Usage, bool Fresh) f, bool stale) => new()
+    JsonObject Percentages((string Source, DateTime At, JsonObject Usage, bool Fresh) f, bool stale)
     {
-        ["source"] = f.Source,
-        ["fiveHour"] = f.Usage["fiveHour"]?.DeepClone(),
-        ["sevenDay"] = f.Usage["sevenDay"]?.DeepClone(),
-        ["updatedAt"] = f.At.ToUniversalTime().ToString("o"),
-        ["stale"] = stale,
-    };
+        var u = new JsonObject
+        {
+            ["source"] = f.Source,
+            ["fiveHour"] = f.Usage["fiveHour"]?.DeepClone(),
+            ["sevenDay"] = f.Usage["sevenDay"]?.DeepClone(),
+            ["updatedAt"] = f.At.ToUniversalTime().ToString("o"),
+            ["stale"] = stale,
+        };
+        if (f.Usage["windows"]?.DeepClone() is not JsonArray windows) return u; // the hud file has none
+        // A Haiku reading has no Fable window: add the one from the last Fable probe, with its own age.
+        if (!windows.Any(w => (string?)w!["key"] == UsageProbe.FableKey) && probe.LastFable is { } fable && now() - fable.At <= FableKept)
+        {
+            var w = (JsonObject)fable.Window.DeepClone();
+            w["updatedAt"] = fable.At.ToUniversalTime().ToString("o");
+            w["stale"] = now() - fable.At >= FableFresh;
+            windows.Add(w);
+        }
+        u["windows"] = windows;
+        return u;
+    }
 }

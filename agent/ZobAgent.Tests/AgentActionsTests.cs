@@ -75,7 +75,7 @@ public class AgentActionsTests : IDisposable
         Assert.Equal(["next"], media.Commands);
     }
 
-    UsageSources NoUsage() => new(new UsageProbe(() => DateTime.UtcNow, _ => Task.FromResult(""), _ => { }), false,
+    UsageSources NoUsage() => new(new UsageProbe(() => DateTime.UtcNow, (_, _) => Task.FromResult(""), _ => { }), false,
         new UsageReader(Path.Combine(dir, "none.json"), () => DateTime.UtcNow), new TokenCounter(Path.Combine(dir, "no-projects"), () => DateTime.UtcNow),
         () => DateTime.UtcNow);
 
