@@ -40,7 +40,8 @@ function row(c, parts, gap = 1.6, style = 'flex:1') {
   for (const p of parts) {
     const s = p.html ? '' : pick(p[0], left - gap, p[1]);
     const it = p.html ? p : s && { html: span(s, p[1], p[2]), w: textW(s.replace(/<[^>]+>/g, ''), p[1]) };
-    if (!it || it.w + gap > left) break;
+    if (!it) continue;
+    if (it.w + gap > left) break;
     left -= it.w + gap;
     html.push(it.html);
   }
@@ -63,10 +64,10 @@ function side(avail, H, lines) {
 // A round face S vmin wide (svg in a 100×100 box) with an overlay in its middle.
 const face = (S, svg, mid = '') => `<div style="position:relative;flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin"><svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">${svg}</svg>${mid ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${mid}</div>` : ''}</div>`;
 
-// A face centred in the cell; in a strip, beside a column of lines; one cell high, all on one line.
-function faced(c, S, f, lines, foot = '') {
+// A face centred in the cell; in a strip (or when `wide`), beside a column of lines; one cell high, all on one line.
+function faced(c, S, f, lines, foot = '', wide = false) {
   if (c.gh === 1) return row(c, [{ html: f, w: S }, ...lines], 1.6);
-  if (c.gh <= 2 && c.gw >= 4) return `<div class="mk-row" style="flex:1;gap:3vmin">${f}${side(c.W - S - 3, c.H, lines)}</div>`;
+  if (wide || (c.gh <= 2 && c.gw >= 4)) return `<div class="mk-row" style="flex:1;gap:3vmin">${f}${side(c.W - S - 3, c.H, lines)}</div>`;
   return `<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${f}</div>${foot}`;
 }
 // The face's size: the cell's height in a strip, else the smaller side less `less` vmin.
@@ -177,7 +178,7 @@ export const STYLES = {
     const rowH = (stack ? 2.75 + ts : Math.max(ts, 2.75 + (subs ? 2.5 : 0))) + 1.2;
     const k = clamp(Math.floor((H - 4.2) / rowH), 1, list.length);
     const rows = list.slice(0, k).map((x, i) => `<div style="flex:1;display:flex;${stack ? 'flex-direction:column;justify-content:center;gap:.3vmin' : 'align-items:center;gap:1.4vmin'};min-height:0;border-top:${i ? 1 : 0}px solid rgba(255,255,255,.08)">
-      <div class="mk-row" style="gap:1vmin;min-width:0;flex:${stack ? 'none' : 1}">${dot(x)}<div style="display:flex;flex-direction:column;min-width:0"><span class="mk-ell" style="font-weight:600">${x.name}</span>${subs ? span(x.sub, 2, ';color:var(--label-3)') : ''}</div></div>
+      <div class="mk-row" style="gap:1vmin;min-width:0;flex:${stack ? 'none' : 1}">${dot(x)}<div style="display:flex;flex-direction:column;min-width:0"><span class="mk-ell" style="${fs(2.2)};font-weight:600">${x.name}</span>${subs ? span(x.sub, 2, ';color:var(--label-3)') : ''}</div></div>
       <b class="w-big" style="${fs(ts)};${stack ? 'align-self:flex-end' : ''}">${x.t}</b></div>`).join('');
     return out(c, `<div class="mk-row" style="margin-bottom:.6vmin"><span class="w-title">World clock</span></div><div style="flex:1;display:flex;flex-direction:column;min-height:0">${rows}</div>`);
   },
@@ -187,8 +188,12 @@ export const STYLES = {
     const c = setup(box, 'dayRing', view), { gh, W, H } = c, m = now.getHours() * 60 + now.getMinutes();
     const sun = view.sun || { rise: 420, set: 1140 }, len = wrap(sun.set - sun.rise), day = wrap(m - sun.rise) < len; // a set before the rise wraps past midnight
     const left = !view.sun ? '' : day ? `Sunset in ${dur(wrap(sun.set - m))}` : `Sunrise in ${dur(wrap(sun.rise - m))}`;
-    const foot = gh >= 4 && left && textW(left, 2.2) <= W ? left : '';
-    const S = faceSize(c, foot ? 4.2 : 0), id = c.id();
+    const sunLine = view.sun ? [[`Sunrise ${hm(sun.rise)} – sunset ${hm(sun.set)} · ${dur(len)} of light`, `${hm(sun.rise)} – ${hm(sun.set)} · ${dur(len)} of light`, `${hm(sun.rise)} – ${hm(sun.set)}`], 2, ';color:var(--label-2)']
+      : [[dateLong(now), dateShort(now)], 2.2, MUTED];
+    // From 3 high: the lines beside the ring when the cell is wide, else under it when they fit.
+    const wide = gh >= 3 && W - H - 3 >= 30, below = gh >= 3 && !wide && view.sun ? [[left, 2.2, ';font-weight:600'], sunLine] : [];
+    const footH = below.reduce((a, [s, size]) => a + (pick(s, W, size) ? size * 1.25 + 0.6 : 0), 0);
+    const S = wide ? H : faceSize(c, footH ? footH + 1 : 0), id = c.id();
     const A = (x) => (x / 1440) * 2 * Math.PI - Math.PI / 2, P = (r, x) => [50 + r * Math.cos(A(x)), 50 + r * Math.sin(A(x))];
     const arc = (r, a, b) => `M${P(r, a).join(',')}A${r},${r} 0 ${b - a > 720 ? 1 : 0} 1 ${P(r, b).join(',')}`;
     const lf = Math.max(5, 200 / S), labels = lf <= 8; // the hour labels only while 2vmin is 8 units at most
@@ -202,10 +207,8 @@ export const STYLES = {
     const inner = S * (labels ? 0.44 : 0.66), tf = Math.min(S * 0.15, inner / textW(hhmm(now), 1));
     const date = tf >= 2 && tf + 3 <= inner ? pick(dateShort(now), inner, 2) : '';
     const mid = tf >= 2 ? `<b class="w-big" style="${fs(tf)}">${hhmm(now)}</b>${date ? span(date, 2, MUTED) : ''}` : '';
-    const sunLine = view.sun ? [[`Sunrise ${hm(sun.rise)} – sunset ${hm(sun.set)} · ${dur(len)} of light`, `${hm(sun.rise)} – ${hm(sun.set)} · ${dur(len)} of light`, `${hm(sun.rise)} – ${hm(sun.set)}`], 2, ';color:var(--label-2)']
-      : [[dateLong(now), dateShort(now)], 2.2, MUTED];
     return out(c, faced(c, S, face(S, ring, mid), [...(mid ? [] : [[hhmm(now), gh === 1 ? 3 : 4, THIN]]), [left, gh === 1 ? 2.2 : 3, ';font-weight:600'], sunLine],
-      foot ? span(foot, 2.2, ';font-weight:600;text-align:center;margin-top:1vmin;align-self:center') : ''));
+      footH ? `<div style="align-self:center;text-align:center;margin-top:1vmin">${side(W, footH, below)}</div>` : '', wide));
   },
 
   // The time and this month's grid with today in orange; wide cells put the time beside the grid; a strip shows the week.
@@ -260,13 +263,13 @@ export const STYLES = {
     }
     if (gh <= 2) {
       const k = clamp(Math.floor(W / 18), 1, 4);
-      return out(c, `<div class="mk-row" style="flex:1;gap:3vmin">${P.slice(4 - k).map(([n, f]) => `<div style="flex:1;display:flex;flex-direction:column;gap:.8vmin;min-width:0"><div class="mk-row"><span class="w-muted" style="font-weight:600">${n}</span><span class="mk-fill"></span><b style="font-weight:500">${pc(f)}%</b></div>${bar(f, 1.2)}</div>`).join('')}</div>`);
+      return out(c, `<div class="mk-row" style="flex:1;gap:3vmin">${P.slice(4 - k).map(([n, f]) => `<div style="flex:1;display:flex;flex-direction:column;gap:.8vmin;min-width:0"><div class="mk-row" style="${fs(2.2)}"><span class="w-muted" style="font-weight:600">${n}</span><span class="mk-fill"></span><b style="font-weight:500">${pc(f)}%</b></div>${bar(f, 1.2)}</div>`).join('')}</div>`);
     }
     const k = clamp(Math.floor((H - 4) / 8), 1, 4), ps = gw >= 4 ? 3.4 : 2.6;
     const pct = (f) => (gw >= 6 ? (Math.floor(clamp(f, 0, 1) * 1000) / 10).toFixed(1) : String(pc(f)));
     const rows = P.slice(4 - k).map(([n, f, note]) => {
       const room = W - textW(n, 2.2) - textW(pct(f) + '%', ps) - 3, shown = gw >= 4 && textW(note, 2) <= room;
-      return `<div style="display:flex;flex-direction:column;gap:.7vmin"><div class="mk-row" style="align-items:baseline"><span style="font-weight:600">${n}</span>${shown ? span(note, 2, ';color:var(--label-3)') : ''}<span class="mk-fill"></span><b class="w-big" style="${fs(ps)}">${pct(f)}<small style="font-size:max(2vmin,.55em);color:var(--label-2)">%</small></b></div>${bar(f, gw >= 4 ? 1.4 : 1)}</div>`;
+      return `<div style="display:flex;flex-direction:column;gap:.7vmin"><div class="mk-row" style="align-items:baseline"><span style="${fs(2.2)};font-weight:600">${n}</span>${shown ? span(note, 2, ';color:var(--label-3)') : ''}<span class="mk-fill"></span><b class="w-big" style="${fs(ps)}">${pct(f)}<small style="font-size:max(2vmin,.55em);color:var(--label-2)">%</small></b></div>${bar(f, gw >= 4 ? 1.4 : 1)}</div>`;
     }).join('');
     const date = pick(dateShort(now), W - textW(hhmm(now), 2.3) - 1.4, 2);
     return out(c, `<div class="mk-row" style="margin-bottom:.6vmin"><span class="w-title">${hhmm(now)}</span><span class="mk-fill"></span>${date ? span(date, 2, ';color:var(--label-3)') : ''}</div>

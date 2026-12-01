@@ -45,3 +45,7 @@ test('svg ids start with the view prefix', () => {
     for (const str of [out.html, ...out.charts.map((c) => c(300, 120))]) for (const [, id] of str.matchAll(/id="([^"]+)"/g)) assert.ok(id.startsWith('c0-'), `${s} ${id}`);
   }
 });
+test('day ring keeps its sun line from 3 high, and its date on one line without a location', () => {
+  for (const [gw, gh] of [[2, 3], [4, 3], [12, 3], [4, 4], [8, 4]]) assert.match(STYLES.dayRing(NOW, boxFor(gw, gh), VIEW).html, /Sunset in 6 h 36/, `${gw}x${gh}`);
+  assert.match(STYLES.dayRing(NOW, boxFor(5, 1), { ...VIEW, sun: null }).html, /Tuesday 1 December/);
+});
