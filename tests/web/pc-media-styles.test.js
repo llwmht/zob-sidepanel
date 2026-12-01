@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { STYLES, STYLE_NAMES } from '../../web/widgets/pc-media/styles.js';
-import { asSpotify, knobPercent, PC_VIEW } from '../../web/widgets/pc-media/format.js';
+import { asSpotify, knobDrag, knobPercent, PC_VIEW } from '../../web/widgets/pc-media/format.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
 const SIZES = [[2, 1], [5, 1], [2, 2], [3, 2], [6, 2], [9, 2], [2, 3], [4, 3], [12, 3], [3, 4], [4, 4], [8, 4], [4, 5], [3, 6], [5, 7], [2, 8], [12, 8]];
@@ -95,6 +95,19 @@ test('knobPercent: 0 at 135°, 100 at 405°, the gap below snaps to the nearer e
   assert.equal(at(100), 0);
   assert.ok([0, 100].includes(at(90)));
   assert.equal(at(180), Math.round((45 / 270) * 100));
+});
+
+test('knobDrag: the middle sets nothing, and once set the gap below keeps the value', () => {
+  const W = 100; // a knob 100 px wide: the dead zone is 25 px round the centre
+  assert.equal(knobDrag(0, 0, W, null), null); // a tap on the % label
+  assert.equal(knobDrag(0.1, 3, W, null), null); // just below the centre, where knobPercent says 100
+  assert.equal(knobDrag(-0.1, 3, W, null), null);
+  assert.equal(knobDrag(10, 10, W, 40), 40); // still in the middle: the last value stays
+  assert.equal(knobDrag(-40, 0, W, null), knobPercent(-40, 0)); // out to the arc: its value
+  assert.equal(knobDrag(-40, 0, W, 10), knobPercent(-40, 0));
+  assert.equal(knobDrag(1, 40, W, 3), 3); // the gap after a value near 0: no jump to 100
+  assert.equal(knobDrag(-1, 40, W, 97), 97); // and after one near 100: no jump to 0
+  assert.equal(knobDrag(10, 40, W, null), 100); // a first touch in the gap snaps to the nearer end
 });
 
 test('asSpotify maps the PC media to the Spotify state', () => {

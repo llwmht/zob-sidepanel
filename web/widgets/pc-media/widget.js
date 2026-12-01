@@ -4,7 +4,7 @@
 // behaviour does not move. The editor's thumbnails (ctx.mini) draw the sample bridge's answers once: no polling, no
 // taps, no animation.
 import { STYLES, STYLE_NAMES } from './styles.js';
-import { asSpotify, knobPercent, PC_VIEW } from './format.js';
+import { asSpotify, knobDrag, PC_VIEW } from './format.js';
 import { progressNow } from '../spotify/format.js';
 import { coverColours, GREY } from '../spotify/colours.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
@@ -186,15 +186,16 @@ export function mount(cell, ctx) {
   };
 
   // Volume: the body keeps the pointer (the slider or knob is redrawn while it moves); sent at most every 200 ms, and
-  // on release. The slider takes the pointer's x across its track, the knob the pointer's angle round its centre.
+  // on release. The slider takes the pointer's x across its track, the knob the pointer's angle round its centre (its
+  // middle sets nothing: knobDrag).
   const onMove = (e) => {
     if (!drag) return;
     const r = drag.r;
     dragVol = drag.knob
-      ? knobPercent(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2))
+      ? knobDrag(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2), r.width, dragVol)
       : Math.round(clamp01((e.clientX - r.left) / r.width) * 100);
     redraw();
-    if (Date.now() - drag.sentAt >= VOLUME_MS) {
+    if (dragVol !== null && Date.now() - drag.sentAt >= VOLUME_MS) {
       drag.sentAt = Date.now();
       send({ type: 'volume', percent: dragVol });
     }
@@ -214,7 +215,7 @@ export function mount(cell, ctx) {
       const percent = dragVol;
       drag = null;
       dragVol = null;
-      act({ type: 'volume', percent }, { volume: percent });
+      if (percent !== null) act({ type: 'volume', percent }, { volume: percent });
     }
     if (pending) setTimeout(render); // after the click this release makes
   };
