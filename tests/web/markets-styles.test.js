@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STYLES, STYLE_NAMES } from '../../web/widgets/markets/styles.js';
-import { boxFor } from '../../web/widgets/markets/draw.js';
+import { boxFor, textW } from '../../web/widgets/markets/draw.js';
 
 const mk = (symbol, name, price, pct, k) => {
   const previousClose = price / (1 + pct / 100);
@@ -190,4 +190,32 @@ test('idPrefix: two widgets rendering the same style share no gradient id', () =
     for (const [, ref] of a.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ia.has(ref), `${s} ${gw}x${gh}: url(#${ref})`);
   }
   assert.ok(seen > 0);
+});
+
+test('symbols fit: List, Compare and Range size the symbol column to the longest symbol, at 2vmin or more', () => {
+  for (const [name, gw, gh] of [['list', 4, 4], ['list', 9, 2], ['range', 4, 4], ['range', 2, 8], ['compare', 3, 4], ['compare', 4, 2]]) {
+    const html = STYLES[name](QUOTES, boxFor(gw, gh), VIEW).html, where = `${name} ${gw}x${gh}`;
+    const fs = +html.match(/mk-sym mk-ell" style="font-size:([\d.]+)vmin/)[1];
+    assert.ok(fs >= 2, where);
+    const col = html.match(/grid-template-columns:([\d.]+)vmin/);
+    if (col) assert.ok(+col[1] >= textW('BTC-USD', fs), where);
+  }
+});
+
+test('a 9x2 List strip keeps all 6 symbols in 3 columns, with plain % when pills would cost a column', () => {
+  assert.equal((STYLES.list(QUOTES, boxFor(9, 2), VIEW).html.match(/class="mk-li"/g) || []).length, 6);
+  const wide = [...QUOTES.slice(0, 5), mk('^GSPC', 'S&P 500', 7344.73, 0.65, 7)]; // the widest price of the tablet test
+  const html = STYLES.list(wide, boxFor(9, 2), VIEW).html;
+  assert.equal((html.match(/class="mk-li"/g) || []).length, 6);
+  assert.ok(!html.includes('mk-pill'));
+});
+
+test('focus at 4x2: figures beside the chart, as in a strip', () => {
+  assert.match(STYLES.focus(QUOTES, boxFor(4, 2), VIEW).html, /font-size:5\.4vmin/);
+});
+
+test('range at 2 wide: the symbol sits over the bar and %, so the row never overflows', () => {
+  const html = STYLES.range(QUOTES, boxFor(2, 8), VIEW).html;
+  assert.match(html, /grid-column:1\/-1/);
+  assert.doesNotMatch(STYLES.range(QUOTES, boxFor(4, 4), VIEW).html, /grid-column:1\/-1/);
 });

@@ -1,6 +1,15 @@
 // Pure drawing helpers for the Markets styles: they return strings and numbers, never touch the DOM.
 // The helpers every style shares live in ../draw.js and are re-exported here.
-export { esc, smooth, linePath, fitGrid, cells, boxFor } from '../draw.js';
+export { esc, smooth, linePath, fitGrid, cells, boxFor, textW } from '../draw.js';
+import { textW } from '../draw.js';
+
+// The symbol column: as wide as the longest symbol at fs, its font shrunk towards the 2vmin floor to fit
+// `avail` (vmin). Symbols are short, so they get their room instead of an ellipsis.
+export function symCol(quotes, avail, fs = 2.5) {
+  const need = Math.max(1, ...quotes.map((q) => textW(q.symbol, 1)));
+  const f = Math.max(2, Math.min(fs, avail / need));
+  return { fs: +f.toFixed(2), w: +(need * f + 0.4).toFixed(2) };
+}
 
 export function withPrice(series, price) {
   const s = [...(series || [])];
