@@ -30,6 +30,14 @@ export function linePath(vals, w, h, o = {}) {
   return { svg: s, pts };
 }
 
+// Rough width in vmin of one line of text at font size fs (vmin), to lay out before the DOM exists.
+// shortcut: per-character estimates for the panel's bold sans; measure in the DOM if a font change breaks them.
+export function textW(s, fs) {
+  let e = 0;
+  for (const ch of String(s)) e += /[.,:;'|!il ]/.test(ch) ? 0.32 : /[0-9]/.test(ch) ? 0.62 : /[%MW@]/.test(ch) ? 0.9 : /[-^°]/.test(ch) ? 0.45 : /[a-z]/.test(ch) ? 0.56 : 0.7;
+  return e * fs * 1.05; // digits are tabular in the widgets; 5% spare against the estimate
+}
+
 // Picks how many of n items and which columns x rows keep each tile near `ratio` and above a minimum
 // size. u is px per vmin; minW/minH are in vmin; the gap between tiles is u px.
 export function fitGrid(n, w, H, u, ratio, minW, minH) {

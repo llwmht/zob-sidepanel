@@ -2,7 +2,7 @@
 // the body box {w, h, u} (px, u = 1vmin) and the view {cpuWarn, gpuWarn, name, idPrefix}, and returns an HTML string
 // plus chart callbacks: every <div class="mk-chart" data-c="i"> is filled by the widget with
 // <svg viewBox="0 0 w h">${charts[i](w, h)}</svg>, as in Markets.
-import { esc, smooth, linePath, cells } from '../draw.js';
+import { esc, smooth, linePath, cells, textW } from '../draw.js';
 import { formatGB } from './format.js';
 
 const COL = { cpu: '#ff9f0a', gpu: '#30d158', ram: '#64d2ff', down: '#64d2ff', up: '#bf5af2', hot: '#ff453a' };
@@ -38,6 +38,8 @@ const pctOf = (m) => (m.pct === null ? '—' : m.pct + '%');
 const usedOf = (m) => (num(m.used) ? r1(m.used) : '—');
 const valOf = (m) => (m.mem ? (num(m.used) ? formatGB(m.used) : '—') : deg(m));
 const sub = (m) => (m.mem ? `${usedOf(m)} of ${num(m.total) ? formatGB(m.total) : '—'}` : m.pct === null ? '—' : `${m.pct}% load`);
+// The caption that fits `avail` vmin at 2vmin: "23% load" / "14.2 of 25.9 GB", else "23%" / "14.2 GB", never cut.
+const subFit = (m, avail) => (textW(sub(m), 2) <= avail ? sub(m) : m.mem ? valOf(m) : pctOf(m));
 // Drive sizes come in GiB, shown like Explorer: "312 GB", and TB (GiB / 1024) with one decimal from 1000 GB ("3.6 TB", "1 TB").
 const gb = (v) => (!num(v) ? '—' : Math.round(v) >= 1000 ? r1(v / 1024) + ' TB' : Math.round(v) + ' GB');
 
@@ -102,7 +104,9 @@ function ringsSvg(list, size, thick = 0.11) {
   }).join('')}</svg>`;
 }
 
-const title = (gh, view) => (gh >= 3 ? `<div class="w-title" style="margin-bottom:.6vmin">${esc(view.name || '')}</div>` : '');
+// The PC's name over the parts, when the cell is tall enough and the name fits on one line (no wrap, no cut).
+const named = (view, w, u, room = 0) => (view.name && textW(view.name, 2.3) + room <= w / u ? esc(view.name) : '');
+const title = (gh, view, w, u) => (gh >= 3 ? `<div class="w-title" style="margin-bottom:.6vmin;min-height:2.8vmin">${named(view, w, u)}</div>` : '');
 
 export const STYLES = {
   // A dial per part and, when tall, its caption and its own 5-minute line. Strip: caption and line beside.
@@ -110,38 +114,39 @@ export const STYLES = {
     const c = setup(box, 'gauges', view), { gw, gh, w, h, u } = c, M = parts(stats, view);
     if (gh <= 2 && gw >= 5) {
       const size = Math.max(1, Math.min(h * 0.92, w / 3 * 0.45));
+      const avail = (w / u + 2.4) / 3 - 3.8 - size / u - 1.6; // a strip column (less its padding), less the dial and the gap
       return { html: `<div class="pcs-strip">${M.map((m) => `<div class="mk-row" style="gap:1.6vmin">${gaugeEl(c, m, size)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-self:stretch;justify-content:center">
-        <div class="w-muted mk-ell ${hot(m)}" style="font-size:2vmin;font-weight:600">${sub(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:45%;margin-top:.6vmin', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
+        <div class="w-muted mk-ell ${hot(m)}" style="font-size:2vmin;font-weight:600">${subFit(m, avail)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:45%;margin-top:.6vmin', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
     }
     if (gw <= 3 && gh >= 4) { // tall: dials stacked, caption and line beside
       const size = Math.max(1, Math.min(w * 0.46, (h - 4 * u) / 3 * 0.92));
-      return { html: `${title(gh, view)}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around">${M.map((m) => `<div class="mk-row">${gaugeEl(c, m, size)}
+      return { html: `${title(gh, view, w, u)}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around">${M.map((m) => `<div class="mk-row">${gaugeEl(c, m, size)}
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;height:${size}px;justify-content:center"><div class="w-tertiary mk-ell ${hot(m)}" style="font-size:2vmin">${m.mem ? valOf(m) : pctOf(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;height:50%', dot: 2 })}</div></div>`).join('')}</div>`, charts: c.charts };
     }
     const n = gw <= 2 ? 1 : 3, lines = gh >= 4;
     const avail = h - (gh >= 3 ? 4 * u : 0) - (lines ? 12 * u : 0);
     const size = Math.max(1, Math.min(avail * 0.96, w / n * 0.86));
-    return { html: `${title(gh, view)}<div style="flex:1;display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:2vmin;min-height:0">${M.slice(0, n).map((m) => `<div style="display:flex;flex-direction:column;align-items:center;min-width:0">
+    return { html: `${title(gh, view, w, u)}<div style="flex:1;display:grid;grid-template-columns:repeat(${n},minmax(0,1fr));gap:2vmin;min-height:0">${M.slice(0, n).map((m) => `<div style="display:flex;flex-direction:column;align-items:center;min-width:0">
       <div style="flex:1;display:flex;align-items:center">${gaugeEl(c, m, size)}</div>
-      ${lines ? `<div class="w-muted ${hot(m)}" style="font-size:2vmin;font-weight:600;margin-top:.4vmin">${sub(m)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;width:100%;height:7vmin;margin-top:.6vmin', dot: 2 })}` : ''}</div>`).join('')}</div>`, charts: c.charts };
+      ${lines ? `<div class="w-muted ${hot(m)}" style="font-size:2vmin;font-weight:600;margin-top:.4vmin;white-space:nowrap">${subFit(m, (w / n) / u - 2)}</div>${spark(c, m, { temp: !m.mem, style: 'flex:none;width:100%;height:7vmin;margin-top:.6vmin', dot: 2 })}` : ''}</div>`).join('')}</div>`, charts: c.charts };
   },
 
   // One row per part: its value on the left, its 5-minute area on the right, each on its own scale.
   chart(stats, box, view) {
-    const c = setup(box, 'chart', view), { gw, gh, h, u } = c, M = parts(stats, view);
+    const c = setup(box, 'chart', view), { gw, gh, w, h, u } = c, M = parts(stats, view);
     const val = (m, fs) => {
       const v = m.mem ? m.pct : m.temp === null ? null : Math.round(m.temp);
       return `<b class="${hot(m)}" style="font-size:${fs}vmin;font-weight:300;letter-spacing:-.02em;line-height:1">${v === null ? '—' : v + unit(m.mem ? '%' : '°C')}</b>`;
     };
     // The temperature range over the 5 minutes; memory has no history, so its use instead.
-    const span = (m) => (m.mem ? sub(m) : m.tempH.length ? `${Math.round(Math.min(...m.tempH))}° – ${Math.round(Math.max(...m.tempH))}°` : '');
+    const span = (m) => (m.mem ? subFit(m, labW) : m.tempH.length ? `${Math.round(Math.min(...m.tempH))}° – ${Math.round(Math.max(...m.tempH))}°` : '');
     if (gh <= 2 && gw >= 5) {
       return { html: `<div class="pcs-strip">${M.map((m) => `<div class="pcs-col"><div class="mk-row"><span class="w-muted" style="font-size:2vmin;font-weight:600">${m.s}</span><span class="mk-fill"></span>${val(m, 3.4)}</div>
         ${spark(c, m, { temp: !m.mem, area: 0.4, width: 2.2, style: 'margin-top:.6vmin' })}</div>`).join('')}</div>`, charts: c.charts };
     }
-    const rows = gh <= 2 ? [M[0]] : M, rh = (h - (gh >= 3 ? 4 * u : 0)) / rows.length, fs = clamp(rh / u * 0.38, 2.6, gw >= 6 ? 6.4 : 4.6);
     const labW = gw >= 6 ? 20 : gw >= 4 ? 15 : 12;
-    const head = gh >= 3 ? `<div class="mk-row" style="margin-bottom:.6vmin"><span class="w-title mk-ell">${esc(view.name || '')}</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin">last 5 min</span></div>` : '';
+    const rows = gh <= 2 ? [M[0]] : M, rh = (h - (gh >= 3 ? 4 * u : 0)) / rows.length, fs = clamp(rh / u * 0.38, 2.6, gw >= 6 ? 6.4 : 4.6);
+    const head = gh >= 3 ? `<div class="mk-row" style="margin-bottom:.6vmin;min-height:2.8vmin"><span class="w-title">${named(view, w, u, 12)}</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin;white-space:nowrap">last 5 min</span></div>` : '';
     return { html: `${head}<div style="flex:1;display:grid;grid-template-rows:repeat(${rows.length},minmax(0,1fr));gap:1vmin;min-height:0">${rows.map((m, i) => `<div style="display:grid;grid-template-columns:${labW}vmin minmax(0,1fr);gap:1.6vmin;min-height:0;border-top:${i ? 1 : 0}px solid rgba(255,255,255,.08);padding-top:${i ? 0.8 : 0}vmin">
         <div style="display:flex;flex-direction:column;justify-content:center;min-width:0"><span class="w-muted" style="font-size:2vmin;font-weight:600">${gw >= 4 ? m.k : m.s}</span>${val(m, fs)}${rh > 9 * u ? `<span class="w-tertiary mk-ell ${hot(m)}" style="font-size:2vmin">${span(m)}</span>` : ''}</div>
         <div style="display:flex;flex-direction:column;min-height:0">${spark(c, m, { temp: !m.mem, area: 0.4, width: 2.2 })}</div></div>`).join('')}</div>`, charts: c.charts };
@@ -161,7 +166,7 @@ export const STYLES = {
     };
     if (gh <= 2 && gw >= 5) return { html: `<div class="pcs-strip">${M.map((m) => `<div class="pcs-col" style="justify-content:center">${meter(m, { w: w / 3, fs: 3.4, segH: 1.8 })}</div>`).join('')}</div>`, charts: c.charts };
     const per = (h - (gh >= 3 ? 4 * u : 0)) / 3;
-    return { html: `${title(gh, view)}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around">${M.map((m) => meter(m, { w, fs: clamp(per / u * 0.32, 2.2, 4.2), segH: clamp(per / u * 0.16, 0.9, 2.2), spark: per > 9 * u && gw >= 4 })).join('')}</div>`, charts: c.charts };
+    return { html: `${title(gh, view, w, u)}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around">${M.map((m) => meter(m, { w, fs: clamp(per / u * 0.32, 2.2, 4.2), segH: clamp(per / u * 0.16, 0.9, 2.2), spark: per > 9 * u && gw >= 4 })).join('')}</div>`, charts: c.charts };
   },
 
   // CPU load, GPU load and memory used as nested rings, as big as the cell allows, numbers beside or below.
@@ -256,7 +261,7 @@ export const STYLES = {
     });
     if (gh <= 2 && gw >= 5) return { html: `<div class="mk-row" style="flex:1;gap:3vmin;align-items:stretch"><div style="display:flex;flex-direction:column;justify-content:center"><span class="w-title">Network</span>${fig(4.2)}</div>${mirror}</div>`, charts: c.charts };
     if (gh <= 2) return { html: `<span class="w-title">Network</span>${fig(3.6)}`, charts: c.charts };
-    return { html: `<div class="mk-row"><span class="w-title">Network</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin">last 5 min</span></div>${fig(gw >= 6 ? 6 : 4.6)}<div style="flex:1;display:flex;flex-direction:column;margin-top:1vmin;min-height:0">${mirror}</div>`, charts: c.charts };
+    return { html: `<div class="mk-row"><span class="w-title">Network</span><span class="mk-fill"></span>${gw >= 4 ? '<span class="w-tertiary" style="font-size:2vmin">last 5 min</span>' : ''}</div>${fig(gw >= 6 ? 6 : 4.6)}<div style="flex:1;display:flex;flex-direction:column;margin-top:1vmin;min-height:0">${mirror}</div>`, charts: c.charts };
   },
 
   // A bar per drive for the space used, the free space in words, size and activity when roomy.

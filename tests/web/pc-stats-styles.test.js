@@ -192,3 +192,21 @@ test('the CSS gives <b> in PC stats a 600 weight and keeps strip cells in a row 
   assert.match(css, /\.pcs b\s*\{\s*font-weight:\s*600;/);
   assert.doesNotMatch(css, /\.pcs-strip > div\s*\{[^}]*flex-direction:\s*column/);
 });
+
+test('captions shorten instead of cutting: a 6x2 Gauges strip says "23%", a 9x2 one "23% load"', async () => {
+  const s0 = await sample(), s = { ...s0, cpu: { ...s0.cpu, load: 23 }, gpu: { ...s0.gpu, load: 41 } }; // two-digit loads, as on the tablet
+  assert.doesNotMatch(STYLES.gauges(s, boxFor(6, 2), VIEW).html, /% load/);
+  assert.match(STYLES.gauges(s, boxFor(9, 2), VIEW).html, /% load/);
+});
+
+test('the PC name shows only when it fits on one line', async () => {
+  const s = await sample(), long = { ...VIEW, name: 'BLADE-GODHEIM' };
+  assert.ok(STYLES.meters(s, boxFor(4, 4), long).html.includes('BLADE-GODHEIM'));
+  assert.ok(!STYLES.meters(s, boxFor(2, 4), long).html.includes('BLADE-GODHEIM'));
+});
+
+test('Network leaves out "last 5 min" below 4 wide', async () => {
+  const s = await sample();
+  assert.ok(!STYLES.network(s, boxFor(3, 4), VIEW).html.includes('last 5 min'));
+  assert.ok(STYLES.network(s, boxFor(4, 4), VIEW).html.includes('last 5 min'));
+});

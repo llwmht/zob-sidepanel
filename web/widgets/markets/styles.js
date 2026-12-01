@@ -1,7 +1,7 @@
 // The 8 Markets styles, ported from protos/liquid-glass/markets.html. Each one takes the quotes, the body
 // box {w, h, u} (px, u = 1vmin) and the view, and returns an HTML string plus chart callbacks: every
 // <div class="mk-chart" data-c="i"> is filled by the widget with <svg viewBox="0 0 w h">${charts[i](w, h)}</svg>.
-import { esc, withPrice, pctSeries, dayRange, linePath, fitGrid, tint, cells, periodLabel } from './draw.js';
+import { esc, withPrice, pctSeries, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, textW } from './draw.js';
 import { formatPrice, formatChange } from './format.js';
 
 const HUES = ['#64d2ff', '#ffd60a', '#bf5af2', '#ff9f0a', '#ff375f', '#e5e5ea'];
@@ -21,6 +21,11 @@ const price = (q) => (typeof q.price === 'number' ? esc(formatPrice(q.price, q.c
 const base = (q) => (typeof q.previousClose === 'number' ? q.previousClose : undefined);
 const sym = (q) => esc(q.symbol);
 const vals = (q) => withPrice(q.series, q.price);
+// Widest price and % among the quotes, in vmin, so symbol columns get the rest instead of fixed widths.
+const pxW = (list, fs = 2.4) => Math.max(0, ...list.map((q) => textW(typeof q.price === 'number' ? formatPrice(q.price, q.currency) : '—', fs)));
+const pctW = (list, fs = 2) => Math.max(0, ...list.map((q) => textW(chg(q).pct, fs)));
+const pillW = (list) => Math.max(8.6, pctW(list) + 2);
+const fsOf = (sc) => `font-size:${sc.fs}vmin`;
 // A cell one unit high: symbol, price and % on one line (the price is left out at 2 wide, where it does not fit).
 const oneLine = (q, gw, cls = '') => {
   const x = chg(q);
@@ -42,14 +47,19 @@ function setup(box, name, view) {
 export const STYLES = {
   // Rows fit the height; two columns from 8 wide; a short wide cell becomes side-by-side columns, no curves.
   list(quotes, box, view) {
-    const c = setup(box, 'list', view), { gw, gh, h, u } = c;
+    const c = setup(box, 'list', view), { gw, gh, w, h, u } = c;
     if (gh === 1 || (gh <= 2 && gw >= 5)) { // one cell high: one-line rows with no title, as a strip
-      const cols = Math.max(1, Math.floor(gw / 3)), per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor(h / (5.6 * u)))), rh = h / per;
-      const ms = quotes.slice(0, cols * per);
+      // As many columns as fit a whole row: symbol, price and pill (symbol and % at 2 wide), plus the column padding.
+      // When the pills would cost a column, the % goes plain.
+      const fit = (r) => Math.max(1, Math.min(Math.floor(gw / 3), Math.floor((w / u + 2.4) / (symCol(quotes, 0).w + r + 3.8))));
+      const withPill = pxW(quotes) + pillW(quotes) + 3.2, plain = pxW(quotes) + pctW(quotes) + 3.2;
+      const pill = gw > 2 && fit(withPill) >= fit(plain), rest = gw <= 2 ? pctW(quotes) + 1.6 : pill ? withPill : plain, cols = fit(rest);
+      const per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor(h / (5.6 * u)))), rh = h / per;
+      const ms = quotes.slice(0, cols * per), sc = symCol(ms, (w / u + 2.4) / cols - 3.8 - rest);
       const html = `<div class="mk-strip">${Array.from({ length: cols }, (_, k) => `<div>${ms.slice(k * per, k * per + per).map((q) => {
         const x = chg(q);
-        if (gw <= 2) return `<div class="mk-li" style="grid-template-columns:1fr auto;height:${rh}px"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-v ${x.cls}">${x.pct}</span></div>`;
-        return `<div class="mk-li" style="grid-template-columns:1fr auto auto;height:${rh}px"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-px">${price(q)}</span><span class="mk-pill ${x.cls}">${x.pct}</span></div>`;
+        if (gw <= 2) return `<div class="mk-li" style="grid-template-columns:1fr auto;height:${rh}px"><span class="mk-sym mk-ell" style="${fsOf(sc)}">${sym(q)}</span><span class="mk-v ${x.cls}">${x.pct}</span></div>`;
+        return `<div class="mk-li" style="grid-template-columns:1fr auto auto;height:${rh}px"><span class="mk-sym mk-ell" style="${fsOf(sc)}">${sym(q)}</span><span class="mk-px">${price(q)}</span><span class="${pill ? 'mk-pill' : 'mk-v'} ${x.cls}">${x.pct}</span></div>`;
       }).join('')}</div>`).join('')}</div>`;
       return { html, charts: c.charts };
     }
@@ -57,16 +67,24 @@ export const STYLES = {
     let rowH = (gw <= 3 ? 6 : 6.6) * u;
     const per = Math.max(1, Math.floor((h - titleH) / rowH)), n = Math.min(quotes.length, per * cols);
     rowH = (h - titleH) / Math.min(per, Math.ceil(n / cols)); // spread the rows over the whole height
-    const tpl = gw <= 3 ? '1fr auto' : gw <= 5 ? '8vmin 1fr auto' : '13vmin 1fr auto';
+    const ms = quotes.slice(0, n), rowW = (w / u - (two ? 3 : 0)) / cols;
+    let sc, tpl;
+    if (gw <= 3) { // no curve: the symbol shares the row with the figures
+      sc = symCol(ms, rowW - (gw <= 2 ? pctW(ms) : Math.max(pxW(ms), pctW(ms))) - 1.6);
+      tpl = '1fr auto';
+    } else { // the curve takes what the symbol column (at least 13vmin for names, from 6 wide) leaves
+      sc = symCol(ms, Math.max(8, rowW - Math.max(pxW(ms), pillW(ms)) - 3.2 - 8));
+      tpl = `${Math.max(sc.w, gw >= 6 ? 13 : 0)}vmin 1fr auto`;
+    }
     const row = (q) => {
       const x = chg(q);
       const name = gw >= 6 && q.name ? `<div class="mk-nm mk-ell">${esc(q.name)}</div>` : '';
       const right = gw <= 3 ? `<div class="mk-px">${gw <= 2 ? '' : price(q)}<div class="${x.cls}" style="font-size:2vmin">${x.pct}</div></div>`
         : `<div class="mk-px">${price(q)}<br><span class="mk-pill ${x.cls}">${x.pct}</span></div>`;
       const spark = gw >= 4 ? `<div class="mk-spk">${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, base: base(q), width: 2, dot: 2.6, id }).svg, '', 'height:100%')}</div>` : '';
-      return `<div class="mk-li" style="grid-template-columns:${tpl};height:${rowH}px"><div style="min-width:0"><div class="mk-sym mk-ell">${sym(q)}</div>${name}</div>${spark}${right}</div>`;
+      return `<div class="mk-li" style="grid-template-columns:${tpl};height:${rowH}px"><div style="min-width:0"><div class="mk-sym mk-ell" style="${fsOf(sc)}">${sym(q)}</div>${name}</div>${spark}${right}</div>`;
     };
-    const rows = quotes.slice(0, n).map(row).join('');
+    const rows = ms.map(row).join('');
     return { html: `<div class="w-title" style="margin-bottom:.6vmin">Markets</div>${two ? `<div class="mk-cols2">${rows}</div>` : rows}`, charts: c.charts };
   },
 
@@ -79,7 +97,7 @@ export const STYLES = {
     let html;
     if (gh === 1) {
       html = oneLine(q, gw);
-    } else if (gh <= 2 && gw >= 5) {
+    } else if (gh <= 2 && gw >= 4) { // from 4 wide: under the big figures, a 2-high cell has no room left for the chart
       html = `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;flex:none">
         <span class="w-title">${sym(q)}</span><span class="w-big" style="font-size:5.4vmin">${price(q)}</span><span class="${x.cls}" style="font-weight:600">${x.text}</span></div>
         ${area({ dot: 3.5 })}${gw >= 8 ? `<div class="mk-minis" style="grid-template-columns:1fr;margin:0;flex:none;width:16vmin;align-content:center">${others(2)}</div>` : ''}</div>`;
@@ -103,8 +121,12 @@ export const STYLES = {
 
   // One % per tile, tinted in 3 steps, sorted best to worst.
   tiles(quotes, box, view) {
-    const c = setup(box, 'tiles', view), { gh, w, h, u } = c, titleH = gh >= 3 ? 4 * u : 0, g = fitGrid(quotes.length, w, h - titleH, u, 1.33, 10, 7.5);
-    const ms = quotes.slice(0, g.n).sort(byChange), roomy = g.th > 11 * u && g.tw > 18 * u;
+    const c = setup(box, 'tiles', view), { gh, w, h, u } = c, titleH = gh >= 3 ? 4 * u : 0;
+    // A tile is at least as wide as the longest symbol (with the % beside it when the tiles are one line high).
+    const sw = symCol(quotes, 99, 2.1).w;
+    let g = fitGrid(quotes.length, w, h - titleH, u, 1.33, Math.max(10, sw + 4.2), 7.5);
+    if (g.th < 7.5 * u) g = fitGrid(quotes.length, w, h - titleH, u, 1.33, Math.max(10, sw + pctW(quotes, 2.1) + 4), 1);
+    const ms = quotes.slice(0, g.n).sort(byChange), roomy = g.th > 11 * u && g.tw > 18 * u && sw + pxW(quotes, 2) + 4 <= g.tw / u;
     const size = Math.max(2, Math.min(g.th / u * 0.36, g.tw / u * 0.2, 6.4)), low = g.th < 7.5 * u; // too low for two lines
     const fill = (x, q) => (x.dir === 'up' ? `rgba(48,209,88,${tint(q.changePercent)})` : x.dir === 'down' ? `rgba(255,69,58,${tint(q.changePercent)})` : 'var(--fill)');
     const html = `${titleH ? `<div class="w-title" style="margin-bottom:1vmin">${periodLabel(view.period, 'tiles')}</div>` : ''}<div class="mk-tiles" style="grid-template-columns:repeat(${g.c},1fr);grid-template-rows:repeat(${g.r},1fr)">${ms.map((q) => {
@@ -141,19 +163,20 @@ export const STYLES = {
 
   // Everyone's % on one chart around zero; a strip or a small cell gets sorted bars instead.
   compare(quotes, box, view) {
-    const c = setup(box, 'compare', view), { gw, gh, h, u } = c, title = periodLabel(view.period, 'compare');
+    const c = setup(box, 'compare', view), { gw, gh, w, h, u } = c, title = periodLabel(view.period, 'compare');
     const hue = (i) => HUES[i % HUES.length];
     const first = (n) => quotes.slice(0, n).sort(byChange); // the first n symbols, best to worst
     const top = (list) => Math.max(0, ...list.filter(known).map((q) => Math.abs(q.changePercent))) || 1;
-    const bars = (list, max = top(list)) => `<div class="mk-bars" style="grid-template-columns:${gw <= 3 ? '7vmin' : '9vmin'} 1fr 7.6vmin">${list.map((q) => {
+    const bars = (list, max = top(list), colW = w / u) => { const sc = symCol(list, colW * 0.4, 2); return `<div class="mk-bars" style="grid-template-columns:${sc.w}vmin 1fr ${Math.max(7.6, pctW(list) + 0.4)}vmin">${list.map((q) => {
       const x = chg(q), f = known(q) ? Math.abs(q.changePercent) / max * 50 : 0;
-      return `<span class="mk-sym mk-ell">${sym(q)}</span><div class="mk-bar"><b style="background:${x.col};${q.changePercent > 0 ? `left:50%;width:${f}%` : `right:50%;width:${f}%`}"></b></div><span class="mk-v ${x.cls}">${x.pct}</span>`;
-    }).join('')}</div>`;
+      return `<span class="mk-sym mk-ell" style="${fsOf(sc)}">${sym(q)}</span><div class="mk-bar"><b style="background:${x.col};${q.changePercent > 0 ? `left:50%;width:${f}%` : `right:50%;width:${f}%`}"></b></div><span class="mk-v ${x.cls}">${x.pct}</span>`;
+    }).join('')}</div>`; };
     if (gh <= 2 || gw <= 3) {
       const n = Math.max(1, Math.min(quotes.length, Math.floor((h - (gh >= 3 ? 4 * u : 0)) / (3.6 * u))));
       if (gh <= 2 && gw >= 6) { // two columns of bars
         const half = Math.ceil(Math.min(6, n * 2) / 2), ms = first(half * 2), m = top(ms); // one scale for both columns
-        return { html: `<div class="mk-row" style="flex:1;gap:3vmin;align-items:stretch">${bars(ms.slice(0, half), m)}${bars(ms.slice(half), m)}</div>`, charts: c.charts };
+        const colW = (w / u - 3) / 2;
+        return { html: `<div class="mk-row" style="flex:1;gap:3vmin;align-items:stretch">${bars(ms.slice(0, half), m, colW)}${bars(ms.slice(half), m, colW)}</div>`, charts: c.charts };
       }
       return { html: `${gh >= 3 ? `<div class="w-title">${title}</div>` : ''}${bars(first(n))}`, charts: c.charts };
     }
@@ -187,8 +210,9 @@ export const STYLES = {
 
   // One small chart per symbol, fitted near 1.6:1.
   charts(quotes, box, view) {
-    const c = setup(box, 'charts', view), { gh, w, h, u } = c, titleH = gh >= 3 ? 4 * u : 0, g = fitGrid(quotes.length, w, h - titleH, u, 1.6, 12, 8);
-    const roomy = g.th > 12 * u, narrow = g.tw < 17 * u;
+    const c = setup(box, 'charts', view), { gh, w, h, u } = c, titleH = gh >= 3 ? 4 * u : 0, sw = symCol(quotes, 99, 2.1).w;
+    const g = fitGrid(quotes.length, w, h - titleH, u, 1.6, Math.max(12, sw + 4.2), 8);
+    const roomy = g.th > 12 * u, narrow = g.tw < 17 * u || g.tw / u < sw + pctW(quotes) + 4; // narrow: the % goes under the symbol
     const pct = (x) => `<span class="${x.cls}" style="font-weight:600;font-size:2vmin">${x.pct}</span>`;
     const html = `${titleH ? '<div class="w-title" style="margin-bottom:1vmin">Markets</div>' : ''}<div class="mk-tiles" style="grid-template-columns:repeat(${g.c},1fr);grid-template-rows:repeat(${g.r},1fr)">${quotes.slice(0, g.n).map((q) => {
       const x = chg(q);
@@ -201,19 +225,21 @@ export const STYLES = {
 
   // Where the price sits between the period's low and high; the tick marks the start.
   range(quotes, box, view) {
-    const c = setup(box, 'range', view), { gw, gh, h, u } = c, strip = gh <= 2 && gw >= 5, cols = strip ? Math.floor(gw / 3) : gw >= 12 ? 2 : 1;
+    const c = setup(box, 'range', view), { gw, gh, w, h, u } = c, strip = gh <= 2 && gw >= 5, cols = strip ? Math.floor(gw / 3) : gw >= 12 ? 2 : 1;
     const titleH = gh <= 2 ? 0 : 4.2 * u, labels = gw / cols >= 6 && !strip; // three prices need a column 6 cells wide
-    const per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor((h - titleH) / ((labels ? 7.4 : 5.4) * u)))), rh = (h - titleH) / per;
+    // Stacked (symbol over the bar and %) when one line leaves the bar less than 6vmin.
+    const rowW = cols > 1 ? (w / u + 2.4) / cols - 3.8 : w / u, stack = rowW - symCol(quotes, 0).w - pctW(quotes) - 3.2 < 6;
+    const per = Math.min(Math.ceil(quotes.length / cols), Math.max(1, Math.floor((h - titleH) / ((labels || stack ? 7.4 : 5.4) * u)))), rh = (h - titleH) / per;
+    const ms = quotes.slice(0, cols * per), sc = symCol(ms, stack ? rowW : rowW * 0.35, 2.1);
     const row = (q) => {
       const x = chg(q), r = dayRange(q), s = vals(q), ok = s.length > 0;
       const at = ok ? r.at : () => 50; // no data: a centred dot rather than NaN
       const o = at(r.open), now = at(s[s.length - 1]);
-      return `<div class="mk-li" style="grid-template-columns:${gw <= 3 ? '6.6vmin' : '8vmin'} minmax(0,1fr) auto;height:${rh}px"><span class="mk-sym mk-ell" style="font-size:2.1vmin">${sym(q)}</span>
+      return `<div class="mk-li" style="grid-template-columns:${stack ? '' : sc.w + 'vmin '}minmax(0,1fr) auto;height:${rh}px;align-content:center"><span class="mk-sym mk-ell" style="${fsOf(sc)}${stack ? ';grid-column:1/-1' : ''}">${sym(q)}</span>
         <div><div class="mk-rg"><i class="mk-trk"></i><b style="left:${Math.min(o, now)}%;width:${Math.abs(now - o)}%;background:${x.col}"></b><i class="mk-open" style="left:${o}%"></i><i class="mk-now" style="left:${now}%;background:${x.col}"></i></div>
         ${labels ? `<div class="mk-rg-l"><span>${ok ? esc(formatPrice(r.lo, q.currency)) : '—'}</span><span>${price(q)}</span><span>${ok ? esc(formatPrice(r.hi, q.currency)) : '—'}</span></div>` : ''}</div>
         <span class="mk-v ${x.cls}">${x.pct}</span></div>`;
     };
-    const ms = quotes.slice(0, cols * per);
     const body = cols > 1 ? `<div class="mk-strip">${Array.from({ length: cols }, (_, k) => `<div>${ms.slice(k * per, k * per + per).map(row).join('')}</div>`).join('')}</div>` : ms.map(row).join('');
     return { html: `${titleH ? `<div class="w-title" style="margin-bottom:.6vmin">${periodLabel(view.period, 'range')}</div>` : ''}${body}`, charts: c.charts };
   },
@@ -237,9 +263,12 @@ export const STYLES = {
       }).join('');
       return { html, charts: c.charts };
     }
+    // The price is left out when the symbol would not fit beside it and the %.
+    const tw = gw <= 3 ? pctW(quotes) : pillW(quotes), withPx = symCol(quotes, 99, 2).w <= w / u - pxW(quotes, 2.1) - tw - 3.2;
+    const sc = symCol(quotes, w / u - tw - 1.6 - (withPx ? pxW(quotes, 2.1) + 1.6 : 0));
     const rows = fill(quotes).map((q) => {
       const x = chg(q);
-      return `<div class="mk-li" style="grid-template-columns:1fr auto auto;height:${6.4 * u}px"><span class="mk-sym mk-ell">${sym(q)}</span><span class="mk-px" style="font-size:2.1vmin">${price(q)}</span><span class="${gw <= 3 ? '' : 'mk-pill '}${x.cls}" style="font-weight:600;font-size:2vmin">${x.pct}</span></div>`;
+      return `<div class="mk-li" style="grid-template-columns:1fr${withPx ? ' auto' : ''} auto;height:${6.4 * u}px"><span class="mk-sym mk-ell" style="${fsOf(sc)}">${sym(q)}</span>${withPx ? `<span class="mk-px" style="font-size:2.1vmin">${price(q)}</span>` : ''}<span class="${gw <= 3 ? '' : 'mk-pill '}${x.cls}" style="font-weight:600;font-size:2vmin">${x.pct}</span></div>`;
     }).join('');
     return { html: `<div class="w-title" style="margin-bottom:.6vmin">Markets</div><div class="mk-vt"><div style="${delay(24)}">${rows}${rows}</div></div>`, charts: c.charts };
   },
