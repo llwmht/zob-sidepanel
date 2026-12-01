@@ -7,8 +7,9 @@ public class UsageSourcesTests : IDisposable
     DateTime now = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
     static readonly string FableSample = UsageProbeTests.FableLine + "\n";
     readonly UsageProbe probe;
+    bool fableAnswers; // off: every probe answers like Haiku, so the first (Fable) probe keeps the plain sample
 
-    public UsageSourcesTests() => probe = new UsageProbe(() => now, (args, _) => Task.FromResult(args.Contains(UsageProbe.Fable) ? FableSample : Sample), _ => { });
+    public UsageSourcesTests() => probe = new UsageProbe(() => now, (args, _) => Task.FromResult(fableAnswers && args.Contains(UsageProbe.Fable) ? FableSample : Sample), _ => { });
 
     public void Dispose()
     {
@@ -65,6 +66,7 @@ public class UsageSourcesTests : IDisposable
     [Fact]
     public void FableKeptFromAnEarlierProbe()
     {
+        fableAnswers = true;
         var start = now;
         for (var i = 0; i < 2; i++, now = now.AddMinutes(30)) probe.MaybeRun(true, now); // Fable, then Haiku
         var fableAt = start;
@@ -91,6 +93,7 @@ public class UsageSourcesTests : IDisposable
     [Fact]
     public void FableReadingCarriesItsOwnWindow()
     {
+        fableAnswers = true;
         probe.MaybeRun(true, now); // the first probe is Fable
         var w = Make().Usage()!["windows"]!.AsArray();
         Assert.Equal(3, w.Count);
