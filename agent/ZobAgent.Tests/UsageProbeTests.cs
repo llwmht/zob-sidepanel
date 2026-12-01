@@ -28,7 +28,7 @@ public class UsageProbeTests
     }
 
     [Fact]
-    public void EveryFourthAttemptUsesFable()
+    public void FirstThenEveryFourthAttemptUsesFable()
     {
         var models = new List<string>();
         var p = Make((args, _) =>
@@ -37,7 +37,7 @@ public class UsageProbeTests
             return models.Count == 2 ? throw new InvalidOperationException("boom") : Task.FromResult(Sample); // a failure counts
         });
         for (var i = 0; i < 5; i++, now = now.AddMinutes(30)) p.MaybeRun(true, now);
-        Assert.Equal(["haiku", "haiku", "haiku", "fable", "haiku"], models);
+        Assert.Equal(["fable", "haiku", "haiku", "haiku", "fable"], models);
     }
 
     [Fact]

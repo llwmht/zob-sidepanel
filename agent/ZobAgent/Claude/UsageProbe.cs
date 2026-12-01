@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace ZobAgent;
 
 /// <summary>Runs `claude -p` hidden, at most every 30 min while a Claude Code widget is on screen, and reads the
-/// usage windows from its rate_limit_event. Every fourth run uses Fable, the only model that reports the Fable window.
+/// usage windows from its rate_limit_event. The first run and every fourth after it use Fable, the only model that reports the Fable window.
 /// The run delegate gets the arguments and is injected (tests never start claude).</summary>
 public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task<string>> run, Action<string> log)
 {
@@ -41,7 +41,7 @@ public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task
             if (lastAttempt is { } last && t - last < Interval) return;
             lastAttempt = t; // a failure waits the full interval too
             inFlight = true;
-            model = ++attempts % 4 == 0 ? Fable : "haiku";
+            model = attempts++ % 4 == 0 ? Fable : "haiku"; // the first after a start too: Fable is not lost for 2 h
         }
         _ = Probe(Args(model));
     }
