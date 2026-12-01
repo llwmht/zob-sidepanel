@@ -67,6 +67,17 @@ test('the PC styles: knob, app, Live, accent', () => {
   assert.match(render('now', CASES.live, 6, 4).html, /Live/);
 });
 
+test('Volume, Source and Strip show a failed action (view.error) or the state error in orange, escaped', () => {
+  const x = '<b>Failed';
+  for (const name of ['volume', 'source', 'strip']) for (const [gw, gh] of [[2, 1], [4, 2], [6, 4], [12, 8]]) {
+    for (const html of [render(name, CASES.playing, gw, gh, { ...VIEW, error: x }).html, STYLES[name]({ ...asSpotify(...CASES.playing), error: x }, boxFor(gw, gh), VIEW).html]) {
+      assert.ok(html.includes('&lt;b&gt;Failed') && !html.includes(x), `${name} ${gw}x${gh}`);
+      assert.match(html, /var\(--orange\)/, `${name} ${gw}x${gh}`);
+    }
+    assert.doesNotMatch(render(name, CASES.playing, gw, gh).html, /--orange/, `${name} ${gw}x${gh} no error`);
+  }
+});
+
 test('title, artist, album and app are escaped', () => {
   const x = '<b>x';
   const c = [pc({ ...MEDIA, title: x, artist: x, album: x, app: x }), COVER];
