@@ -35,7 +35,30 @@ const QUOTES = {
 // Points and swing per range; pct scales with the swing so a longer period looks plausible.
 const RANGES = { '1d': [40, 1], '5d': [60, 2.5], '1mo': [22, 5], '1y': [250, 12] };
 
+// Compare's rolling windows: points and step. Crypto and currencies trade around the clock, the rest only in
+// NYSE hours (14:30–21:00 UTC on weekdays, summer time ignored; weekdays only for daily points), so the
+// thumbnail shows the blanks the tablet would.
+const WINDOWS = { '24h': [96, 15 * MIN, '1d'], '7d': [168, 60 * MIN, '5d'], '30d': [30, 1440 * MIN, '1mo'], '365d': [365, 1440 * MIN, '1y'] };
+function open(symbol, ms, daily) {
+  if (/-USD$|=X$/.test(symbol)) return true;
+  const d = new Date(ms), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return d.getUTCDay() % 6 !== 0 && (daily || (m >= 870 && m < 1260));
+}
+
+function windowQuote(symbol, range) {
+  const [n, step, like] = WINDOWS[range];
+  const q = quote(symbol, like), end = Math.floor(Date.now() / step) * step, times = [];
+  for (let i = n; i >= 0; i--) if (open(symbol, end - i * step, step >= 1440 * MIN)) times.push((end - i * step) / 1000);
+  // The same drift as quote(), over the open points only; the change is measured from the window's first point.
+  const series = times.map((_, i) => q.previousClose + (q.price - q.previousClose) * (times.length > 1 ? i / (times.length - 1) : 1)
+    + q.previousClose * 0.004 * Math.sin(i / 3 + symbol.length) * (1 - 0.9 * i / Math.max(1, times.length - 1)));
+  if (series.length) series[series.length - 1] = q.price;
+  const first = series.length ? series[0] : q.price;
+  return { ...q, previousClose: first, change: q.price - first, changePercent: (q.price - first) / first * 100, series, times };
+}
+
 function quote(symbol, range) {
+  if (WINDOWS[range]) return windowQuote(symbol, range);
   let h = 0;
   for (const c of symbol) h = (h * 31 + c.charCodeAt(0)) % 997;
   const q = QUOTES[symbol] || [20 + h / 3, ((h % 41) - 20) / 10, 'USD'];

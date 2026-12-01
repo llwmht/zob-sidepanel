@@ -171,4 +171,71 @@ class MarketsTest {
         assertEquals(10.0, q.getDouble("change"), 1e-9)
         assertEquals(10.0, q.getDouble("changePercent"), 1e-9)
     }
+
+    private fun result(doc: JSONObject) = doc.getJSONObject("chart").getJSONArray("result").getJSONObject(0)
+    private fun stamps() = result(JSONObject(aapl)).getJSONArray("timestamp")
+
+    @Test fun timesParallelToSeries() {
+        val q = parseChart(aapl)
+        val doc = result(JSONObject(aapl))
+        val closes = doc.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).getJSONArray("close")
+        val kept = (0 until closes.length()).filter { !closes.isNull(it) }
+        assertEquals(kept.map { doc.getJSONArray("timestamp").getLong(it) }, List(q.getJSONArray("times").length()) { q.getJSONArray("times").getLong(it) })
+    }
+
+    @Test fun timesStayAlignedThroughThinning() {
+        val doc = JSONObject(aapl)
+        val r = result(doc)
+        val ts = JSONArray(); val cl = JSONArray()
+        for (i in 0 until 1000) { ts.put(1_700_000_000L + i * 60); cl.put((1_700_000_000L + i * 60).toDouble()) } // close = its own time
+        r.put("timestamp", ts); r.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).put("close", cl)
+        val q = parseChart(doc.toString())
+        val s = q.getJSONArray("series"); val t = q.getJSONArray("times")
+        assertTrue(s.length() <= 300)
+        assertEquals(s.length(), t.length())
+        for (i in 0 until s.length()) assertEquals(s.getDouble(i), t.getLong(i).toDouble(), 0.0)
+        assertEquals(1_700_000_000L + 999 * 60, t.getLong(t.length() - 1))
+    }
+
+    @Test fun noTimestampsGiveEmptyTimes() {
+        val doc = JSONObject(aapl); result(doc).remove("timestamp")
+        assertEquals(0, parseChart(doc.toString()).getJSONArray("times").length())
+    }
+
+    @Test fun windowKeepsPointsSinceAndMeasuresFromTheFirst() {
+        val ts = stamps()
+        val since = ts.getLong(ts.length() - 10)
+        val q = parseChart(aapl, since)
+        val t = q.getJSONArray("times"); val s = q.getJSONArray("series")
+        assertTrue(t.length() in 1..10)
+        for (i in 0 until t.length()) assertTrue(t.getLong(i) >= since)
+        assertEquals(s.getDouble(0), q.getDouble("previousClose"), 1e-9)
+        assertEquals((q.getDouble("price") - s.getDouble(0)) / s.getDouble(0) * 100, q.getDouble("changePercent"), 1e-9)
+        val none = parseChart(aapl, ts.getLong(ts.length() - 1) + 1)
+        assertEquals(0, none.getJSONArray("series").length())
+        assertTrue(none.isNull("changePercent"))
+    }
+
+    @Test fun windowRangesFetchLongerAndCutToNow() {
+        for ((id, fetch, iv) in listOf(Triple("24h", "5d", "15m"), Triple("7d", "1mo", "60m"), Triple("30d", "3mo", "1d"), Triple("365d", "1y", "1d"))) {
+            quotes.quotes(listOf("AAPL"), QuoteRange.of(id))
+            assertTrue(http.requests.last().url.contains("range=$fetch&interval=$iv"))
+        }
+        val last = stamps().getLong(stamps().length() - 1)
+        clock = (last + 86_400 - 30 * 60) * 1000 // the 24 h window starts 30 min before the last point
+        val rows = Quotes(http, { clock }, pool).quotes(listOf("AAPL"), QuoteRange.H24)
+        val t = rows.getJSONObject(0).getJSONArray("times")
+        assertTrue(t.length() in 1..7)
+        for (i in 0 until t.length()) assertTrue(t.getLong(i) >= last - 30 * 60)
+    }
+
+    @Test fun windowCachedApartFromDay() {
+        quotes.quotes(listOf("AAPL")); quotes.quotes(listOf("AAPL"), QuoteRange.H24)
+        assertEquals(2, http.requests.size)
+        quotes.quotes(listOf("AAPL"), QuoteRange.H24)
+        assertEquals(2, http.requests.size)
+        clock += 61_000
+        quotes.quotes(listOf("AAPL"), QuoteRange.H24)
+        assertEquals(3, http.requests.size)
+    }
 }

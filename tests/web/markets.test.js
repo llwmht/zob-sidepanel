@@ -29,15 +29,13 @@ test('groupsFailedSymbols', () => {
   assert.deepEqual(groupResults([]), { rows: [], failed: [] });
 });
 
-import { esc, withPrice, pctSeries, dayRange, linePath, fitGrid, tint, cells, boxFor, periodLabel } from '../../web/widgets/markets/draw.js';
+import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, boxFor, periodLabel } from '../../web/widgets/markets/draw.js';
 
-test('draw: esc, withPrice, pctSeries', () => {
+test('draw: esc, withPrice', () => {
   assert.equal(esc('<a & "b">'), '&lt;a &amp; &quot;b&quot;&gt;');
   assert.deepEqual(withPrice([1, 2], 3), [1, 2, 3]);
   assert.deepEqual(withPrice([], 5), [5, 5]);
   assert.deepEqual(withPrice([1, 2], null), [1, 2]);
-  assert.deepEqual(pctSeries({ series: [100, 101], price: 102, previousClose: 100 }), [0, 1, 2]);
-  assert.deepEqual(pctSeries({ series: [50, 55], price: 60, previousClose: null }), [0, 10, 20]);
 });
 
 test('draw: dayRange', () => {

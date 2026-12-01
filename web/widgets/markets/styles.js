@@ -1,12 +1,14 @@
 // The 8 Markets styles, ported from protos/liquid-glass/markets.html. Each one takes the quotes, the body
 // box {w, h, u} (px, u = 1vmin) and the view, and returns an HTML string plus chart callbacks: every
 // <div class="mk-chart" data-c="i"> is filled by the widget with <svg viewBox="0 0 w h">${charts[i](w, h)}</svg>.
-import { esc, withPrice, pctSeries, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, textW } from './draw.js';
+import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, textW, windowOf, windowPct, gappedPath } from './draw.js';
 import { formatPrice, formatChange } from './format.js';
 
 const HUES = ['#64d2ff', '#ffd60a', '#bf5af2', '#ff9f0a', '#ff375f', '#e5e5ea'];
 const COL = { up: '#30d158', down: '#ff453a', flat: '#aeaeb2' };
 const CLS = { up: 'w-up', down: 'w-down', flat: '' };
+// A blank past 3 intervals; the hour lets a daily line keep a weekend that spans a clock change (Fri 13:30 → Mon 14:30 UTC).
+const GAP = (win) => win.step * 3 + 36e5;
 const CHIPS = [['1d', '1D'], ['5d', '1W'], ['1mo', '1M'], ['1y', '1Y']];
 
 // Change text, percent alone, colour and class; '—' and neutral when the change or the percent is missing.
@@ -161,9 +163,16 @@ export const STYLES = {
     return { html, charts: c.charts };
   },
 
-  // Everyone's % on one chart around zero; a strip or a small cell gets sorted bars instead.
+  // Everyone's % over the same rolling window (the last 24 hours, 7 days…) on one clock, from each line's first
+  // point in it; a blank where a market was closed. A strip or a small cell gets sorted bars of the same %.
   compare(quotes, box, view) {
-    const c = setup(box, 'compare', view), { gw, gh, w, h, u } = c, title = periodLabel(view.period, 'compare');
+    const c = setup(box, 'compare', view), { gw, gh, w, h, u } = c, win = windowOf(view.period), title = win.title;
+    const t1 = view.now ?? Date.now(), t0 = t1 - win.ms;
+    // The rows' own change covers Yahoo's range: the window's % replaces it ('—' with no point in the window).
+    quotes = quotes.map((q) => {
+      const pts = windowPct(q, t0, t1), p = pts.length ? pts[pts.length - 1][1] : null;
+      return { ...q, pts, changePercent: p, change: p }; // change only gives chg() its sign here
+    });
     const hue = (i) => HUES[i % HUES.length];
     const first = (n) => quotes.slice(0, n).sort(byChange); // the first n symbols, best to worst
     const top = (list) => Math.max(0, ...list.filter(known).map((q) => Math.abs(q.changePercent))) || 1;
@@ -182,17 +191,21 @@ export const STYLES = {
     }
     // As many lines as their end labels fit in height, and at most one per hue.
     quotes = quotes.slice(0, Math.min(HUES.length, Math.max(1, Math.floor((h - 4 * u) / (2.5 * u)))));
-    const pcts = quotes.map(pctSeries), flat = pcts.flat(), lo = Math.min(0, ...flat), hi = Math.max(0, ...flat);
+    const flat = quotes.flatMap((q) => q.pts.map((p) => p[1])), lo = Math.min(0, ...flat), hi = Math.max(0, ...flat);
     const fs = 2 * u; // labels keep the 2vmin text floor
     const html = `<div class="mk-row"><span class="w-title">${title}</span></div>
-      ${c.chart((cw, ch, id) => {
+      ${c.chart((cw, ch) => {
         const pad = 6, labW = gw >= 6 ? 20 * u : 0, W = cw - labW;
-        const y0 = pad + (1 - (0 - lo) / (hi - lo || 1)) * (ch - pad * 2);
+        const X = (t) => pad + (t - t0) / (t1 - t0) * (W - pad * 2), Y = (v) => pad + (1 - (v - lo) / (hi - lo || 1)) * (ch - pad * 2);
+        const y0 = Y(0);
         let s = `<path d="M0,${y0}H${W}" stroke="rgba(255,255,255,.3)" stroke-dasharray="2 4"/>`;
         const ends = [];
         quotes.forEach((q, i) => {
-          const l = linePath(pcts[i], W, ch, { color: hue(i), width: i ? 1.8 : 2.6, lo, hi, pad, dot: 3, id: id + '-' + i });
-          s += l.svg; ends.push([l.pts[l.pts.length - 1][1], q, i]);
+          if (!q.pts.length) { ends.push([y0, q, i]); return; }
+          const xy = q.pts.map(([t, v]) => [X(t), Y(v)]), [lx, ly] = xy[xy.length - 1], col = hue(i);
+          s += `<path d="${gappedPath(xy, q.pts.map((p) => p[0]), GAP(win))}" fill="none" stroke="${col}" stroke-width="${i ? 1.8 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<circle cx="${lx}" cy="${ly}" r="6" fill="${col}" opacity=".25"/><circle cx="${lx}" cy="${ly}" r="3" fill="${col}"/>`;
+          ends.push([ly, q, i]);
         });
         if (labW) {
           ends.sort((a, b) => a[0] - b[0]);

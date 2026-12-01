@@ -3,16 +3,19 @@ import assert from 'node:assert/strict';
 import { STYLES, STYLE_NAMES } from '../../web/widgets/markets/styles.js';
 import { boxFor, textW } from '../../web/widgets/markets/draw.js';
 
+const NOW = Date.UTC(2026, 11, 2, 16, 0); // Wed 2 Dec 2026, 16:00 UTC
 const mk = (symbol, name, price, pct, k) => {
   const previousClose = price / (1 + pct / 100);
   const series = Array.from({ length: 40 }, (_, i) => previousClose + Math.sin(i / 5 + k) * price * 0.01 + (price - previousClose) * i / 39);
-  return { symbol, name, price, previousClose, change: price - previousClose, changePercent: pct, currency: 'USD', series };
+  // Compare draws against time: the last 10 hours, every 15 minutes.
+  const times = series.map((_, i) => (NOW - (39 - i) * 9e5) / 1000);
+  return { symbol, name, price, previousClose, change: price - previousClose, changePercent: pct, currency: 'USD', series, times };
 };
 const QUOTES = [
   mk('AAPL', 'Apple', 358.54, 0.83, 1), mk('SPY', 'S&P 500 ETF', 728.32, 1.62, 2), mk('QQQ', 'Nasdaq 100', 650.99, 2.69, 3),
   mk('BTC-USD', 'Bitcoin', 59754, -0.33, 4), mk('MC.PA', 'LVMH', 395.9, -1.26, 5), mk('NVDA', 'Nvidia', 182.1, 3.12, 6),
 ];
-const VIEW = { period: '1d', tick: 0, focus: 0 };
+const VIEW = { period: '1d', tick: 0, focus: 0, now: NOW };
 const SIZES = [[2, 1], [3, 2], [4, 4], [3, 4], [6, 2], [9, 2], [8, 4], [12, 8]];
 
 const clean = (out, where) => {
@@ -218,4 +221,49 @@ test('range at 2 wide: the symbol sits over the bar and %, so the row never over
   const html = STYLES.range(QUOTES, boxFor(2, 8), VIEW).html;
   assert.match(html, /grid-column:1\/-1/);
   assert.doesNotMatch(STYLES.range(QUOTES, boxFor(4, 4), VIEW).html, /grid-column:1\/-1/);
+});
+
+test('compare: one clock for all, a blank where a market was closed, % from the first point in the window', () => {
+  const at = (iso) => Date.parse(iso) / 1000, Q = 9e5 / 1000;
+  const run = (from, to) => { const t = []; for (let x = at(from); x <= at(to); x += Q) t.push(x); return t; };
+  // BTC trades the whole 24 h; AAPL has a session before the window, then 16:00–21:00 and 14:30–16:00 inside it.
+  const btcT = run('2026-12-01T16:00Z', '2026-12-02T16:00Z');
+  const aaplT = [...run('2026-11-30T14:30Z', '2026-11-30T21:00Z'), ...run('2026-12-01T16:00Z', '2026-12-01T21:00Z'), ...run('2026-12-02T14:30Z', '2026-12-02T16:00Z')];
+  const btc = { ...QUOTES[3], series: btcT.map((_, i) => 200 - 10 * i / (btcT.length - 1)), times: btcT, changePercent: 9 };
+  const aaplIn = aaplT.filter((t) => t >= at('2026-12-01T16:00Z')).length;
+  const aapl = { ...QUOTES[0], series: aaplT.map((_, i) => (i < aaplT.length - aaplIn ? 50 : 100 + 10 * (i - (aaplT.length - aaplIn)) / (aaplIn - 1))), times: aaplT };
+  const none = { ...QUOTES[2], times: QUOTES[2].times.map((t) => t - 3 * 86400) }; // only points days ago
+  const out = STYLES.compare([btc, aapl, none], boxFor(8, 4), VIEW);
+  const svg = out.charts[0](600, 300);
+  clean(out, 'compare 8x4');
+  const d = (col) => svg.match(new RegExp(`<path d="([^"]+)" fill="none" stroke="${col}"`))[1];
+  const btcD = d('#64d2ff'), aaplD = d('#ffd60a');
+  assert.equal((btcD.match(/M/g) || []).length, 1, 'BTC is one line');
+  assert.equal((aaplD.match(/M/g) || []).length, 2, 'AAPL breaks over the night');
+  assert.equal(btcD.match(/^M([\d.]+)/)[1], aaplD.match(/^M([\d.]+)/)[1], 'both start at 16:00 on the same x');
+  assert.match(svg, />AAPL<\/text><text[^>]*>\+10\.00%</, 'AAPL from its first point in the window, not the old session');
+  assert.match(svg, />BTC-USD<\/text><text[^>]*>−5\.00%</);
+  assert.match(svg, />QQQ<\/text><text[^>]*>—</, 'no point in the window');
+  assert.match(out.html, /Last 24 hours/);
+  // Small cells: bars of the same %.
+  const bars = STYLES.compare([btc, aapl, none], boxFor(3, 4), VIEW).html;
+  assert.match(bars, /\+10\.00%/); assert.match(bars, /−5\.00%/); assert.match(bars, />—</);
+  assert.match(STYLES.compare([btc], boxFor(8, 4), { ...VIEW, period: '1y' }).html, /Last 12 months/);
+});
+
+test('compare: a daily line keeps a weekend across a clock change, and breaks over a holiday', () => {
+  const day = 864e5, days = [];
+  // Weekdays of the last 30 days at 14:30 UTC, at 13:30 before the clock change one Monday ago.
+  const change = NOW - 9 * day;
+  for (let t = NOW - 29 * day; t <= NOW; t += day) {
+    const d = new Date(t);
+    if (d.getUTCDay() % 6 === 0) continue;
+    days.push(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), t < change ? 13 : 14, 30) / 1000);
+  }
+  const q = (times) => ({ ...QUOTES[0], series: times.map((_, i) => 100 + i), times });
+  const paths = (times) => STYLES.compare([q(times)], boxFor(8, 4), { ...VIEW, period: '1mo' }).charts[0](600, 300)
+    .match(/<path d="([^"]+)" fill="none"/)[1].match(/M/g).length;
+  assert.equal(paths(days), 1);
+  const monday = days.findIndex((t, i) => i > 0 && new Date(t * 1000).getUTCDay() === 1);
+  assert.equal(paths(days.filter((_, i) => i !== monday)), 2, 'a Monday holiday: Fri → Tue is 4 days');
 });
