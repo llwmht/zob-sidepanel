@@ -4,17 +4,22 @@ using System.Text.Json.Nodes;
 namespace ZobAgent;
 
 /// <summary>Runs `claude -p` hidden, at most every 30 min while a Claude Code widget is on screen, and reads the
-/// 5-hour and weekly percentages from its rate_limit_event. The run delegate is injected (tests never start claude).</summary>
-public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>> run, Action<string> log)
+/// usage windows from its rate_limit_event. Every fourth run uses Fable, the only model that reports the Fable window.
+/// The run delegate gets the arguments and is injected (tests never start claude).</summary>
+public class UsageProbe(Func<DateTime> now, Func<string, CancellationToken, Task<string>> run, Action<string> log)
 {
+    public const string Fable = "claude-fable-5-2", FableKey = "seven_day_overage_included";
+
     // No user settings (hooks, plugins), no saved session, no MCP servers; checked on Claude Code 2.1.322.
-    public const string Args = "-p ok --output-format stream-json --verbose --model haiku --setting-sources project,local --no-session-persistence --strict-mcp-config";
+    public static string Args(string model) => $"-p ok --output-format stream-json --verbose --model {model} --setting-sources project,local --no-session-persistence --strict-mcp-config";
     static readonly TimeSpan Interval = TimeSpan.FromMinutes(30), ShownWithin = TimeSpan.FromMinutes(2), Timeout = TimeSpan.FromSeconds(60);
 
     readonly object gate = new();
     DateTime? lastAttempt;
     bool inFlight, failureLogged;
+    int attempts;
     (DateTime At, JsonObject Usage)? lastSuccess;
+    (DateTime At, JsonObject Window)? lastFable;
     JsonObject? lastResult;
 
     /// <summary>The last successful reading; the usage object is shared, callers copy it.</summary>
@@ -23,8 +28,12 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
     /// <summary>{at, ok, text} of the last attempt, for the settings page.</summary>
     public JsonObject? LastResult { get { lock (gate) return (JsonObject?)lastResult?.DeepClone(); } }
 
+    /// <summary>The Fable window of the last reading that had one; shared, callers copy it.</summary>
+    public (DateTime At, JsonObject Window)? LastFable { get { lock (gate) return lastFable; } }
+
     public void MaybeRun(bool enabled, DateTime? claudeShownAt)
     {
+        string model;
         lock (gate)
         {
             var t = now();
@@ -32,18 +41,19 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
             if (lastAttempt is { } last && t - last < Interval) return;
             lastAttempt = t; // a failure waits the full interval too
             inFlight = true;
+            model = ++attempts % 4 == 0 ? Fable : "haiku";
         }
-        _ = Probe();
+        _ = Probe(Args(model));
     }
 
-    async Task Probe()
+    async Task Probe(string args)
     {
         string? error = null;
         JsonObject? usage = null;
         try
         {
             using var cts = new CancellationTokenSource(Timeout);
-            var output = await run(cts.Token).WaitAsync(cts.Token);
+            var output = await run(args, cts.Token).WaitAsync(cts.Token);
             usage = Parse(output);
             if (usage == null) error = "no rate_limit_event in the output";
         }
@@ -56,6 +66,7 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
             if (usage != null)
             {
                 lastSuccess = (t, usage);
+                if (usage["windows"]!.AsArray().FirstOrDefault(w => (string?)w!["key"] == FableKey) is JsonObject f) lastFable = (t, f);
                 failureLogged = false;
             }
             lastResult = new JsonObject { ["at"] = t.ToString("o"), ["ok"] = usage != null, ["text"] = usage != null ? Text(usage) : error };
@@ -66,9 +77,10 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
     }
 
     static string Text(JsonObject u) => string.Join(" · ",
-        new[] { ("5 h", u["fiveHour"]), ("week", u["sevenDay"]) }.Where(w => w.Item2 != null).Select(w => $"{w.Item1} {w.Item2!["percent"]}%"));
+        new[] { ("5 h", u["fiveHour"]), ("week", u["sevenDay"]), ("Fable", u["windows"]!.AsArray().FirstOrDefault(w => (string?)w!["key"] == FableKey)) }.Where(w => w.Item2 != null).Select(w => $"{w.Item1} {w.Item2!["percent"]}%"));
 
-    /// <summary>{fiveHour: {percent, resetsAt}, sevenDay} from the last rate_limit_event line, or null.</summary>
+    /// <summary>{fiveHour: {percent, resetsAt}, sevenDay, windows: [{key, percent, resetsAt}] (every window, in
+    /// Claude's order)} from the last rate_limit_event line, or null.</summary>
     public static JsonObject? Parse(string output)
     {
         JsonObject? windows = null;
@@ -86,7 +98,11 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
         if (windows == null) return null;
         var five = Window(windows["five_hour"]);
         var seven = Window(windows["seven_day"]);
-        return five == null && seven == null ? null : new JsonObject { ["fiveHour"] = five, ["sevenDay"] = seven };
+        if (five == null && seven == null) return null;
+        var all = new JsonArray();
+        foreach (var (key, n) in windows)
+            if (Window(n) is { } w) { w.Insert(0, "key", key); all.Add(w); }
+        return new JsonObject { ["fiveHour"] = five, ["sevenDay"] = seven, ["windows"] = all };
     }
 
     static JsonObject? Window(JsonNode? n)
@@ -101,7 +117,7 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
     }
 
     /// <summary>The real run: claude.exe in an empty folder, hidden, as the logged-in user.</summary>
-    public static Func<CancellationToken, Task<string>> Claude(bool elevated, string dataDir) => ct => Task.Run(async () =>
+    public static Func<string, CancellationToken, Task<string>> Claude(bool elevated, string dataDir) => (args, ct) => Task.Run(async () =>
     {
         var exe = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(d => Path.Join(d.Trim('"'), "claude.exe"))
@@ -110,12 +126,12 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
         // A fixed name: Claude Code keeps a per-folder memory leftover, so one folder, not one per run.
         var dir = Path.Combine(Path.GetTempPath(), "zob-agent-probe");
         Directory.CreateDirectory(dir);
-        return elevated ? await ThroughExplorer(exe, dir, dataDir, ct) : await Direct(exe, dir, ct);
+        return elevated ? await ThroughExplorer(exe, args, dir, dataDir, ct) : await Direct(exe, args, dir, ct);
     }, ct);
 
-    static async Task<string> Direct(string exe, string dir, CancellationToken ct)
+    static async Task<string> Direct(string exe, string args, string dir, CancellationToken ct)
     {
-        using var p = Process.Start(new ProcessStartInfo(exe, Args)
+        using var p = Process.Start(new ProcessStartInfo(exe, args)
         {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = dir,
             RedirectStandardOutput = true, RedirectStandardInput = true,
@@ -135,11 +151,11 @@ public class UsageProbe(Func<DateTime> now, Func<CancellationToken, Task<string>
     }
 
     // An elevated agent must not start claude elevated: Explorer starts cmd as the desktop user, cmd writes a file.
-    static async Task<string> ThroughExplorer(string exe, string dir, string dataDir, CancellationToken ct)
+    static async Task<string> ThroughExplorer(string exe, string args, string dir, string dataDir, CancellationToken ct)
     {
         var file = Path.Combine(dataDir, "usage-probe.jsonl");
         File.Delete(file); // a leftover must not pass for this run's answer
-        WindowsActions.ShellExecuteThroughExplorer("cmd.exe", $"/c \"\"{exe}\" {Args} > \"{file}\" 2>nul\"", dir, 0 /* SW_HIDE */);
+        WindowsActions.ShellExecuteThroughExplorer("cmd.exe", $"/c \"\"{exe}\" {args} > \"{file}\" 2>nul\"", dir, 0 /* SW_HIDE */);
         // shortcut: a hung probe started this way is not killed (the agent holds no handle); upgrade if it happens.
         try
         {

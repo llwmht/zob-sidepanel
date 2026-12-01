@@ -9,8 +9,36 @@ public class UsageProbeTests
     int runs;
     readonly List<string> logged = [];
 
-    UsageProbe Make(Func<CancellationToken, Task<string>>? run = null) =>
-        new(() => now, run ?? (_ => { runs++; return Task.FromResult(Sample); }), logged.Add);
+    UsageProbe Make(Func<string, CancellationToken, Task<string>>? run = null) =>
+        new(() => now, run ?? ((_, _) => { runs++; return Task.FromResult(Sample); }), logged.Add);
+
+    internal const string FableLine = """{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.58,"resetsAt":1796141400,"status":"allowed"},"seven_day":{"utilization":0.38,"resetsAt":1796446800,"status":"allowed"},"seven_day_overage_included":{"utilization":0.05,"resetsAt":1796446800,"status":"allowed"}}}}""";
+
+    [Fact]
+    public void ParsesEveryWindowInOrder()
+    {
+        var u = UsageProbe.Parse("{\"type\":\"system\"}\n" + FableLine + "\n")!;
+        var w = u["windows"]!.AsArray();
+        Assert.Equal(["five_hour", "seven_day", "seven_day_overage_included"], w.Select(x => (string?)x!["key"]));
+        Assert.Equal([58, 38, 5], w.Select(x => (int)x!["percent"]!));
+        Assert.Equal(Iso(1796446800), (string?)w[2]!["resetsAt"]);
+        Assert.Equal(58, (int)u["fiveHour"]!["percent"]!); // old fields unchanged
+        Assert.Equal(38, (int)u["sevenDay"]!["percent"]!);
+        Assert.Equal(2, UsageProbe.Parse(Sample)!["windows"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void EveryFourthAttemptUsesFable()
+    {
+        var models = new List<string>();
+        var p = Make((args, _) =>
+        {
+            models.Add(args.Contains("--model " + UsageProbe.Fable + " ") ? "fable" : args.Contains("--model haiku ") ? "haiku" : args);
+            return models.Count == 2 ? throw new InvalidOperationException("boom") : Task.FromResult(Sample); // a failure counts
+        });
+        for (var i = 0; i < 5; i++, now = now.AddMinutes(30)) p.MaybeRun(true, now);
+        Assert.Equal(["haiku", "haiku", "haiku", "fable", "haiku"], models);
+    }
 
     [Fact]
     public void ParsesRateLimitEvent()
@@ -72,7 +100,7 @@ public class UsageProbeTests
     public void OneRunInFlight()
     {
         var pending = new TaskCompletionSource<string>();
-        var p = Make(_ => { runs++; return pending.Task; });
+        var p = Make((_, _) => { runs++; return pending.Task; });
         p.MaybeRun(true, now);
         now = now.AddMinutes(31);
         p.MaybeRun(true, now);
@@ -89,7 +117,7 @@ public class UsageProbeTests
     public void FailureLoggedOnce()
     {
         var fail = true;
-        var p = Make(_ => { runs++; return fail ? throw new InvalidOperationException("claude not found") : Task.FromResult(Sample); });
+        var p = Make((_, _) => { runs++; return fail ? throw new InvalidOperationException("claude not found") : Task.FromResult(Sample); });
         p.MaybeRun(true, now);
         now = now.AddMinutes(30);
         p.MaybeRun(true, now);

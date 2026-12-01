@@ -5,9 +5,10 @@ public class UsageSourcesTests : IDisposable
     static readonly string Sample = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "samples", "probe-stream.jsonl"));
     readonly string dir = Directory.CreateTempSubdirectory("zob-sources-").FullName;
     DateTime now = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+    static readonly string FableSample = UsageProbeTests.FableLine + "\n";
     readonly UsageProbe probe;
 
-    public UsageSourcesTests() => probe = new UsageProbe(() => now, _ => Task.FromResult(Sample), _ => { });
+    public UsageSourcesTests() => probe = new UsageProbe(() => now, (args, _) => Task.FromResult(args.Contains(UsageProbe.Fable) ? FableSample : Sample), _ => { });
 
     public void Dispose()
     {
@@ -58,6 +59,43 @@ public class UsageSourcesTests : IDisposable
         Assert.Equal("hud", (string?)u["source"]);
         Assert.Equal(42, (int)u["fiveHour"]!["percent"]!);
         Assert.False((bool)u["stale"]!);
+        Assert.Null(u["windows"]); // the hud file has no windows: the web falls back to fiveHour/sevenDay
+    }
+
+    [Fact]
+    public void FableKeptFromAnEarlierProbe()
+    {
+        var start = now;
+        for (var i = 0; i < 5; i++, now = now.AddMinutes(30)) probe.MaybeRun(true, now); // 4th attempt is Fable
+        var fableAt = start.AddMinutes(90);
+        now = start.AddMinutes(130);
+        var u = Make().Usage()!;
+        Assert.Equal("probe", (string?)u["source"]);
+        Assert.Equal(3, (int)u["fiveHour"]!["percent"]!); // the Haiku reading, old fields unchanged
+        Assert.Equal(17, (int)u["sevenDay"]!["percent"]!);
+        var w = u["windows"]!.AsArray();
+        Assert.Equal(["five_hour", "seven_day", "seven_day_overage_included"], w.Select(x => (string?)x!["key"]));
+        Assert.Equal(5, (int)w[2]!["percent"]!);
+        Assert.Equal(fableAt.ToString("o"), (string?)w[2]!["updatedAt"]);
+        Assert.False((bool)w[2]!["stale"]!);
+        Assert.Null(w[0]!["updatedAt"]);
+
+        now = fableAt.AddHours(4).AddSeconds(-1);
+        Assert.False((bool)Make().Usage()!["windows"]![2]!["stale"]!);
+        now = fableAt.AddHours(4);
+        Assert.True((bool)Make().Usage()!["windows"]![2]!["stale"]!);
+        now = fableAt.AddHours(24).AddSeconds(1);
+        Assert.Equal(2, Make().Usage()!["windows"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void FableReadingCarriesItsOwnWindow()
+    {
+        for (var i = 0; i < 4; i++, now = now.AddMinutes(30)) probe.MaybeRun(true, now);
+        var w = Make().Usage()!["windows"]!.AsArray();
+        Assert.Equal(3, w.Count);
+        Assert.Equal(5, (int)w[2]!["percent"]!);
+        Assert.Null(w[2]!["stale"]);
     }
 
     [Fact]
