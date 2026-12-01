@@ -12,8 +12,11 @@ export const isoWeek = (d) => {
 // Calendar days via UTC so a daylight-saving hour never shifts the count.
 export const dayOfYear = (d) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / DAY);
 
-/** Sunrise and sunset in local minutes for date's local day (NOAA equations, zenith 90.833°); null in polar day or night. */
-export function sunTimes(date, lat, lon) {
+/**
+ * Sunrise and sunset in local minutes (0–1440) for date's local day (NOAA equations, zenith 90.833°); null in polar
+ * day or night. offsetMin is the local zone's minutes east of UTC.
+ */
+export function sunTimes(date, lat, lon, offsetMin = -date.getTimezoneOffset()) {
   const g = (2 * Math.PI / 365) * (dayOfYear(date) - 1);
   const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
   const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
@@ -21,8 +24,8 @@ export function sunTimes(date, lat, lon) {
   const cosH = Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(decl)) - Math.tan(lat * RAD) * Math.tan(decl);
   if (Math.abs(cosH) > 1) return null;
   const ha = Math.acos(cosH) / RAD;
-  const tz = -new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12).getTimezoneOffset();
-  return { rise: 720 - 4 * (lon + ha) - eqt + tz, set: 720 - 4 * (lon - ha) - eqt + tz };
+  const wrap = (m) => ((m % 1440) + 1440) % 1440;
+  return { rise: wrap(720 - 4 * (lon + ha) - eqt + offsetMin), set: wrap(720 - 4 * (lon - ha) - eqt + offsetMin) };
 }
 
 const SYN = 29.530588;
