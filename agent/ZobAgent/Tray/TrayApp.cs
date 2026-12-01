@@ -15,6 +15,9 @@ sealed class TrayApp : ApplicationContext
     readonly SynchronizationContext ui;
     PairWindow? pairing;
 
+    /// <summary>The Z logo, at the size Windows wants for tray and title-bar icons.</summary>
+    internal static readonly Icon Logo = new(typeof(TrayApp).Assembly.GetManifestResourceStream("zob-agent.ico")!, SystemInformation.SmallIconSize);
+
     public TrayApp(Agent agent)
     {
         this.agent = agent;
@@ -32,7 +35,7 @@ sealed class TrayApp : ApplicationContext
         ]);
         menu.Opening += (_, _) => Refresh();
 
-        icon = new NotifyIcon { Icon = SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
+        icon = new NotifyIcon { Icon = Logo, ContextMenuStrip = menu, Visible = true };
         icon.DoubleClick += (_, _) => OpenSettings();
         Refresh();
         agent.QuitRequested = () => ui.Post(_ => ExitThread(), null);
