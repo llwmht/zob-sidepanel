@@ -1,14 +1,29 @@
-// PC now playing: what the media panel of the selected computer shows, with controls and volume.
-// Same layout as the Spotify widget; data comes from the app (`pc.state`, `pc.action`, `pc.cover`).
-import { fitText } from '../fit.js';
-import { icon } from '../../shared/icons.js';
-import { formatMs, progressNow } from '../spotify/format.js';
+// PC Now Playing in one of 13 styles (styles.js): what the media panel of the selected computer shows, with controls
+// and volume. Data comes from the app (`pc.state`, `pc.action`, `pc.cover`, docs/bridge.md), turned into the Spotify
+// state the styles draw (asSpotify). Same render path as the Spotify widget, copied rather than shared so Spotify's
+// behaviour does not move. The editor's thumbnails (ctx.mini) draw the sample bridge's answers once: no polling, no
+// taps, no animation.
+import { STYLES, STYLE_NAMES } from './styles.js';
+import { asSpotify, knobPercent, PC_VIEW } from './format.js';
+import { progressNow } from '../spotify/format.js';
+import { coverColours, GREY } from '../spotify/colours.js';
 import { pcView, pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
 
 const POLL_MS = 2000;
 const TICK_MS = 1000;
-const VOLUME_THROTTLE_MS = 200;
 const ERROR_MS = 5000;
+const VOLUME_MS = 200;
+const COLOUR_STYLES = ['ambient', 'bars', 'cassette', 'poster'];
+// The styles that draw time or progress: redrawn each second while playing.
+const TIMED = ['now', 'cover', 'ambient', 'vinyl', 'mini', 'bars', 'ring', 'cassette', 'poster', 'source', 'strip'];
+const MEDIA_ACTIONS = ['play', 'pause', 'next', 'previous'];
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+let mounted = 0; // gives each widget its own ids
+
+/** A tap's data-sp → the pc.action params, or null for what the PC cannot do (seek, shuffle…) and the drags. */
+export function actionFor(sp) {
+  return MEDIA_ACTIONS.includes(sp) ? { type: 'media', action: sp } : null;
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -17,149 +32,192 @@ function el(tag, cls, text) {
   return e;
 }
 
-function button(cls, iconName, label) {
-  const b = el('button', 'sp-btn ' + cls);
-  b.innerHTML = icon(iconName);
-  b.type = 'button';
-  b.setAttribute('aria-label', label);
-  return b;
-}
-
 export function mount(cell, ctx) {
-  const root = el('div', 'w sp pm');
+  const style = STYLE_NAMES.includes(ctx.settings.style) ? ctx.settings.style : 'now';
+  const root = el('div', 'w sp');
+  const body = el('div', 'sp-body');
+  root.appendChild(body);
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075, 2.2);
+  const view = { ...PC_VIEW, colours: GREY, error: null, animMs: 0, reduceMotion: !!ctx.mini, idPrefix: 'pm' + mounted++ + '-' };
 
-  const top = el('div', 'sp-top');
-  const cover = el('img', 'sp-cover');
-  cover.alt = '';
-  const info = el('div', 'sp-info');
-  const title = el('div', 'sp-title');
-  const artists = el('div', 'sp-artists w-muted');
-  const app = el('div', 'pm-app w-muted');
-  const bar = el('div', 'sp-bar');
-  const fill = el('div', 'sp-fill');
-  bar.appendChild(fill);
-  const times = el('div', 'sp-times w-muted');
-  const note = el('div', 'sp-note w-muted');
-  info.append(title, artists, app, bar, times, note);
-  top.append(cover, info);
-
-  const controls = el('div', 'sp-controls');
-  const prev = button('sp-prev', 'previous', 'Previous');
-  const playPause = button('sp-play', 'play', 'Play');
-  const next = button('sp-next', 'next', 'Next');
-  const volume = el('input', 'sp-volume');
-  volume.type = 'range';
-  volume.min = '0';
-  volume.max = '100';
-  volume.setAttribute('aria-label', 'Volume');
-  controls.append(prev, playPause, next, volume);
-  root.append(top, controls);
-
-  let state = null;
-  let media = null;
+  let state = null; // the last pc.state answer
   let fetchedAt = 0;
-  let draggingVolume = false;
-  let lastVolumeSent = 0;
-  let flashTimer = null;
-  let coverVersion = null; // the version `cover` shows or is loading
-  let stop = () => {};
-  let timer = 0;
+  let coverVersion = null; // the version coverUrl shows or is loading
+  let coverUrl = null;
+  let dead = false;
+  let pressed = false; // a finger is down: a redraw now would swallow its tap
+  let pending = false;
+  let drag = null; // the volume slider or knob being dragged: {knob, r: its rect, sentAt}
+  let dragVol = null;
+  let flashTimer = 0;
+  let stop = () => {}; // pollWhileActive's, once started
 
-  const showError = (text) => {
-    note.textContent = text;
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { note.textContent = ''; }, ERROR_MS);
+  const media = () => (pcView(state).kind === 'ok' && state.media) || null;
+
+  const draw = () => {
+    const now = Date.now();
+    view.animMs = now;
+    let s = asSpotify(state, coverUrl);
+    if (s && s.track) s = { ...s, progressMs: progressNow(s, fetchedAt, now) };
+    if (s && s.device && dragVol !== null) s = { ...s, device: { ...s.device, volumePercent: dragVol } };
+    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    const { html, charts } = STYLES[style](s, box, view);
+    body.innerHTML = html;
+    // Measure every chart before writing any, so the layout is computed once.
+    const sized = [...body.querySelectorAll('.mk-chart')].map((d) => [d, d.clientWidth, d.clientHeight]);
+    for (const [d, w, h] of sized) {
+      if (w && h) d.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${charts[d.dataset.c](w, h)}</svg>`;
+    }
   };
+  const render = () => {
+    if (dead) return;
+    if (pressed && !drag) { pending = true; return; }
+    pending = false;
+    draw();
+  };
+  let frame = 0;
+  const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); }); };
+  const ro = new ResizeObserver(redraw);
+  ro.observe(cell);
 
+  const flash = (text) => {
+    if (dead) return;
+    view.error = text || 'PC unavailable';
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { view.error = null; render(); }, ERROR_MS);
+    render();
+  };
+  const message = (e) => (e && e.message) || String(e);
+
+  // The cover once per coverVersion; an answer for an older track is dropped. Its colours for the colour styles.
   const loadCover = async (v) => {
     coverVersion = v;
-    cover.hidden = true;
+    coverUrl = null;
+    view.colours = GREY;
     if (!v) return;
     try {
       const url = await ctx.bridge.call('pc.cover', { v });
-      if (coverVersion !== v) return; // a newer track arrived meanwhile
-      if (url) { cover.src = url; cover.hidden = false; }
+      if (dead || coverVersion !== v || !url) return;
+      coverUrl = url;
+      render();
+      if (COLOUR_STYLES.includes(style)) {
+        coverColours(url).then((c) => { if (!dead && coverVersion === v) { view.colours = c; render(); } });
+      }
     } catch (e) { /* no cover is fine */ }
   };
 
-  const updateProgress = () => {
-    if (!media) return;
-    // The Spotify helper's shape: position, duration and whether it moves.
-    const p = progressNow({ track: { durationMs: media.durationMs }, progressMs: media.positionMs, playing: media.playing }, fetchedAt, Date.now());
-    fill.style.width = (media.durationMs ? (p / media.durationMs) * 100 : 0) + '%';
-    times.textContent = formatMs(p) + (media.durationMs ? ' / ' + formatMs(media.durationMs) : '');
-  };
-
-  const render = () => {
-    const v = pcView(state);
-    media = v.kind === 'ok' ? state.media : null;
-    const m = media;
-    title.textContent = m ? m.title : v.kind === 'ok' ? 'Nothing playing on ' + (state.name || 'the PC') : v.message;
-    title.classList.toggle('sp-message', !m);
-    artists.textContent = m ? [m.artist, m.album].filter(Boolean).join(' · ') : '';
-    app.textContent = m ? m.app || '' : '';
-    bar.hidden = !m;
-    times.hidden = !m;
-    const cv = m ? m.coverVersion || null : null;
-    if (cv !== coverVersion) loadCover(cv);
-    controls.hidden = !m;
-    prev.disabled = !(m && m.canPrevious);
-    next.disabled = !(m && m.canNext);
-    const playing = !!(m && m.playing);
-    playPause.innerHTML = icon(playing ? 'pause' : 'play');
-    playPause.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    volume.hidden = !(m && typeof m.volume === 'number');
-    if (!volume.hidden && !draggingVolume) volume.value = String(m.volume);
-    updateProgress();
-  };
-
-  const act = async (params) => {
+  const poll = async () => {
+    if (dead) return;
     try {
-      const r = await ctx.bridge.call('pc.action', params);
-      if (r && r.ok === false) showError(r.error || 'Failed');
-    } catch (e) {
-      showError(e && e.message ? e.message : String(e));
-    }
-    stop.now();
-  };
-
-  prev.addEventListener('click', () => act({ type: 'media', action: 'previous' }));
-  next.addEventListener('click', () => act({ type: 'media', action: 'next' }));
-  playPause.addEventListener('click', () => act({ type: 'media', action: media && media.playing ? 'pause' : 'play' }));
-  volume.addEventListener('pointerdown', () => { draggingVolume = true; });
-  for (const t of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) volume.addEventListener(t, () => { draggingVolume = false; });
-  volume.addEventListener('input', () => {
-    if (Date.now() - lastVolumeSent < VOLUME_THROTTLE_MS) return;
-    lastVolumeSent = Date.now();
-    ctx.bridge.call('pc.action', { type: 'volume', percent: Number(volume.value) }).catch(() => {});
-  });
-  volume.addEventListener('change', () => {
-    draggingVolume = false;
-    lastVolumeSent = Date.now();
-    act({ type: 'volume', percent: Number(volume.value) });
-  });
-
-  stop = pollWhileActive(ctx, POLL_MS, async () => {
-    try {
-      state = await ctx.bridge.call('pc.state');
+      const s = await ctx.bridge.call('pc.state');
+      if (dead) return;
+      state = s;
       fetchedAt = Date.now();
+      const m = media(), cv = (m && m.coverVersion) || null;
+      if (cv !== coverVersion) loadCover(cv);
       render();
     } catch (e) {
+      if (dead) return;
       if (isBridgeUnavailable(e)) {
-        // Editor preview in a desktop browser: no app, so a placeholder.
+        // A desktop browser: no app, so a placeholder.
+        dead = true;
         stop();
-        clearInterval(timer);
-        root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'PC Now Playing shows on the tablet'));
+        root.replaceChildren(el('div', 'sp-caption w-muted', 'PC Now Playing shows on the tablet'));
         return;
       }
       state = { online: false, error: 'PC unavailable' };
       render();
     }
-  });
-  timer = setInterval(() => { if (ctx.active()) updateProgress(); }, TICK_MS);
+  };
+
+  if (ctx.mini) {
+    poll();
+    return () => { dead = true; cancelAnimationFrame(frame); ro.disconnect(); };
+  }
+
+  // A failed action shows for 5 s; the PC is asked again at once after any action.
+  const send = (params) => ctx.bridge.call('pc.action', params).then(
+    (r) => { if (r && r.ok === false) flash(r.error || 'Failed'); },
+    (e) => flash(message(e)),
+  );
+  const act = async (params) => {
+    await send(params);
+    if (!dead) stop.now();
+  };
+
+  const onClick = (e) => {
+    const t = e.target.closest('[data-sp]');
+    const params = t && !dead && state ? actionFor(t.dataset.sp) : null;
+    if (params) act(params);
+  };
+
+  // Volume: the body keeps the pointer (the slider or knob is redrawn while it moves); sent at most every 200 ms, and
+  // on release. The slider takes the pointer's x across its track, the knob the pointer's angle round its centre.
+  const onMove = (e) => {
+    if (!drag) return;
+    const r = drag.r;
+    dragVol = drag.knob
+      ? knobPercent(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2))
+      : Math.round(clamp01((e.clientX - r.left) / r.width) * 100);
+    redraw();
+    if (Date.now() - drag.sentAt >= VOLUME_MS) {
+      drag.sentAt = Date.now();
+      send({ type: 'volume', percent: dragVol });
+    }
+  };
+  const onDown = (e) => {
+    pressed = true;
+    const t = e.target.closest('[data-sp="volume"], [data-sp="knob"]'), m = media();
+    if (!t || !m || typeof m.volume !== 'number') return;
+    const knob = t.dataset.sp === 'knob';
+    drag = { knob, r: (knob ? t : t.firstElementChild || t).getBoundingClientRect(), sentAt: 0 };
+    body.setPointerCapture(e.pointerId);
+    onMove(e);
+  };
+  const onUp = () => {
+    pressed = false;
+    if (drag) {
+      const percent = dragVol;
+      drag = null;
+      dragVol = null;
+      const m = media();
+      if (m) state = { ...state, media: { ...m, volume: percent } };
+      act({ type: 'volume', percent });
+    }
+    if (pending) setTimeout(render); // after the click this release makes
+  };
+  body.addEventListener('click', onClick);
+  body.addEventListener('pointerdown', onDown);
+  body.addEventListener('pointermove', onMove);
+  addEventListener('pointerup', onUp, true); // capture: nothing can stop it before the widget hears it
+  addEventListener('pointercancel', onUp, true);
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  view.reduceMotion = motion.matches;
+  const onMotion = () => { view.reduceMotion = motion.matches; render(); };
+  motion.addEventListener('change', onMotion);
+
+  // The PC is asked every 2 s while the page is shown; between answers the progress moves each second. A hidden page
+  // pauses the animations.
+  const tick = () => {
+    if (dead) return;
+    const on = ctx.active(), m = media();
+    root.classList.toggle('sp-paused', !on);
+    if (on && m && m.playing && TIMED.includes(style)) render();
+  };
   render();
-  return () => { stop(); clearInterval(timer); clearTimeout(flashTimer); unfit(); };
+  tick();
+  stop = pollWhileActive(ctx, POLL_MS, poll);
+  const timer = setInterval(tick, TICK_MS);
+  return () => {
+    dead = true;
+    stop();
+    clearInterval(timer);
+    clearTimeout(flashTimer);
+    cancelAnimationFrame(frame);
+    ro.disconnect();
+    removeEventListener('pointerup', onUp, true);
+    removeEventListener('pointercancel', onUp, true);
+    motion.removeEventListener('change', onMotion);
+  };
 }
