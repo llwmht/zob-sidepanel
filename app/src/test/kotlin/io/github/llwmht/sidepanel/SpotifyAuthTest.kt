@@ -260,6 +260,14 @@ class SpotifyAuthTest {
         assertFalse(f.auth.hasScope("user-library-read"))
     }
 
+    @Test fun newSignInWithoutScopeForgetsTheOldGrant() {
+        f.connect()
+        assertTrue(f.auth.hasScope("user-library-read"))
+        f.connect(scope = null)
+        assertFalse(f.auth.hasScope("user-library-read"))
+        assertNull(f.store.get("spotify_scope"))
+    }
+
     @Test fun disconnectForgetsEverything() {
         f.connect()
         f.auth.disconnect()

@@ -18,7 +18,7 @@ queue, recently played tracks, shuffle and repeat, liking the current track, and
 - The app (`SpotifyPlayer`) adds what the styles need: shuffle and repeat state and toggles, the queue, recently
   played tracks, playing a given track, and whether the current track is liked, with a like/unlike call.
 - Every control the prototype draws works: play/pause, previous, next, seek (where a progress bar is drawn and is at
-  least 3vmin tall to touch), shuffle, repeat, like, volume (Controls), device switch (Devices, Now's device line),
+  least 3vmin tall to touch), shuffle, repeat, like, volume (Controls), device switch (Devices; Now's device line is a label),
   tapping a Recent track to play it.
 
 **Non-goals**
