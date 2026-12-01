@@ -16,6 +16,14 @@ export function createRotation({ pages, enabled, pauseAfterTouch, now }) {
     current: () => index,
     next: () => go(index + 1),
     prev: () => go(index - 1),
+    /** The page automatic rotation will show within `leadMs`, or null (disabled, a touch pause, not due yet). */
+    upcoming(leadMs) {
+      if (!enabled || count < 2) return null;
+      const t = now();
+      if (pausedUntil !== null && t < pausedUntil) return null;
+      const endsAt = (pausedUntil ?? pageStart) + pages[index] * 1000;
+      return endsAt - t <= leadMs ? (index + 1) % count : null;
+    },
     touch() {
       pausedUntil = now() + pauseAfterTouch * 1000;
     },

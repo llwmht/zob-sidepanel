@@ -129,8 +129,11 @@ export function mount(cell, ctx) {
   message('Loading…');
   tick();
   const timer = setInterval(tick, CHECK_MS);
+  // Before the page shows: the data only, the Ticker and Spotlight start when it can be seen.
+  const offWarm = ctx.onWarm?.(() => { if (Date.now() - fetchedAt >= REFRESH_MS) refresh(); });
   return () => {
     dead = true;
+    offWarm?.();
     clearInterval(timer);
     clearTimeout(chipErrorTimer);
     cancelAnimationFrame(frame);

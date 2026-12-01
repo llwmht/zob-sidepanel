@@ -8,13 +8,17 @@ export function pcView(state) {
   return { kind: 'ok' };
 }
 
-/** Calls `fn` now and every `ms` while `ctx.active()`; never starts a call while one runs. Returns stop(); stop.now() runs one more call under the same rule. */
+/**
+ * Calls `fn` now and every `ms` while `ctx.active()`, and once when the panel warms the page up before showing it;
+ * never starts a call while one runs. Returns stop(); stop.now() runs one more call under the same rule.
+ */
 export function pollWhileActive(ctx, ms, fn) {
   const run = serialized(fn);
   const tick = () => { if (ctx.active()) run(); };
   tick();
   const timer = setInterval(tick, ms);
-  const stop = () => clearInterval(timer);
+  const offWarm = ctx.onWarm?.(run);
+  const stop = () => { clearInterval(timer); offWarm?.(); };
   stop.now = run; // an extra, never-overlapping call (e.g. a refresh after a tap)
   return stop;
 }

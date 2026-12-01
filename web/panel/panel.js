@@ -8,6 +8,7 @@ import { createGlassLayer } from '../shared/glass-layer.js';
 
 const BANNER_MS = 30000;
 const SWIPE_PX = 60;
+const WARM_MS = 5000; // how long before automatic rotation shows a page its widgets fetch their data
 
 function showBanner(text) {
   const b = document.getElementById('banner');
@@ -32,6 +33,14 @@ async function loadLayout() {
 let currentIndex = 0;
 let dimmed = null;
 let glassLayer = null;
+// Per page: callbacks widgets registered with ctx.onWarm(fn), called when the page is about to be shown.
+const warmers = [];
+
+/** Lets the widgets of page `i` fetch once before it shows. Not at night or with the screen off: nothing will be seen. */
+function warm(i) {
+  if (dimmed || document.visibilityState !== 'visible') return;
+  for (const fn of warmers[i] || []) { try { fn(); } catch (e) { /* one widget must not stop the others */ } }
+}
 
 /** The uploaded wallpaper, or null when there is none (404): the look then falls back to a generated one. */
 function loadWallpaperImage() {
@@ -56,11 +65,13 @@ function render(layout) {
   return layout.pages.map((page, pageIndex) => {
     const el = document.createElement('section');
     el.className = 'page';
+    warmers[pageIndex] = new Set();
     const makeCtx = (w) => ({
       settings: w.settings,
       fetch: (url, opts) => fetch(url, opts),
       bridge,
       active: () => pageIndex === currentIndex && !dimmed && document.visibilityState === 'visible',
+      onWarm: (fn) => { warmers[pageIndex].add(fn); return () => warmers[pageIndex].delete(fn); },
     });
     renderPage(el, page, makeCtx);
     root.appendChild(el);
@@ -73,6 +84,7 @@ function show(pageEls, index) {
   pageEls.forEach((el, i) => el.classList.toggle('current', i === index));
   Array.from(document.querySelectorAll('#dots i')).forEach((d, i) => d.classList.toggle('on', i === index));
   redrawGlass();
+  return index;
 }
 
 function wireSwipes(rotation, pageEls) {
@@ -84,8 +96,11 @@ function wireSwipes(rotation, pageEls) {
       const dx = e.clientX - startX;
       startX = null;
       if (Math.abs(dx) < SWIPE_PX) return;
-      show(pageEls, dx < 0 ? rotation.next() : rotation.prev());
+      const i = show(pageEls, dx < 0 ? rotation.next() : rotation.prev());
       rotation.touch();
+      // The page now shown fetches at once, and its neighbours, which a next swipe would show.
+      const n = pageEls.length;
+      new Set([i, (i + 1) % n, (i + n - 1) % n]).forEach(warm);
     });
   }
 }
@@ -112,7 +127,13 @@ async function start() {
   // Sent by the app for every touch, including touches inside framed pages that the panel cannot see.
   window.addEventListener('sidepanel:touch', () => rotation.touch());
   wireSwipes(rotation, pageEls);
-  setInterval(() => { if (rotation.tick()) show(pageEls, rotation.current()); }, 1000);
+  let warmed = null; // the page last warmed up, so each upcoming page fetches once per arrival
+  setInterval(() => {
+    if (rotation.tick()) show(pageEls, rotation.current());
+    const next = rotation.upcoming(WARM_MS);
+    if (next !== warmed && next !== null) warm(next);
+    warmed = next;
+  }, 1000);
   wireNight(layout.settings.night);
   if (layout.settings.burnInGuard) wireBurnInGuard();
 }

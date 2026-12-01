@@ -90,13 +90,15 @@ export function mount(cell, ctx) {
   };
 
   // One timer, only while the page is shown: re-renders each minute so "now" and the countdowns move, and fetches when due.
-  const tick = () => {
-    if (!ctx.active()) return;
+  // Also once before the page shows, so it arrives up to date.
+  const catchUp = () => {
     if (Date.now() - renderedAt >= TICK_MS) render();
     if (!busy && Date.now() - fetchedAt >= wait) refresh();
   };
+  const tick = () => { if (ctx.active()) catchUp(); };
   message('Loading…');
   tick();
   const timer = setInterval(tick, CHECK_MS);
-  return () => { stop(); clearInterval(timer); };
+  const offWarm = ctx.onWarm?.(catchUp);
+  return () => { stop(); offWarm?.(); clearInterval(timer); };
 }
