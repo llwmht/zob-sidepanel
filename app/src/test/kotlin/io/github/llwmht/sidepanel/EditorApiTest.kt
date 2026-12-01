@@ -20,9 +20,11 @@ class EditorApiTest {
     }
     private val pairing = Pairing({ n -> ByteArray(n).also { Random(1).nextBytes(it) } }, tokens)
     private var reloads = 0
+    private val searched = mutableListOf<String>()
     private val store by lazy { LayoutStore(tmp.root) }
     private val api by lazy {
-        EditorApi(store, pairing, catalog = { """[{"type":"clock"}]""" }, device = { """{"width":800,"height":1280}""" }, reloadPanel = { reloads++ })
+        EditorApi(store, pairing, catalog = { """[{"type":"clock"}]""" }, device = { """{"width":800,"height":1280}""" }, reloadPanel = { reloads++ },
+            symbols = { q -> if (q == "down") throw java.io.IOException("offline") else searched.add(q).let { """[{"symbol":"MC.PA"}]""" } })
     }
     private val good = """{"schema":1,"pages":[]}"""
 
@@ -82,5 +84,31 @@ class EditorApiTest {
         assertEquals(800, JSONObject(api.handle("GET", "/api/device", null).json!!).getInt("width"))
         assertEquals(404, api.handle("GET", "/api/nope", null).status)
         assertEquals(405, api.handle("DELETE", "/api/layout", null).status)
+    }
+
+    @Test fun symbolSearchPassesTrimmedQuery() {
+        val r = api.handle("POST", "/api/symbols", """{"q":"  lvmh "}""")
+        assertEquals(200, r.status)
+        assertEquals("""[{"symbol":"MC.PA"}]""", r.json)
+        assertEquals(listOf("lvmh"), searched)
+    }
+
+    @Test fun symbolSearchRejectsBadQueries() {
+        for (bad in listOf("""{"q":"   "}""", """{"q":""}""", """{"q":"${"x".repeat(41)}"}""", """{"x":1}""", "{{", "", null)) {
+            assertEquals(bad, 400, api.handle("POST", "/api/symbols", bad).status)
+        }
+        assertEquals(200, api.handle("POST", "/api/symbols", """{"q":"${"x".repeat(40)}"}""").status)
+        assertEquals(1, searched.size)
+    }
+
+    @Test fun symbolSearchUpstreamFailureIs502() {
+        val r = api.handle("POST", "/api/symbols", """{"q":"down"}""")
+        assertEquals(502, r.status)
+        assertEquals("Symbol search unavailable", JSONObject(r.json!!).getString("error"))
+    }
+
+    @Test fun symbolSearchIsPostOnly() {
+        assertEquals(405, api.handle("GET", "/api/symbols", null).status)
+        assertTrue(searched.isEmpty())
     }
 }

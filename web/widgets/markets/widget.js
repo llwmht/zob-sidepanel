@@ -1,12 +1,11 @@
 // Watchlist in one of 8 styles (styles.js) over a chosen period. Quotes come from the app
 // (`markets.quotes`, docs/bridge.md); the widget only refreshes while it is on screen.
-import { groupResults, parseSymbols } from './format.js';
+import { groupResults, parseSymbols, MAX_SYMBOLS } from './format.js';
 import { STYLES, STYLE_NAMES } from './styles.js';
 
 const REFRESH_MS = 60000;
 const CHECK_MS = 5000;
 const CHIP_ERROR_MS = 3000;
-const MAX_SYMBOLS = 20;
 const PERIODS = ['1d', '5d', '1mo', '1y'];
 let mounted = 0; // gives each widget its own gradient ids
 

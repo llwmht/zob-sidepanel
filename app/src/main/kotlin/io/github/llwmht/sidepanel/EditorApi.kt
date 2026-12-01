@@ -11,7 +11,7 @@ data class ApiResponse(val status: Int, val json: String? = null, val setCookie:
 
 /**
  * The editor's API: pairing, layout read/save, live preview (an unsaved draft the panel shows until it is
- * saved or discarded), widget catalogue and screen size. The panel fully validates layouts when loading;
+ * saved or discarded), widget catalogue, screen size and Markets symbol search. The panel fully validates layouts when loading;
  * here only "a JSON object with schema 1" is checked so nothing unreadable is ever stored.
  */
 class EditorApi(
@@ -20,6 +20,7 @@ class EditorApi(
     private val catalog: () -> String,
     private val device: () -> String,
     private val reloadPanel: () -> Unit,
+    private val symbols: (String) -> String,
 ) : Api {
     @Volatile var draft: String? = null
         private set
@@ -47,6 +48,7 @@ class EditorApi(
         }
         "/api/widgets" -> if (method == "GET") ApiResponse(200, catalog()) else notAllowed()
         "/api/device" -> if (method == "GET") ApiResponse(200, device()) else notAllowed()
+        "/api/symbols" -> if (method == "POST") searchSymbols(body) else notAllowed()
         else -> error(404, "unknown API route")
     }
 
@@ -54,6 +56,16 @@ class EditorApi(
         val code = try { JSONObject(body ?: "").getString("code") } catch (e: Exception) { return error(400, "expected {\"code\": \"123456\"}") }
         val token = pairing.tryPair(code) ?: return error(401, "wrong or expired code")
         return ApiResponse(200, "{}", "${AccessPolicy.COOKIE}=$token; Path=/; HttpOnly; SameSite=Strict")
+    }
+
+    private fun searchSymbols(body: String?): ApiResponse {
+        val q = try { JSONObject(body ?: "").getString("q").trim() } catch (e: Exception) { "" }
+        if (q.length !in 1..40) return error(400, "expected {\"q\": \"1 to 40 characters\"}")
+        return try {
+            ApiResponse(200, symbols(q))
+        } catch (e: Exception) {
+            error(502, "Symbol search unavailable")
+        }
     }
 
     private fun withValidLayout(body: String?, action: (String) -> Unit): ApiResponse {
