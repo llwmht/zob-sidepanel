@@ -133,3 +133,12 @@ test('asSpotify maps the PC media to the Spotify state', () => {
   assert.equal(paused.canNext, false);
   assert.deepEqual(PC_VIEW, { accent: '#64d2ff', seek: false, idleControls: false });
 });
+
+test('Volume keeps its number on small knobs, and Source shows the cover from 4x4', () => {
+  for (const [gw, gh] of [[6, 2], [9, 2], [3, 2]]) {
+    const s = asSpotify(...CASES.playing); s.device = { ...s.device, supportsVolume: true, volumePercent: 28 };
+    assert.match(STYLES.volume(s, boxFor(gw, gh), VIEW).html, />28[<%]/, `volume ${gw}x${gh}`);
+  }
+  assert.match(render('source', CASES.playing, 4, 4).html, /<img /);
+  assert.doesNotMatch(render('source', CASES.playing, 3, 4).html, /<img /);
+});
