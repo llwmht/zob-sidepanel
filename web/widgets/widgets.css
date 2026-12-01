@@ -57,7 +57,7 @@
 
 /* Weather: the styles (weather/styles.js) reuse .mk-row, .mk-fill, .mk-ell and .mk-chart */
 .wx { justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
-.wx b { font-weight: 600; } /* <b> would otherwise be bold (700), outside the 300-600 weights */
+.wx b:not(.w-big) { font-weight: 600; } /* <b> would otherwise be bold (700), outside the 300-600 weights */
 /* relative: Hero's sky is inset by minus the pane padding from here, so it covers the cell */
 .wx-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 
