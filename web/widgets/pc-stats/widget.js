@@ -45,7 +45,8 @@ export function mount(cell, ctx) {
     note.textContent = s ? cpuNote(s) : '';
     if (!s) return;
     view.name = last.name || '';
-    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    const r = body.getBoundingClientRect(); // floored: a rounded-up clientWidth can overflow by a sub-pixel
+    const box = { w: Math.floor(r.width), h: Math.floor(r.height), u: Math.min(innerWidth, innerHeight) / 100 };
     const { html, charts } = STYLES[style](s, box, view);
     body.innerHTML = html;
     // Measure every chart before writing any, so the layout is computed once.

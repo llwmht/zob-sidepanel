@@ -5,10 +5,10 @@
 const MIN = 60000;
 const iso = (ms) => new Date(ms).toISOString();
 
-/** A smooth deterministic series of n points around `base`. */
+/** A smooth deterministic series of n points around `base`: two slow waves, never below 0. */
 function series(n, base, swing, phase) {
   const out = [];
-  for (let i = 0; i < n; i++) out.push(Math.round((base + swing * Math.sin(i / 3 + phase) + swing * 0.4 * Math.sin(i * 1.7 + phase)) * 10) / 10);
+  for (let i = 0; i < n; i++) out.push(Math.max(0, Math.round((base + swing * Math.sin(i / 9 + phase) + swing * 0.3 * Math.sin(i / 4 + phase * 2)) * 10) / 10));
   return out;
 }
 

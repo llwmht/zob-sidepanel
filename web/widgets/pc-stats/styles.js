@@ -168,7 +168,7 @@ export const STYLES = {
     const legMin = (gw >= 6 ? 34 : 17) * u, gapPx = (gw >= 6 ? 4 : 2) * u; // room the numbers need beside the rings
     const size = Math.max(1, side ? Math.max(h * 0.55, Math.min(h, w * 0.52, w - legMin - gapPx)) : Math.min(w, h - (legRows ? 10.5 * u : 0)));
     const fs = side ? clamp(Math.min(h / u / 3 * 0.5, (w - size) / u * 0.12), 2.2, 4) : 2.6;
-    const leg = `<div style="display:flex;flex-direction:column;justify-content:center;gap:${side ? 1.2 : 0.4}vmin;min-width:0;flex:1">${M.map((m) => `<div class="mk-row" style="gap:1vmin">
+    const leg = `<div style="display:flex;flex-direction:column;justify-content:center;gap:${side ? 1.2 : 0.4}vmin;min-width:0;flex:${side ? 1 : 'none'}">${M.map((m) => `<div class="mk-row" style="gap:1vmin">
       <i style="width:1.2vmin;height:1.2vmin;border-radius:50%;background:${m.col};flex:none"></i><span class="w-muted" style="font-size:2vmin;font-weight:600">${w < 40 * u ? m.s : m.k}</span><span class="mk-fill"></span>
       <b class="${hot(m)}" style="font-size:${fs}vmin;font-weight:400">${pctOf(m)}</b>${side && gw >= 6 ? `<span class="w-tertiary ${hot(m)}" style="font-size:2vmin;width:9vmin;text-align:right">${valOf(m)}</span>` : ''}</div>`).join('')}</div>`;
     if (side) return { html: `<div class="mk-row" style="flex:1;gap:${gw >= 6 ? 4 : 2}vmin">${ringsSvg(M, size)}${leg}</div>`, charts: c.charts };
