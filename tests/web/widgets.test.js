@@ -20,11 +20,16 @@ for (const name of folders) {
     assert.ok(Number.isInteger(manifest.defaultSize.w) && Number.isInteger(manifest.defaultSize.h));
     assert.equal(typeof manifest.settings, 'object');
     for (const [key, s] of Object.entries(manifest.settings)) {
-      assert.ok(['boolean', 'string', 'number', 'choice'].includes(s.type), key + ' has a known type');
+      assert.ok(['boolean', 'string', 'number', 'choice', 'place'].includes(s.type), key + ' has a known type');
       if (s.type === 'choice') {
         assert.ok(Array.isArray(s.options) && s.options.length > 0, key + ' has options');
         assert.ok(s.options.every((o) => Array.isArray(o) && o.length === 2 && o.every((x) => typeof x === 'string')), key + ' options are [value, label]');
         assert.ok(s.options.some(([v]) => v === s.default), key + ' default is an option');
+      }
+      if (s.type === 'place') {
+        const f = s.fields || {};
+        for (const k of ['latitude', 'longitude']) assert.equal(manifest.settings[f[k]] && manifest.settings[f[k]].type, 'number', key + ' writes a number ' + k + ' setting');
+        if (f.label) assert.equal(manifest.settings[f.label] && manifest.settings[f.label].type, 'string', key + ' writes a string label setting');
       }
       assert.equal(typeof s.label, 'string', key + ' has a label');
     }

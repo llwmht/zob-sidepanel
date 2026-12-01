@@ -7,6 +7,7 @@
       "type": "choice", "label": "Style", "default": "now", "preview": true,
       "options": [["now", "Now"], ["hourly", "Hourly"], ["week", "Week"], ["rain", "Rain"], ["sun", "Sun"], ["details", "Details"], ["hero", "Hero"], ["compact", "Compact"], ["band", "Band"], ["heatmap", "Heatmap"], ["clock", "Clock"], ["wind", "Wind"], ["yesterday", "Yesterday"], ["air", "Air"]]
     },
+    "place": { "type": "place", "label": "Search a city", "fields": {"label": "label", "latitude": "latitude", "longitude": "longitude"} },
     "label": { "type": "string", "default": "", "label": "Place name" },
     "latitude": { "type": "number", "default": null, "label": "Latitude" },
     "longitude": { "type": "number", "default": null, "label": "Longitude" }

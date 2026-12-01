@@ -6,6 +6,7 @@ import { GLASS_PRESETS } from '../shared/look.js';
 import { WALLPAPER_NAMES, makeWallpaper } from '../shared/wallpapers.js';
 import { uploadWallpaper } from './wallpaper-upload.js';
 import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
+import { placeSearch, placeSettings } from './place-search.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -110,6 +111,16 @@ function widgetPanel(ed, root) {
         if (again) again.focus();
       });
       return row(spec.label, s);
+    }
+    if (spec.type === 'place') {
+      // Writes the location settings it names in one undo step, and redraws so their rows show the new values.
+      const f = spec.fields || {};
+      const now = w.settings[f.label] || (Number.isFinite(w.settings[f.latitude]) ? w.settings[f.latitude] + ', ' + w.settings[f.longitude] : '');
+      const s = placeSearch(now, (p) => ed.change(() => { Object.assign(target().settings, placeSettings(f, p)); }));
+      const r = row(spec.label, s.node);
+      s.input.id = s.node.id; // the label points at the text field, not its wrapper
+      s.node.removeAttribute('id');
+      return r;
     }
     if (spec.type === 'boolean') return row(spec.label, toggle(cur === true, set));
     const attrs = spec.type === 'number' ? { step: 'any' } : {};

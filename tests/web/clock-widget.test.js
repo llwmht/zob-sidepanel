@@ -7,7 +7,7 @@ import { boxFor } from '../../web/widgets/draw.js';
 
 test('clock defaults are the manifest defaults', async () => {
   const manifest = JSON.parse(await readFile(new URL('../../web/widgets/clock/manifest.json', import.meta.url), 'utf8'));
-  assert.deepEqual(DEFAULTS, Object.fromEntries(Object.entries(manifest.settings).map(([k, v]) => [k, v.default])));
+  assert.deepEqual(DEFAULTS, Object.fromEntries(Object.entries(manifest.settings).filter(([, v]) => v.type !== 'place').map(([k, v]) => [k, v.default])));
 });
 
 test('a clock saved with no settings gets the default cities and countdown', () => {
