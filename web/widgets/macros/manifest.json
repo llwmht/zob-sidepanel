@@ -1,6 +1,11 @@
 {
   "name": "Shortcuts",
-  "description": "Shortcut keys that run macros on your PC",
+  "description": "Shortcut keys that run macros on your PC, in 8 styles",
   "defaultSize": { "w": 4, "h": 3 },
-  "settings": {}
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "grid", "preview": true,
+      "options": [["grid", "Grid"], ["deck", "Deck"], ["keycaps", "Keycaps"], ["list", "List"], ["sections", "Sections"], ["mic", "Mic"], ["dock", "Dock"], ["pills", "Pills"]]
+    }
+  }
 }

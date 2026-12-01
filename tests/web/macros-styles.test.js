@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, kindOf, isHold, fitGrid, STYLES } from '../../web/widgets/macros/styles.js';
+import { readFile } from 'node:fs/promises';
+import { KINDS, kindOf, isHold, fitGrid, STYLES, STYLE_NAMES } from '../../web/widgets/macros/styles.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
 const SIZES = [[2, 1], [3, 1], [5, 1], [2, 2], [3, 2], [6, 2], [9, 2], [2, 3], [4, 3], [12, 3], [3, 4], [4, 4], [8, 4],
   [4, 5], [3, 6], [5, 7], [2, 8], [12, 8]];
-const FOUR = ['grid', 'deck', 'keycaps', 'list'];
+// Sections regroups the macros and Mic puts the mic first: the others keep the list order.
+const ORDERED = ['grid', 'deck', 'keycaps', 'list', 'dock', 'pills'];
 const VIEW = { idPrefix: 'm0-', note: null, pcName: 'BLADE-GODHEIM' };
 // One of each kind, an unknown kind, a confirm-only program, a power kind without confirm and a missing icon.
 const BASE = [
@@ -22,7 +24,8 @@ const STATES = [];
 for (const n of [1, 4, 12, 24]) STATES.push([`${n} on`, { macros: macros(n), mic: { muted: false } }], [`${n} muted`, { macros: macros(n), mic: { muted: true } }], [`${n} no mic`, { macros: macros(n) }]);
 
 const keys = (html) => [...html.matchAll(/data-mac="([^"]*)"/g)].map((x) => x[1]);
-const moreOf = (html) => { const x = html.match(/>\+(\d+)/); return x ? +x[1] : 0; };
+// The sum of every "+N" (Sections has one per group).
+const moreOf = (html) => [...html.matchAll(/>\+(\d+)/g)].reduce((a, x) => a + +x[1], 0);
 // Whether a "+N" text sits inside a [data-mac] element (a tag scanner: self-closing tags push nothing).
 const moreInKey = (html) => {
   const stack = [];
@@ -74,16 +77,17 @@ test('fitGrid: the largest tiles, fewer and a "+N" slot when they would be too s
   }
 });
 
-test('the four styles at every size and state: clean, every macro shown or counted, hold keys marked', () => {
-  for (const s of FOUR) for (const [gw, gh] of SIZES) for (const [what, state] of STATES) {
+test('every style at every size and state: clean, every macro shown or counted, hold keys marked', () => {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) for (const [what, state] of STATES) {
     const where = `${s} ${gw}x${gh} ${what}`, out = STYLES[s](state, boxFor(gw, gh), VIEW);
     assert.doesNotMatch(out.html, /NaN|undefined|null|Infinity/, where);
     assert.deepEqual(out.charts, [], where);
     const ids = keys(out.html);
     assert.ok(ids.length >= 1, where);
     assert.equal(ids.length + moreOf(out.html), state.macros.length, where);
-    assert.deepEqual(ids, state.macros.slice(0, ids.length).map((m) => m.id), where);
-    for (const m of state.macros.slice(0, ids.length)) {
+    assert.equal(new Set(ids).size, ids.length, where);
+    if (ORDERED.includes(s)) assert.deepEqual(ids, state.macros.slice(0, ids.length).map((m) => m.id), where);
+    for (const m of state.macros.filter((x) => ids.includes(x.id))) {
       const tag = out.html.match(new RegExp(`<[^>]*data-mac="${m.id}"[^>]*>`))[0];
       assert.equal(/ data-hold\b/.test(tag), isHold(m), `${where} ${m.id}`);
     }
@@ -93,7 +97,7 @@ test('the four styles at every size and state: clean, every macro shown or count
 });
 
 test('the muted mic shows in every style', () => {
-  for (const s of FOUR) for (const [gw, gh] of [[4, 4], [6, 2]]) {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of [[4, 4], [6, 2]]) {
     const ms = macros(4), on = STYLES[s]({ macros: ms, mic: { muted: false } }, boxFor(gw, gh), VIEW).html;
     assert.notEqual(on, STYLES[s]({ macros: ms, mic: { muted: true } }, boxFor(gw, gh), VIEW).html, `${s} ${gw}x${gh}`);
   }
@@ -101,7 +105,7 @@ test('the muted mic shows in every style', () => {
 
 test('ids, names and the PC name are escaped', () => {
   const bad = [{ id: 'a<"&', name: '<b>"&x', icon: 'lock', kind: 'lock', confirm: true }];
-  for (const s of FOUR) for (const [gw, gh] of SIZES) {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
     const { html } = STYLES[s]({ macros: bad, mic: { muted: false } }, boxFor(gw, gh), { ...VIEW, pcName: '<i>pc' });
     assert.match(html, /data-mac="a&lt;&quot;&amp;"/, `${s} ${gw}x${gh}`);
     assert.doesNotMatch(html, /<b>|<i>pc|"&x/, `${s} ${gw}x${gh}`);
@@ -121,7 +125,7 @@ test('List: the words, and "Hold" on hold macros', () => {
 });
 
 test('"+N" is never inside a key', () => {
-  for (const s of FOUR) for (const [gw, gh] of SIZES) for (const [what, state] of STATES) {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) for (const [what, state] of STATES) {
     assert.equal(moreInKey(STYLES[s](state, boxFor(gw, gh), VIEW).html), false, `${s} ${gw}x${gh} ${what}`);
   }
 });
@@ -139,4 +143,59 @@ test('List at 2x1 with a hold macro first shows its name and "+N" beside it', ()
   assert.deepEqual(keys(html), ['s']);
   assert.match(html, />S[^<]*<\/div>/);
   assert.equal(moreOf(html), 23);
+});
+
+test('STYLE_NAMES matches the manifest options, in order; default grid', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../web/widgets/macros/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(STYLE_NAMES, ['grid', 'deck', 'keycaps', 'list', 'sections', 'mic', 'dock', 'pills']);
+  assert.deepEqual(manifest.settings.style.options, [['grid', 'Grid'], ['deck', 'Deck'], ['keycaps', 'Keycaps'], ['list', 'List'], ['sections', 'Sections'], ['mic', 'Mic'], ['dock', 'Dock'], ['pills', 'Pills']]);
+  assert.equal(manifest.settings.style.default, 'grid');
+  assert.equal(manifest.settings.style.preview, true);
+  assert.equal(manifest.description, 'Shortcut keys that run macros on your PC, in 8 styles');
+});
+
+test('Mic without a mic macro looks like Grid', () => {
+  const st = { macros: macros(12).filter((m) => m.kind !== 'micToggle'), mic: { muted: true } };
+  for (const [gw, gh] of SIZES) {
+    const { html } = STYLES.mic(st, boxFor(gw, gh), VIEW);
+    assert.equal(html, STYLES.grid(st, boxFor(gw, gh), VIEW).html, `${gw}x${gh}`);
+    assert.doesNotMatch(html, /Mic on|Muted/, `${gw}x${gh}`);
+  }
+});
+
+test('Mic: the round mic key says "Mic on" or "Muted"', () => {
+  const ms = macros(6);
+  assert.match(STYLES.mic({ macros: ms, mic: { muted: false } }, boxFor(4, 4), VIEW).html, />Mic on</);
+  assert.match(STYLES.mic({ macros: ms, mic: { muted: true } }, boxFor(4, 4), VIEW).html, />Muted</);
+});
+
+test('the muted mic is red (#ff453a) in Mic, Grid and Deck', () => {
+  const ms = [macros(4)[3], ...macros(3)]; // the mic first so it shows at 2x1; no power macro, so the red is the mic's
+  for (const s of ['mic', 'grid', 'deck']) for (const [gw, gh] of [[4, 4], [6, 2], [2, 1]]) {
+    assert.match(STYLES[s]({ macros: ms, mic: { muted: true } }, boxFor(gw, gh), VIEW).html, /#ff453a/, `${s} ${gw}x${gh}`);
+    assert.doesNotMatch(STYLES[s]({ macros: ms, mic: { muted: false } }, boxFor(gw, gh), VIEW).html, /#ff453a/, `${s} ${gw}x${gh}`);
+  }
+});
+
+test('Sections: the groups in order, names when roomy, icon-only chips or "+N" when cramped', () => {
+  const st = { macros: macros(12), mic: { muted: false } };
+  const big = STYLES.sections(st, boxFor(12, 8), VIEW).html;
+  const at = ['Apps', 'Audio', 'System', 'Power'].map((g) => big.indexOf(`>${g}<`));
+  assert.ok(at.every((i, j) => i > 0 && (!j || i > at[j - 1])), JSON.stringify(at));
+  for (const m of st.macros) assert.match(big, new RegExp(`>${m.name}<`), m.name);
+  for (const [gw, gh] of [[3, 2], [4, 4]]) {
+    const { html } = STYLES.sections(st, boxFor(gw, gh), VIEW);
+    assert.doesNotMatch(html, />Projects</, `${gw}x${gh}`);
+  }
+});
+
+test('Dock: names when they fit, none when they would collide', () => {
+  const four = STYLES.dock({ macros: macros(4), mic: { muted: false } }, boxFor(12, 4), VIEW).html;
+  for (const m of macros(4)) assert.match(four, new RegExp(`>${m.name}<`), m.name);
+  assert.doesNotMatch(STYLES.dock({ macros: macros(12), mic: { muted: false } }, boxFor(4, 4), VIEW).html, />Screens off</);
+});
+
+test('Pills: a red dot on every hold macro shown', () => {
+  const ms = macros(12), { html } = STYLES.pills({ macros: ms, mic: { muted: false } }, boxFor(12, 8), VIEW);
+  assert.equal((html.match(/class="mk-dot"/g) || []).length, ms.filter(isHold).length);
 });
