@@ -9,6 +9,7 @@ test('isoWeek and dayOfYear at year ends', () => {
 test('sunTimes for Paris within 3 minutes; polar null', () => {
   const near = (m, hh, mm) => assert.ok(Math.abs(m - (hh * 60 + mm)) <= 3, `${m} vs ${hh}:${mm}`);
   const dec = sunTimes(new Date('2026-12-01T12:00:00+01:00'), 48.8566, 2.3522, 60); near(dec.rise, 8, 22); near(dec.set, 16, 56);
+  const jun = sunTimes(new Date('2026-06-21T12:00:00+02:00'), 48.8566, 2.3522, 120); near(jun.rise, 5, 47); near(jun.set, 21, 58);
   // Far from its meridian (Paris time at 150°E) the times wrap into 0–1440.
   const far = sunTimes(new Date('2026-12-01T12:00:00Z'), 48.8566, 150, 60); assert.ok(far.rise >= 0 && far.set < 1440);
   assert.equal(sunTimes(new Date('2026-06-21T12:00:00Z'), 78.2, 15.6), null);
@@ -43,4 +44,9 @@ test('progress fractions', () => {
   const p = progress(new Date(2026, 0, 1, 12, 0)); // Thu noon
   assert.equal(p.day, 0.5); assert.ok(Math.abs(p.week - 3.5 / 7) < 1e-9);
   assert.ok(Math.abs(p.month - 0.5 / 31) < 1e-9); assert.ok(Math.abs(p.year - 0.5 / 365) < 1e-9);
+});
+
+test('cityTime ignores accents', () => {
+  assert.equal(cityTime('sao paulo', new Date('2026-12-01T12:00:00Z')).name, 'São Paulo');
+  assert.equal(cityTime('SÃO PAULO ', new Date('2026-12-01T12:00:00Z')).name, 'São Paulo');
 });
