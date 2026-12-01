@@ -10,7 +10,10 @@ const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const nums = (a) => (Array.isArray(a) ? a.filter(num) : []); // histories may hold nulls (no reading)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r1 = (v) => Number(v.toFixed(1));
-const NEWER = '<div class="pcs-message w-muted">Needs a newer agent</div>';
+const msg = (t) => `<div class="pcs-message w-muted">${t}</div>`;
+const NEWER = msg('Needs a newer agent');
+// A current agent always sends history.netDown; a missing field then means no reading, not an old agent.
+const newAgent = (stats) => Array.isArray((stats.history || {}).netDown);
 
 // CPU, GPU and memory, each with its colour (red when hot), load %, temperature and histories.
 // No GPU or no reading: pct/temp null and empty histories, so each style draws "—" on an empty track.
@@ -35,8 +38,8 @@ const pctOf = (m) => (m.pct === null ? '—' : m.pct + '%');
 const usedOf = (m) => (num(m.used) ? r1(m.used) : '—');
 const valOf = (m) => (m.mem ? (num(m.used) ? formatGB(m.used) : '—') : deg(m));
 const sub = (m) => (m.mem ? `${usedOf(m)} of ${num(m.total) ? formatGB(m.total) : '—'}` : m.pct === null ? '—' : `${m.pct}% load`);
-// Drive sizes: "312 GB", and TB with one decimal from 1000 GB ("2.8 TB", "1 TB").
-const gb = (v) => (!num(v) ? '—' : Math.round(v) >= 1000 ? r1(v / 1000) + ' TB' : Math.round(v) + ' GB');
+// Drive sizes come in GiB, shown like Explorer: "312 GB", and TB (GiB / 1024) with one decimal from 1000 GB ("3.6 TB", "1 TB").
+const gb = (v) => (!num(v) ? '—' : Math.round(v) >= 1000 ? r1(v / 1024) + ' TB' : Math.round(v) + ' GB');
 
 // Cell size in grid units plus a chart registry; id() gives gradient ids unique within one render, and
 // view.idPrefix keeps them unique between widgets on the same page.
@@ -205,7 +208,7 @@ export const STYLES = {
   // One square per logical core, brighter the busier it is; total load, temperature and clock in the header.
   cores(stats, box, view) {
     const c = setup(box, 'cores', view), { gw, gh, w, h, u } = c, cpu = stats.cpu || {}, cores = cpu.cores;
-    if (!Array.isArray(cores) || !cores.length) return { html: NEWER, charts: c.charts };
+    if (!Array.isArray(cores) || !cores.length) return { html: newAgent(stats) ? msg('No core data') : NEWER, charts: c.charts };
     const n = cores.length, strip = gh <= 2 && gw >= 5, M = parts(stats, view);
     const headH = strip ? 0 : gh >= 2 ? 4.4 * u : 0, H = h - headH, side = strip ? Math.min(30 * u, w * 0.3) : 0, W = w - side;
     let best = null; // columns that keep the squares closest to square
@@ -232,8 +235,9 @@ export const STYLES = {
 
   // Download above the line, upload below, each on its own scale.
   network(stats, box, view) {
-    const c = setup(box, 'network', view), { gw, gh } = c, net = stats.net, hist = stats.history || {};
-    if (!net) return { html: NEWER, charts: c.charts };
+    const c = setup(box, 'network', view), { gw, gh } = c, hist = stats.history || {};
+    if (!stats.net && !newAgent(stats)) return { html: NEWER, charts: c.charts };
+    const net = stats.net || {}; // no rate yet (first sample after an idle gap): the figures read "—"
     const mb = (v) => (num(v) ? v.toFixed(1) : '—');
     const fig = (fs) => `<div style="display:flex;flex-direction:column;gap:.4vmin;flex:none"><div><span style="color:${COL.down};font-size:${fs * 0.6}vmin">↓</span> <b style="font-size:${fs}vmin;font-weight:300">${mb(net.down)}</b> <small class="w-muted" style="font-size:2vmin">MB/s</small></div>
       <div><span style="color:${COL.up};font-size:${fs * 0.6}vmin">↑</span> <b style="font-size:${fs * 0.7}vmin;font-weight:300">${mb(net.up)}</b> <small class="w-muted" style="font-size:2vmin">MB/s</small></div></div>`;
@@ -258,8 +262,8 @@ export const STYLES = {
   // A bar per drive for the space used, the free space in words, size and activity when roomy.
   disks(stats, box, view) {
     const c = setup(box, 'disks', view), { gw, gh, h, u } = c, disks = stats.disks;
-    if (!Array.isArray(disks)) return { html: NEWER, charts: c.charts };
-    if (!disks.length) return { html: '<div class="pcs-message w-muted">No drives</div>', charts: c.charts };
+    if (!Array.isArray(disks)) return { html: newAgent(stats) ? msg('No disk data') : NEWER, charts: c.charts };
+    if (!disks.length) return { html: msg('No drives'), charts: c.charts };
     const strip = gh <= 2 && gw >= 5;
     const row = (d, o) => {
       const size = num(d.sizeGB) ? d.sizeGB : 0, used = num(d.usedGB) ? d.usedGB : 0, f = size > 0 ? clamp(used / size, 0, 1) : 0;
@@ -272,9 +276,16 @@ export const STYLES = {
         <div style="height:${o.barH}vmin;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i style="display:block;height:100%;width:${(f * 100).toFixed(1)}%;border-radius:99px;background:linear-gradient(90deg,${col}88,${col})"></i></div>
         ${o.act ? `<div class="mk-row"><span class="w-tertiary" style="font-size:2vmin">${gb(used)} of ${gb(size)}</span><span class="mk-fill"></span><span class="w-tertiary" style="font-size:2vmin">${act}</span></div>` : ''}</div>`;
     };
-    if (strip) return { html: `<div class="pcs-strip">${disks.slice(0, Math.max(1, Math.floor(gw / 3))).map((d) => `<div class="pcs-col" style="justify-content:center">${row(d, { fs: 2.6, barH: 1.4 })}</div>`).join('')}</div>`, charts: c.charts };
-    const head = gh >= 3 ? 4.2 * u : 0, per = Math.max(1, Math.min(disks.length, Math.floor((h - head) / ((gw >= 4 ? 9 : 6) * u))));
-    return { html: `${head ? '<div class="w-title" style="margin-bottom:.6vmin">Disks</div>' : ''}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around;min-height:0">${disks.slice(0, per).map((d) => row(d, { fs: 2.6, barH: gw >= 4 ? 1.6 : 1.2, name: gw >= 4, act: gw >= 4 && (h - head) / per > 8.5 * u })).join('')}</div>`, charts: c.charts };
+    // Drives that do not fit are counted, not hidden silently.
+    const more = (k) => `<span class="w-tertiary" style="font-size:2vmin;font-weight:600;white-space:nowrap">+${disks.length - k} more</span>`;
+    if (strip) {
+      const k = Math.min(disks.length, Math.max(1, Math.floor(gw / 3)));
+      return { html: `<div class="pcs-strip">${disks.slice(0, k).map((d) => `<div class="pcs-col" style="justify-content:center">${row(d, { fs: 2.6, barH: 1.4 })}</div>`).join('')}${k < disks.length ? `<div class="pcs-col" style="flex:none;justify-content:center">${more(k)}</div>` : ''}</div>`, charts: c.charts };
+    }
+    const head = gh >= 3 ? 4.2 * u : 0, fit = (room) => Math.max(1, Math.min(disks.length, Math.floor(room / ((gw >= 4 ? 9 : 6) * u))));
+    let per = fit(h - head);
+    if (per < disks.length) per = fit(h - head - 3 * u); // room for the "+N more" line
+    return { html: `${head ? '<div class="w-title" style="margin-bottom:.6vmin">Disks</div>' : ''}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-around;min-height:0">${disks.slice(0, per).map((d) => row(d, { fs: 2.6, barH: gw >= 4 ? 1.6 : 1.2, name: gw >= 4, act: gw >= 4 && (h - head) / per > 8.5 * u })).join('')}</div>${per < disks.length ? more(per) : ''}`, charts: c.charts };
   },
 };
 

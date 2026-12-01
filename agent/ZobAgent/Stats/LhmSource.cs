@@ -104,6 +104,15 @@ public sealed class LhmSource : IStatsSource, IDisposable
         return net.Sample(nics);
     }
 
+    /// <summary>True when a storage device name holds the volume label as a whole word (any case). Labels under
+    /// 4 characters never match: "OS" or "C" would attach another disk's activity.</summary>
+    public static bool LabelMatches(string deviceName, string? label)
+    {
+        label = label?.Trim();
+        return label is { Length: >= 4 }
+            && Regex.IsMatch(deviceName, $@"(?<!\w){Regex.Escape(label)}(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
     /// <summary>Drive space read at most once a minute; activity from the LHM storage Throughput sensors.</summary>
     IReadOnlyList<DiskReading>? DisksWithRates()
     {
@@ -114,11 +123,11 @@ public sealed class LhmSource : IStatsSource, IDisposable
             disksAt = DateTime.UtcNow;
         }
         var storage = pc.Hardware.Where(h => h.HardwareType == HardwareType.Storage).ToList();
-        // shortcut: a drive gets a rate only when a storage device's name contains its volume label; map by
+        // shortcut: a drive gets a rate only when a storage device's name contains its volume label as a word; map by
         // physical disk (WMI partition-to-disk) if the tablet shows too many drives without activity.
         return disks?.Select(d =>
         {
-            var h = d.Label == null ? null : storage.FirstOrDefault(s => s.Name.Contains(d.Label, StringComparison.OrdinalIgnoreCase));
+            var h = storage.FirstOrDefault(s => LabelMatches(s.Name, d.Label));
             if (h == null) return d;
             var read = SafeVal(h, SensorType.Throughput, "Read Rate");
             var write = SafeVal(h, SensorType.Throughput, "Write Rate");

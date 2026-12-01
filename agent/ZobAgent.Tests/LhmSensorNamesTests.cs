@@ -37,4 +37,15 @@ public class LhmSensorNamesTests
         Assert.Equal(4.0, ghz);
         Assert.Null(LhmSource.ClockGHz(S(("Bus Speed", 100))));
     }
+
+    [Theory]
+    [InlineData("Samsung SSD 990 PRO 2TB", "Samsung", true)]
+    [InlineData("Samsung SSD 990 PRO 2TB", "990 pro", true)]
+    [InlineData("WDC WD40EFRX-68N32N0", "WD40", false)]
+    [InlineData("Samsung SSD 990 PRO 2TB", "Sams", false)]
+    [InlineData("Samsung SSD 990 PRO 2TB", "SSD", false)]
+    [InlineData("Samsung SSD 990 PRO 2TB", "", false)]
+    [InlineData("Samsung SSD 990 PRO 2TB", null, false)]
+    public void DriveLabelMatchesAWholeWordOfFourOrMore(string device, string? label, bool match) =>
+        Assert.Equal(match, LhmSource.LabelMatches(device, label));
 }

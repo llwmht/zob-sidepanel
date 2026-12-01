@@ -52,7 +52,8 @@ test('freshAgent: empty, one-point and idle histories, zero sizes, missing loads
 
 test('olderAgent: Cores, Network and Disks ask for a newer agent; an empty drive list says No drives', async () => {
   const s = await sample();
-  const old = { ...s, cpu: { tempC: 55, load: 9 }, net: undefined, disks: undefined };
+  const { netDown, netUp, ...oldHistory } = s.history; // an old agent sends no network history
+  const old = { ...s, cpu: { tempC: 55, load: 9 }, net: undefined, disks: undefined, history: oldHistory };
   for (const st of ['cores', 'network', 'disks']) for (const [gw, gh] of SIZES) {
     assert.ok(STYLES[st](old, boxFor(gw, gh), VIEW).html.includes('Needs a newer agent'), `${st} ${gw}x${gh}`);
   }
@@ -61,6 +62,20 @@ test('olderAgent: Cores, Network and Disks ask for a newer agent; an empty drive
   for (const st of ['gauges', 'chart', 'meters', 'rings', 'ringsOnly', 'history']) {
     assert.ok(!STYLES[st](old, boxFor(4, 4), VIEW).html.includes('Needs a newer agent'), st);
   }
+});
+
+test('newAgent: a current agent missing net, cores or disks never asks for a newer agent', async () => {
+  const s = await sample();
+  const gap = { ...s, cpu: { tempC: 55, load: 9 }, net: undefined, disks: undefined };
+  for (const st of ['cores', 'network', 'disks']) for (const [gw, gh] of SIZES) {
+    assert.ok(!STYLES[st](gap, boxFor(gw, gh), VIEW).html.includes('Needs a newer agent'), `${st} ${gw}x${gh}`);
+  }
+  everywhere(gap, 'gap');
+  assert.ok(STYLES.cores(gap, boxFor(4, 4), VIEW).html.includes('No core data'));
+  assert.ok(STYLES.disks(gap, boxFor(4, 4), VIEW).html.includes('No disk data'));
+  const net = STYLES.network(gap, boxFor(8, 4), VIEW);
+  assert.equal((net.html.match(/>—</g) || []).length, 2, 'both figures read —');
+  assert.ok(all(net).includes('<path'), 'the history still draws');
 });
 
 test('escapes: the PC name and drive names never appear raw', async () => {
@@ -126,11 +141,25 @@ test('diskColors: orange above 75 %, red above 90 %; free space in GB or TB', as
   assert.ok(html.includes('#ff453a') && html.includes('#ff9f0a'));
   const sm = STYLES.disks(s, boxFor(8, 4), VIEW).html;
   assert.ok(sm.includes('312 GB free'), 'C: 1000 - 688');
-  assert.ok(sm.includes('2.8 TB free'), 'E: 4000 - 1200');
+  assert.ok(sm.includes('2.7 TB free'), 'E: 4000 - 1200 GiB = 2800 GiB / 1024');
+  assert.ok(STYLES.disks({ ...s, disks: [{ ...disks[0], sizeGB: 3725, usedGB: 0 }] }, boxFor(4, 4), VIEW).html.includes('3.6 TB free'), 'a 4 TB drive, as Explorer');
   assert.ok(STYLES.disks({ ...s, disks: [{ ...disks[0], usedGB: 0 }] }, boxFor(4, 4), VIEW).html.includes('1 TB free'), 'drops .0');
   const free = (sizeGB, usedGB) => STYLES.disks({ ...s, disks: [{ name: 'C:', label: 'A', sizeGB, usedGB, rateMBs: 0 }] }, boxFor(4, 4), VIEW).html;
   assert.ok(free(1000, 0.4).includes('1 TB free'), '999.6 GB rounds to 1 TB');
   assert.ok(free(100, 120).includes('0 GB free'), 'never negative');
+});
+
+test('diskMore: drives that do not fit are counted as +N more', async () => {
+  const s = await sample(), extra = { ...s, disks: [...s.disks, { name: 'F:', label: 'X', sizeGB: 500, usedGB: 100, rateMBs: null }] };
+  const count = (html) => (html.match(/ free</g) || []).length;
+  for (const [gw, gh] of [[3, 2], [5, 2]]) for (const st of [s, extra]) {
+    const html = STYLES.disks(st, boxFor(gw, gh), VIEW).html, shown = count(html), n = st.disks.length;
+    assert.ok(shown < n, `${gw}x${gh} hides some`);
+    assert.ok(html.includes(`+${n - shown} more`), `${gw}x${gh}: ${shown} of ${n}`);
+  }
+  const big = STYLES.disks(s, boxFor(4, 4), VIEW).html;
+  assert.equal(count(big), 3);
+  assert.ok(!big.includes('more'), 'all fit, no tag');
 });
 
 test('diskActivity: a rate shows MB/s, 0 shows idle, null shows nothing', async () => {
