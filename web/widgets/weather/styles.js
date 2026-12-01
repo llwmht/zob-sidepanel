@@ -17,6 +17,8 @@ const dur = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : 
 // Temperature colours, as on iOS: cold blue to warm orange.
 const tempCol = (t) => (t <= 0 ? '#64d2ff' : t <= 5 ? '#5ac8fa' : t <= 10 ? '#a3e35a' : t <= 18 ? '#ffd60a' : '#ff9f0a');
 const today = (m) => m.days[0] || {};
+// The next hours, the first one showing the current reading under 'Now'.
+const ahead = (m) => m.hours.map((x, i) => (i ? x : { ...x, t: m.now.t, kind: m.now.kind }));
 const hiLo = (m) => `H ${T(today(m).hi)} L ${T(today(m).lo)}`;
 const col = (inner, gap = 0.5) => `<div style="display:flex;flex-direction:column;align-items:center;gap:${gap}vmin;min-width:0">${inner}</div>`;
 
@@ -43,13 +45,14 @@ const note = (s) => `<span class="w-tertiary" style="${fs(2)};white-space:nowrap
 
 // One cell high: one line of [html, width in vmin] items, as many as fit, in order.
 function fitLine(c, items, gap = 1.6) {
+  if (items[0]?.[2] && items[1] && items[0][1] + gap + items[1][1] > c.w / c.u) items = items.slice(1); // the icon gives way to the first text
   let used = -gap;
   const out = [];
   for (const [html, wv] of items) { if (used + gap + wv > c.w / c.u) break; used += gap + wv; out.push(html); }
   return `<div class="mk-row" style="flex:1;gap:${gap}vmin;white-space:nowrap">${out.join('')}</div>`;
 }
 const txt = (s, size = 2.2, more = '') => [`<span style="${fs(size)}${more}">${s}</span>`, textW(s.replace(/<[^>]+>/g, ''), size)];
-const icItem = (kind, px, u) => [wxIcon(kind, px * u), px];
+const icItem = (kind, px, u) => [wxIcon(kind, px * u), px, true];
 const tempItem = (t, size = 3.2) => [`<b class="w-big" style="${fs(size)}">${T(t)}</b>`, textW(T(t), size)];
 // An hour or a day on one line: its name, a small icon and a figure.
 const inlineItem = (name, kind, fig, u) => [`<span class="mk-row" style="gap:.6vmin"><span class="w-tertiary" style="${fs(2)}">${name}</span>${wxIcon(kind, 2.8 * u)}<span style="${fs(2.2)};font-weight:500">${fig}</span></span>`,
@@ -73,6 +76,13 @@ export function rainSummary(m) {
   }
   const h = m.hours.slice(0, 13).find(wetH);
   return { line1: h ? `Rain likely at ${h.label}:00` : 'No rain in the next 12 hours', line2: '' };
+}
+
+// The rain sentence in fewer words when the full one does not fit `avail` vmin at `size`.
+function shortRain(line1, avail, size) {
+  if (textW(line1, size) <= avail) return line1;
+  return line1.replace('Rain stops in', 'Stops in').replace('Rain for the next 3 hours', 'Rain for 3 h')
+    .replace('Rain likely at', 'Rain at').replace('No rain in the next 12 hours', 'No rain');
 }
 
 const SKIES = {
@@ -102,27 +112,27 @@ export const STYLES = {
       const k = Math.min(m.hours.length, 5, Math.floor((w / u - used) / 7.4));
       return { html: `<div class="mk-row" style="flex:1;gap:2.4vmin">${wxIcon(n.kind, big * u * 1.1)}<b class="w-big" style="${fs(big)}">${T(n.t)}</b>
         <div style="display:flex;flex-direction:column;gap:.4vmin;min-width:0"><span style="font-weight:600;white-space:nowrap">${esc(n.text)}</span><span class="w-muted" style="${fs(2)};white-space:nowrap">${sub}</span></div>
-        <span class="mk-fill"></span>${m.hours.slice(0, Math.max(0, k)).map((x, i) => hourCol(x, i, u, { ic: 4, now: true })).join('')}</div>`, charts: c.charts };
+        <span class="mk-fill"></span>${ahead(m).slice(0, Math.max(0, k)).map((x, i) => hourCol(x, i, u, { ic: 4, now: true })).join('')}</div>`, charts: c.charts };
     }
-    const big = clamp(Math.min(h / u * (gh >= 4 ? 0.3 : 0.42), w / u * 0.3), 4, 15);
+    const big = clamp(Math.min(h / u * (gh >= 4 ? 0.3 : 0.42), w / u * 0.3, (w / u - 1.6) / (textW(T(n.t), 1) + 0.95)), 2, 15);
     const hours = gh >= 4 ? Math.min(6, m.hours.length, Math.floor(w / (7 * u))) : 0;
     const sub = `${gw >= 4 ? `Feels ${T(n.feels)} · ` : ''}${hiLo(m)}`;
     return { html: `${gh <= 2 ? '' : head(c, view, gw >= 4 ? note('Now') : '', gw >= 4 ? textW('Now', 2) : 0)}
       <div class="mk-row" style="gap:1.6vmin;margin-top:auto"><b class="w-big" style="${fs(big)}">${T(n.t)}</b><span class="mk-fill"></span>${wxIcon(n.kind, big * u * 0.95)}</div>
       <div class="mk-ell" style="font-weight:600;margin-top:.6vmin">${esc(n.text)}</div>
       <div class="w-muted" style="${fs(2)};white-space:nowrap;margin-bottom:${hours ? 0 : 'auto'}">${sub}</div>
-      ${hours ? `<div class="mk-row" style="margin-top:auto;justify-content:space-between;border-top:1px solid rgba(255,255,255,.1);padding-top:1.2vmin">${m.hours.slice(0, hours).map((x, i) => hourCol(x, i, u, { now: true })).join('')}</div>` : ''}`, charts: c.charts };
+      ${hours ? `<div class="mk-row" style="margin-top:auto;justify-content:space-between;border-top:1px solid rgba(255,255,255,.1);padding-top:1.2vmin">${ahead(m).slice(0, hours).map((x, i) => hourCol(x, i, u, { now: true })).join('')}</div>` : ''}`, charts: c.charts };
   },
 
   // The temperature over the next 12 or 24 hours as a curve, icons under it, the chance of rain as blue bars.
   hourly(m, box, view) {
     const c = setup(box, 'hourly', view), { gw, gh, w, h, u } = c;
-    if (gh === 1) return { html: fitLine(c, m.hours.map((x, i) => inlineItem(i ? x.label : 'Now', x.kind, T(x.t), u))), charts: c.charts };
+    if (gh === 1) return { html: fitLine(c, ahead(m).map((x, i) => inlineItem(i ? x.label : 'Now', x.kind, T(x.t), u))), charts: c.charts };
     if (gh <= 2 && gw <= 4) { // small: the next hours as columns
       const k = Math.max(2, Math.floor(w / (7 * u)));
-      return { html: `<div class="mk-row" style="flex:1;justify-content:space-between">${m.hours.slice(0, k).map((x, i) => hourCol(x, i, u, { prob: true, now: true })).join('')}</div>`, charts: c.charts };
+      return { html: `<div class="mk-row" style="flex:1;justify-content:space-between">${ahead(m).slice(0, k).map((x, i) => hourCol(x, i, u, { prob: true, now: true })).join('')}</div>`, charts: c.charts };
     }
-    const list = m.hours.slice(0, gw >= 6 ? 24 : 12).filter((x) => num(x.t)), n = list.length;
+    const list = ahead(m).slice(0, gw >= 6 ? 24 : 12).filter((x) => num(x.t)), n = list.length;
     const curve = n < 2 ? '' : c.chart((cw, ch, id) => {
       const fsz = 2 * u, labH = fsz * 1.4, icS = ch > 20 * u ? 3.6 * u : 0, rainH = ch > 16 * u ? ch * 0.16 : 0, top = fsz * 1.6;
       const y0 = top, y1 = ch - labH - icS - rainH - (icS ? u : 0);
@@ -160,7 +170,10 @@ export const STYLES = {
       ? `<i style="position:absolute;top:0;bottom:0;left:${pc(d.lo)}%;width:${pc(d.hi) - pc(d.lo)}%;border-radius:99px;background:linear-gradient(90deg,${tempCol(d.lo)},${tempCol(d.hi)})"></i>` : ''}${first && num(m.now.t) && known.length
       ? `<i style="position:absolute;top:50%;left:${pc(m.now.t)}%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#fff;box-shadow:0 0 0 .3vmin rgba(0,0,0,.5)"></i>` : ''}</div>`;
     if (!days.length) return { html: `${head(c, view)}<div class="w-muted">—</div>`, charts: c.charts };
-    if (gh === 1) return { html: fitLine(c, days.map((d) => inlineItem(d.name, d.kind, `${T(d.hi)} <span class="w-tertiary">${T(d.lo)}</span>`, u))), charts: c.charts };
+    if (gh === 1) {
+      const full = days.map((d) => inlineItem(d.name, d.kind, `${T(d.hi)} <span class="w-tertiary">${T(d.lo)}</span>`, u));
+      return { html: fitLine(c, full[0][1] <= w / u ? full : days.map((d) => inlineItem(d.name, d.kind, T(d.hi), u))), charts: c.charts };
+    }
     if (gh <= 2) { // strip: one column per day
       const k = Math.min(days.length, Math.max(2, Math.floor(w / (8.5 * u))));
       return { html: `<div class="mk-row" style="flex:1;justify-content:space-between;gap:1vmin">${days.slice(0, k).map((d) => col(`<span class="w-muted" style="${fs(2)};font-weight:600">${d.name}</span>${wxIcon(d.kind, (gh === 2 ? 4.6 : 3) * u)}${dayHL(d)}`)).join('')}</div>`, charts: c.charts };
@@ -188,16 +201,16 @@ export const STYLES = {
       if (labH) marks.forEach((t, i) => { s += `<text x="${i === 3 ? cw : i * cw / 3}" y="${ch - fsz * 0.2}" fill="${L3}" font-size="${fsz}" font-weight="600" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}">${t}</text>`; });
       return s;
     }, o.style || ''));
-    const l1 = txt(line1, 2.2, ';font-weight:600'), l2 = line2 ? [txt(line2, 2, ';color:var(--label-2)')] : [];
-    if (gh === 1) return { html: fitLine(c, l1[1] + 4.6 <= w / u ? [icItem(ic, 3, u), l1, ...l2] : [l1]), charts: c.charts };
+    const l2 = line2 ? [txt(line2, 2, ';color:var(--label-2)')] : [];
+    if (gh === 1) return { html: fitLine(c, [icItem(ic, 3, u), txt(shortRain(line1, w / u - 4.6, 2.2), 2.2, ';font-weight:600'), ...l2]), charts: c.charts };
     if (gh <= 2) {
-      if (gw <= 4) return { html: `<div class="mk-row" style="gap:1vmin">${wxIcon(ic, 3.6 * u)}<b style="font-weight:600;${fs(clamp((w / u - 4.6) / (textW(line1, 1)), 2, 2.4))}">${line1}</b></div>${bars({ style: 'margin-top:1vmin' })}`, charts: c.charts };
+      if (gw <= 4) return { html: `<div class="mk-row" style="gap:1vmin">${wxIcon(ic, 3.6 * u)}<b style="font-weight:600;white-space:nowrap;${fs(clamp((w / u - 4.6) / (textW(shortRain(line1, w / u - 4.6, 2), 1)), 2, 2.4))}">${shortRain(line1, w / u - 4.6, 2)}</b></div>${bars({ style: 'margin-top:1vmin' })}`, charts: c.charts };
       const big = clamp((w / u * 0.4) / textW(line1, 1), 2, 3);
       return { html: `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;gap:.6vmin;flex:none;max-width:40%">${wxIcon(ic, 4.6 * u)}<b style="${fs(big)};font-weight:600">${line1}</b>${line2 ? `<span class="w-muted" style="${fs(2)}">${line2}</span>` : ''}</div>${bars({ labels: true })}</div>`, charts: c.charts };
     }
     const hourly = gh >= 4 && gw >= 4 ? Math.min(12, m.hours.length, Math.floor(w / (8.4 * u))) : 0;
-    const big = clamp((w / u) / textW(line1, 1), 2, gw >= 6 ? 4.4 : 3.2);
-    return { html: `${head(c, view, wxIcon(ic, 3.4 * u), 3.4)}<b style="${fs(big)};font-weight:600;white-space:nowrap">${line1}</b><span class="w-muted" style="${fs(2)};margin:.4vmin 0 1.2vmin">${line2}</span>
+    const said = shortRain(line1, w / u, 2), big = clamp((w / u) / textW(said, 1), 2, gw >= 6 ? 4.4 : 3.2);
+    return { html: `${head(c, view, wxIcon(ic, 3.4 * u), 3.4)}<b style="${fs(big)};font-weight:600;white-space:nowrap">${said}</b><span class="w-muted" style="${fs(2)};margin:.4vmin 0 1.2vmin">${line2}</span>
       ${bars({ labels: true })}
       ${hourly ? `<div class="mk-row" style="justify-content:space-between;margin-top:1.4vmin;border-top:1px solid rgba(255,255,255,.1);padding-top:1vmin">${m.hours.slice(0, hourly).map((x) => col(`<span style="${fs(2)};font-weight:600;color:${num(x.prob) && x.prob >= 30 ? BLUE : 'var(--label-3)'}">${num(x.prob) ? x.prob + '%' : '—'}</span><span class="w-tertiary" style="${fs(2)}">${x.label}</span>`, 0.4)).join('')}</div>` : ''}`, charts: c.charts };
   },
@@ -270,23 +283,24 @@ export const STYLES = {
 
   // The cell becomes the sky: a gradient for the weather and the time of day, a big icon and the temperature.
   hero(m, box, view) {
-    const c = setup(box, 'hero', view), { gw, gh, w, h, u } = c, n = m.now, label = esc(view.label || 'Weather');
+    const c = setup(box, 'hero', view), { gw, gh, w, h, u } = c, n = m.now, name = view.label || 'Weather';
+    const label = (size) => (textW(name, size) <= w / u * (gh <= 2 ? 0.4 : 1) ? esc(name) : ''); // only when it fits on one line
     const sky = `<div style="position:absolute;inset:calc(var(--pane-pad) * -1);background:${skyOf(n.kind, n.isDay)};opacity:.92;z-index:0"></div>`;
-    if (gh === 1) return { html: `${sky}<div style="position:relative;flex:1;display:flex">${fitLine(c, [icItem(n.kind, 3.4, u), tempItem(n.t), txt(esc(n.text), 2.2, ';font-weight:600'), txt(rainSummary(m).line1, 2.2, ';color:rgba(255,255,255,.9)')])}</div>`, charts: c.charts };
+    if (gh === 1) return { html: `${sky}<div style="position:relative;flex:1;display:flex">${fitLine(c, [icItem(n.kind, 3.4, u), tempItem(n.t), txt(esc(n.text), 2.2, ';font-weight:600'), txt(shortRain(rainSummary(m).line1, w / u * 0.4, 2.2), 2.2, ';color:rgba(255,255,255,.9)')])}</div>`, charts: c.charts };
     if (gh <= 2 && gw < 5) { // icon and temperature, the words under them when they fit
-      const big = clamp((w / u - 1.6) / 2.42, 3, 7);
+      const big = clamp((w / u - 1.6) / (1.3 + textW(T(n.t), 1)), 2, 7);
       return { html: `${sky}<div style="position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;gap:.4vmin"><div class="mk-row" style="gap:1.6vmin">${wxIcon(n.kind, big * u * 1.3)}<b class="w-big" style="${fs(big)}">${T(n.t)}</b></div>
         <span class="mk-ell" style="${fs(2)};color:rgba(255,255,255,.85)">${esc(n.text)}</span></div>`, charts: c.charts };
     }
     if (gh <= 2) {
-      const big = clamp(h / u * 0.55, 4, 8), rain = rainSummary(m).line1;
-      return { html: `${sky}<div class="mk-row" style="flex:1;gap:2vmin;position:relative">${wxIcon(n.kind, big * u * 1.3)}<b class="w-big" style="${fs(big)}">${T(n.t)}</b><div style="display:flex;flex-direction:column;min-width:0">${gw >= 5 ? `<span class="mk-ell" style="font-weight:600">${label}</span>` : ''}<span class="mk-ell" style="${fs(2)};color:rgba(255,255,255,.85)">${esc(n.text)}${gw >= 5 ? ` · ${hiLo(m)}` : ''}</span></div>
+      const big = clamp(h / u * 0.55, 4, 8), rain = shortRain(rainSummary(m).line1, w / u * 0.3, 2.2);
+      return { html: `${sky}<div class="mk-row" style="flex:1;gap:2vmin;position:relative">${wxIcon(n.kind, big * u * 1.3)}<b class="w-big" style="${fs(big)}">${T(n.t)}</b><div style="display:flex;flex-direction:column;min-width:0">${gw >= 5 && label(2.2) ? `<span style="font-weight:600;white-space:nowrap">${label(2.2)}</span>` : ''}<span class="mk-ell" style="${fs(2)};color:rgba(255,255,255,.85)">${esc(n.text)}${gw >= 5 ? ` · ${hiLo(m)}` : ''}</span></div>
         ${gw >= 8 ? `<span class="mk-fill"></span><span style="${fs(2.2)};font-weight:600;color:rgba(255,255,255,.9);white-space:nowrap">${rain}</span>` : ''}</div>`, charts: c.charts };
     }
     const big = clamp(Math.min(h / u * 0.34, w / u * 0.32), 6, 16);
     const date = today(m).date, day = date ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(date + 'T00:00Z').getUTCDay()] + ', ' : '';
     return { html: `${sky}<div style="position:relative;display:flex;flex-direction:column;flex:1;min-height:0">
-      <span class="mk-ell" style="font-weight:600;${fs(2.6)}">${label}</span><span class="mk-ell" style="${fs(2)};color:rgba(255,255,255,.8)">${day}${hm(m.place.nowMin)}</span>
+      ${label(2.6) ? `<span style="font-weight:600;white-space:nowrap;${fs(2.6)}">${label(2.6)}</span>` : ''}<span class="mk-ell" style="${fs(2)};color:rgba(255,255,255,.8)">${day}${hm(m.place.nowMin)}</span>
       <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${wxIcon(n.kind, Math.min(h * 0.4, w * 0.5))}</div>
       <div class="mk-row" style="align-items:flex-end"><b class="w-big" style="${fs(big)}">${T(n.t)}</b><span class="mk-fill"></span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:.3vmin;padding-bottom:.6vmin;min-width:0"><span class="mk-ell" style="font-weight:600">${esc(n.text)}</span><span style="${fs(2)};color:rgba(255,255,255,.85);white-space:nowrap">${hiLo(m)}</span></div></div></div>`, charts: c.charts };
   },
@@ -302,7 +316,8 @@ export const STYLES = {
     }
     const big = clamp(Math.min(h / u * 0.2, w / u * 0.24), 5, 10);
     return { html: `${head(c, view)}<div class="mk-row" style="gap:1.6vmin"><b class="w-big" style="${fs(big)}">${T(n.t)}</b>${wxIcon(n.kind, big * u)}<span class="mk-fill"></span>${gw >= 6 ? `<div style="display:flex;flex-direction:column;align-items:flex-end;min-width:0"><span class="mk-ell" style="font-weight:600">${esc(n.text)}</span><span class="w-muted" style="${fs(2)};white-space:nowrap">${hiLo(m)}</span></div>` : ''}</div>
-      ${gw < 6 ? `<span class="w-muted mk-ell" style="${fs(2)}">${esc(n.text)} · ${hiLo(m)}</span>` : ''}
+      ${gw >= 6 ? '' : textW(`${n.text} · ${hiLo(m)}`, 2) <= w / u ? `<span class="w-muted" style="${fs(2)};white-space:nowrap">${esc(n.text)} · ${hiLo(m)}</span>`
+    : `<span class="w-muted mk-ell" style="${fs(2)}">${esc(n.text)}</span><span class="w-muted" style="${fs(2)};white-space:nowrap">${hiLo(m)}</span>`}
       <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;margin-top:1vmin">${days.map((d) => `<div class="mk-row" style="padding:.7vmin 0;border-top:1px solid rgba(255,255,255,.08)"><span style="width:${Math.max(0, ...days.map((x) => textW(x.name, 2.2))).toFixed(2)}vmin;font-weight:600;flex:none">${d.name}</span>${wxIcon(d.kind, 3.6 * u)}<span class="mk-fill"></span>${gw <= 2 ? '' : `<span class="w-tertiary">${T(d.lo)}</span>`}<b style="font-weight:600;width:4.4vmin;text-align:right">${T(d.hi)}</b></div>`).join('')}</div>`, charts: c.charts };
   },
 };
