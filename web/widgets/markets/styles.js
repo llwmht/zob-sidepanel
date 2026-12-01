@@ -7,7 +7,8 @@ import { formatPrice, formatChange } from './format.js';
 const HUES = ['#64d2ff', '#ffd60a', '#bf5af2', '#ff9f0a', '#ff375f', '#e5e5ea'];
 const COL = { up: '#30d158', down: '#ff453a', flat: '#aeaeb2' };
 const CLS = { up: 'w-up', down: 'w-down', flat: '' };
-// A blank past 3 intervals; the hour lets a daily line keep a weekend that spans a clock change (Fri 13:30 → Mon 14:30 UTC).
+// Compare leaves a blank past 3 intervals plus an hour: on the daily windows (30 d, 12 months) a weekend stays joined,
+// even across a clock change (Fri 13:30 → Mon 14:30 UTC), and a longer holiday breaks the line.
 const GAP = (win) => win.step * 3 + 36e5;
 const CHIPS = [['1d', '1D'], ['5d', '1W'], ['1mo', '1M'], ['1y', '1Y']];
 
@@ -16,6 +17,12 @@ function chg(q) {
   const f = formatChange(q.change, q.changePercent), p = q.changePercent;
   const pct = f.text === '—' ? '—' : (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(2) + '%';
   return { text: f.text, dir: f.dir, pct, col: COL[f.dir], cls: CLS[f.dir] };
+}
+// A percent alone (Compare's window %): text, colour and class; '—' when missing.
+function pctOnly(p) {
+  if (typeof p !== 'number' || !isFinite(p)) return { pct: '—', dir: 'flat', col: COL.flat, cls: '' };
+  const dir = p > 0 ? 'up' : p < 0 ? 'down' : 'flat';
+  return { pct: (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(2) + '%', dir, col: COL[dir], cls: CLS[dir] };
 }
 const known = (q) => chg(q).pct !== '—';
 const byChange = (a, b) => (known(b) ? b.changePercent : -1e9) - (known(a) ? a.changePercent : -1e9); // unknown last
@@ -171,8 +178,11 @@ export const STYLES = {
     // The rows' own change covers Yahoo's range: the window's % replaces it ('—' with no point in the window).
     quotes = quotes.map((q) => {
       const pts = windowPct(q, t0, t1), p = pts.length ? pts[pts.length - 1][1] : null;
-      return { ...q, pts, changePercent: p, change: p }; // change only gives chg() its sign here
+      return { ...q, pts, changePercent: p };
     });
+    // In here a row's figures are the window's % alone (its change and previous close cover Yahoo's range).
+    const chg = (q) => pctOnly(q.changePercent), known = (q) => typeof q.changePercent === 'number';
+    const byChange = (a, b) => (known(b) ? b.changePercent : -1e9) - (known(a) ? a.changePercent : -1e9);
     const hue = (i) => HUES[i % HUES.length];
     const first = (n) => quotes.slice(0, n).sort(byChange); // the first n symbols, best to worst
     const top = (list) => Math.max(0, ...list.filter(known).map((q) => Math.abs(q.changePercent))) || 1;

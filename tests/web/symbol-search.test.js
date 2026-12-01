@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitSymbols, joinSymbols, addSymbol, removeSymbol, exactMatch, describe, MAX_SYMBOLS } from '../../web/editor/symbol-search.js';
+import { splitSymbols, joinSymbols, addSymbol, removeSymbol, exactMatch, describe, typedSymbol, MAX_SYMBOLS } from '../../web/editor/symbol-search.js';
 import { parseSymbols } from '../../web/widgets/markets/format.js';
 
 test('splitSymbols parses like the widget, joinSymbols round-trips', () => {
@@ -35,4 +35,12 @@ test('exactMatch ignores case, describe joins name and exchange', () => {
   assert.equal(exactMatch(r, 'MC'), null);
   assert.equal(describe(r[1]), 'LVMH · Paris');
   assert.equal(describe({ symbol: 'X', name: '', exchange: 'NYSE' }), 'NYSE');
+});
+
+test('typedSymbol: what Enter adds without a search hit, by the app symbol rule', () => {
+  assert.equal(typedSymbol(' mc.pa '), 'MC.PA');
+  assert.equal(typedSymbol('^gspc'), '^GSPC');
+  assert.equal(typedSymbol('eurusd=x'), 'EURUSD=X');
+  assert.equal(typedSymbol('brk-b'), 'BRK-B');
+  for (const bad of ['', '   ', 'apple inc', 'A'.repeat(21), 'AAPL,SPY', 'é']) assert.equal(typedSymbol(bad), null, bad);
 });
