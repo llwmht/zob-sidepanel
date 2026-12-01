@@ -50,15 +50,16 @@ export function parseWeather(forecast, air, nowMs) {
     hours.push({
       time: h.time[i], hour: +h.time[i].slice(11, 13), label: h.time[i].slice(11, 13), t: at(h.temperature_2m, i),
       kind: describeCode(h.weather_code?.[i], h.is_day?.[i] === 1).kind, prob: at(h.precipitation_probability, i),
-      mm: at(h.precipitation, i), wind: at(h.wind_speed_10m, i), gust: at(h.wind_gusts_10m, i),
+      mm: at(h.precipitation, i + 1), wind: at(h.wind_speed_10m, i), gust: at(h.wind_gusts_10m, i),
       dir: at(h.wind_direction_10m, i), pres: at(h.pressure_msl, i),
     });
     yesterday.push(i >= 24 ? at(h.temperature_2m, i - 24) : null);
   }
 
-  // minutely_15 precipitation is mm per quarter; the styles want mm/h.
+  // Open-Meteo precipitation is the total of the period BEFORE its stamp, so the current quarter is the
+  // entry stamped at its end (and an hour's mm is the entry an hour later). minutely_15 is mm per quarter; the styles want mm/h.
   const q = forecast.minutely_15;
-  const q0 = slot(q?.time, local, HOUR / 4);
+  const q0 = q?.precipitation ? slot(q.time, local + HOUR / 4, HOUR / 4) : -1;
   const quarters = q0 < 0 ? [] : q.precipitation.slice(q0, q0 + 12).map((v) => (v == null ? null : Math.round(v * 400) / 100));
   const min15 = quarters.some((v) => v != null) ? [...quarters, ...Array(12 - quarters.length).fill(null)] : null;
 
