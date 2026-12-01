@@ -185,6 +185,26 @@ function gridFit(n, W, H, under, minS) {
 const grid = (cols, inner) => `<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:1.4vmin 2vmin;align-content:center;justify-items:center;align-items:center;min-height:0">${inner}</div>`;
 const col = (inner, gap = 0.6) => `<div style="display:flex;flex-direction:column;align-items:center;gap:${gap}vmin;min-width:0">${inner}</div>`;
 
+// The limits as nested rings S vmin wide, the first one outside.
+function ringsSvg(L, S, thick) {
+  const th = Math.min(100 * thick, 42 / (L.length * 1.3 + 0.3)), gap = th * 0.3; // the inner ring keeps a hole
+  return `<svg viewBox="0 0 100 100" style="flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin;transform:rotate(-90deg)">${L.map((l, i) => {
+    const r = (50 - th / 2 - i * (th + gap)).toFixed(2), C = 2 * Math.PI * r;
+    return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${l.colour}" stroke-opacity=".2" stroke-width="${th.toFixed(2)}"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${l.colour}" stroke-width="${th.toFixed(2)}" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, C * l.percent / 100).toFixed(2)} ${C.toFixed(2)}"/>`;
+  }).join('')}</svg>`;
+}
+
+// A 240° dial S vmin wide like PC stats' Gauges, with the % (and the name when there is room) inside when it fits.
+function dial(c, l, S, inside = true, named = true) {
+  const r = 45, a0 = 150, sweep = 240, id = c.id(), f = clamp(l.percent / 100, 0.004, 1);
+  const pt = (a) => { const t = a * Math.PI / 180; return [(50 + r * Math.cos(t)).toFixed(2), (50 + r * Math.sin(t)).toFixed(2)]; };
+  const arc = (a, b) => { const [x0, y0] = pt(a), [x1, y1] = pt(b); return `M${x0},${y0}A${r},${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x1},${y1}`; };
+  const [ex, ey] = pt(a0 + sweep * f), ps = inside ? pctFit(l.percent, S * 0.6, S * 0.28) : 0, ns = Math.max(2, S * 0.1);
+  const name = named && ps && textW(l.short, ns) <= S * 0.6 && ps + ns * 1.25 <= S * 0.7 ? l.short : '';
+  return `<div style="position:relative;flex:none;width:${S.toFixed(2)}vmin;height:${S.toFixed(2)}vmin"><svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${l.colour}" stop-opacity=".35"/><stop offset="1" stop-color="${l.colour}"/></linearGradient></defs><path d="${arc(a0, a0 + sweep)}" stroke="rgba(255,255,255,.1)" stroke-width="10" fill="none" stroke-linecap="round"/><path d="${arc(a0, a0 + sweep * f)}" stroke="url(#${id})" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="3.2" fill="#fff"/></svg>
+    ${ps ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">${pct(l.percent, ps, pctCol(c, l))}${name ? span(esc(name), ns, MUTED) : ''}</div>` : ''}</div>`;
+}
+
 export const STYLES = {
   // The limits as bars with their reset, then one row per session; a strip puts the bars side by side.
   overview(claude, box, view) {
@@ -374,6 +394,60 @@ export const STYLES = {
     };
     const lims = L.map((l) => `${l.short} ${l.percent}%`), right = shown < n ? [`+${n - shown} more`, `+${n - shown}`] : [lims.join(' · '), lims.slice(0, 2).join(' · '), lims.slice(0, 1).join('')];
     return out(c, `${hdr ? title(c, right) : ''}<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:1vmin;min-height:0">${S.slice(0, shown).map(tile).join('')}</div>`);
+  },
+
+  // The limits as nested rings (the current session outside), the legend beside or under them.
+  rings(claude, box, view) {
+    const c = setup(claude, box, view, 'rings'), { gw, gh, W, H, L } = c;
+    if (!L.length) return noLimits(c);
+    if (gh === 1) return out(c, line(c, [[ringsSvg(L, H * 0.9, 0.13), H * 0.9], ...L.map((l) => limItem(c, l))]));
+    const ps = gh <= 2 ? 2.6 : 3.2, rowGap = gh <= 2 ? 0.4 : 1, hdr = gh >= 3 ? TITLE_H : 0;
+    const lh = L.length * ps * 1.25 + (L.length - 1) * rowGap;
+    const rowW = (full, reset) => Math.max(...L.map((l) => 4.4 + pctW(l.percent, ps) + (full ? textW(l.short, 2.1) + 1 : 0) + (reset ? 13 : 0)));
+    // The largest rings among: legend beside or under, with names or not, with resets or not (names and resets win a little).
+    let best = null;
+    for (const full of [true, false]) for (const reset of full && gw >= 6 && gh >= 3 ? [true, false] : [false]) {
+      const lw = rowW(full, reset);
+      for (const [S, side] of [[Math.min(H, W - lw - 3), true], [Math.min(W, H - hdr - lh - 1), false]]) {
+        const score = S + (full ? 8 : 0) + (reset ? 2 : 0);
+        if (S >= 6 && (!best || score > best.score)) best = { S, side, full, reset, lw, score };
+      }
+    }
+    const legend = (full, reset) => `<div style="display:flex;flex-direction:column;gap:${rowGap}vmin;min-width:0">${L.map((l) => `<div class="mk-row" style="gap:1vmin">${dot(l.colour)}${full ? span(esc(l.short), 2.1, MUTED) : ''}<span class="mk-fill"></span>${pct(l.percent, ps, pctCol(c, l), 400)}${reset ? `<span style="${fs(2)};width:12vmin;text-align:right;white-space:nowrap;color:${L3}">${esc(pick(resetTexts(c, l, 'left'), 12, 2))}</span>` : ''}</div>`).join('')}</div>`;
+    if (!best) return out(c, `${hdr ? title(c) : ''}${legend(rowW(true, false) <= W, false)}`);
+    const rings = ringsSvg(L, best.S, 0.13);
+    if (best.side) {
+      const titled = hdr && textW('Claude Code', 2.3) + 1 <= W - best.S - 3 && TITLE_H + lh <= H;
+      return out(c, `<div class="mk-row" style="flex:1;gap:3vmin">${rings}<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center">${titled ? title(c) : ''}${legend(best.full, best.reset)}</div></div>`);
+    }
+    return out(c, `${hdr ? title(c) : ''}<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${rings}</div>${legend(best.full, best.reset)}`);
+  },
+
+  // The nested rings filling the cell; a wide strip shows one ring per limit with its %.
+  ringsOnly(claude, box, view) {
+    const c = setup(claude, box, view, 'ringsOnly'), { W, H, L } = c;
+    if (!L.length) return noLimits(c);
+    if (W / H >= 2.4) {
+      const S = Math.min(H * 0.95, (W - (L.length - 1) * 2) / L.length * 0.85);
+      if (L.every((l) => pctFit(l.percent, S * 0.62, S * 0.22))) return out(c, `<div class="mk-row" style="flex:1;justify-content:space-around">${L.map((l) => ring(c, l, S)).join('')}</div>`);
+      const s = Math.min(S, H * 0.9); // too small for the % inside: beside it
+      return out(c, line(c, L.map((l) => [`<span class="mk-row" style="gap:.6vmin">${ring(c, l, s, false)}${pct(l.percent, 2.2, pctCol(c, l), 400)}</span>`, s + 0.6 + pctW(l.percent, 2.2)]), 1.6, 'flex:1;justify-content:space-around'));
+    }
+    return out(c, `<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${ringsSvg(L, Math.min(W, H) * 0.94, 0.14)}</div>`);
+  },
+
+  // A 240° dial per limit, the % and name inside, the time to its reset under it.
+  dials(claude, box, view) {
+    const c = setup(claude, box, view, 'dials'), { gw, gh, W, H, L } = c;
+    if (!L.length) return noLimits(c);
+    if (gh === 1) return out(c, line(c, L.map((l) => { const [h, w] = limItem(c, l); return [`<span class="mk-row" style="gap:.8vmin">${dial(c, l, H * 0.9, false)}${h}</span>`, H * 0.9 + 0.8 + w]; })));
+    if (gh === 2 && gw >= 5) { // strip: each dial with its name and reset beside it
+      const size = Math.min(H * 0.92, W / L.length * 0.5), side = Math.max(...L.map((l) => Math.max(textW(l.short, 2.2), textW(resetTexts(c, l)[1] || '', 2))));
+      const k = clamp(Math.floor((W + 2) / (size + 1.4 + side + 2)), 1, L.length);
+      return out(c, `<div class="mk-row" style="flex:1;justify-content:space-around;gap:2vmin">${L.slice(0, k).map((l) => `<div class="mk-row" style="gap:1.4vmin">${dial(c, l, size, true, false)}<div style="display:flex;flex-direction:column">${span(esc(l.short), 2.2, MUTED)}${span(esc(resetTexts(c, l)[1] || ''), 2, FAINT)}</div></div>`).join('')}</div>`);
+    }
+    const hdr = gh >= 3 ? TITLE_H : 0, under = gh >= 3 ? 3.4 : 0, g = gridFit(L.length, W, H - hdr, under, 8);
+    return out(c, `${hdr ? title(c) : ''}${grid(g.cols, L.slice(0, g.k).map((l) => col(`${dial(c, l, g.S)}${under ? span(esc(pick(resetTexts(c, l, 'left'), (W - (g.cols - 1) * 2) / g.cols, 2)), 2, FAINT) : ''}`)).join(''))}`);
   },
 };
 
