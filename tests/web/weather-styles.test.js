@@ -85,6 +85,11 @@ test('Yesterday says how today compares', () => {
   assert.match(vs(6.4, 7.5), /Same as yesterday/); // rounds to 1°: within 1°
   assert.match(vs(6.4, 9), /3° colder than yesterday/);
   assert.match(vs(9, 6), /3° warmer than yesterday/);
+  assert.match(STYLES.yesterday(m, boxFor(2, 1), VIEW).html, /yesterday/); // the sentence wins over the temperature
+});
+test('band shows the week from 4 cells wide', () => {
+  assert.match(STYLES.band(m, boxFor(4, 4), VIEW).html, /7 days/);
+  assert.match(STYLES.band(m, boxFor(3, 4), VIEW).html, /4 days/);
 });
 test('Air: the AQI in words, very poor air, the worst hour', () => {
   assert.match(STYLES.air(m, boxFor(4, 4), VIEW).html, /Good|Fair|Moderate|Poor/);
