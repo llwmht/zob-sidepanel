@@ -7,9 +7,6 @@
      .w-muted     secondary text (66 % white)
      .w-tertiary  tertiary text (42 % white): reset times, units, never essential text
      .w-row       baseline row: label left, value right
-     .w-key       square-ish key on the glass: 10 % white fill, centred glyph + caption
-     .w-key-glyph icon box inside a key (3.6vmin)
-     .w-key.is-off / .is-hold  red fill (muted) / white inset ring (hold to confirm)
      .w-up .w-down .w-warn .w-info  signal colours (green / red / orange / blue); pair with a label
      .ic          icon from shared/icons.js (1em, stroke currentColor); .ic .f is filled
    Text never goes below 2vmin on the panel; weights 300, 400, 500, 600 only. */
@@ -35,10 +32,6 @@
 .w-muted { color: var(--label-2); }
 .w-tertiary { color: var(--label-3); }
 .w-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; font-variant-numeric: tabular-nums; }
-.w-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8vmin; border-radius: 2.2vmin; background: var(--fill); font: inherit; color: inherit; border: 0; }
-.w-key-glyph { font-size: 3.6vmin; line-height: 1; }
-.w-key.is-off { background: var(--red); }
-.w-key.is-hold { box-shadow: inset 0 0 0 0.3vmin rgba(255, 255, 255, 0.5); }
 .w-up { color: var(--green); }
 .w-down { color: var(--red); }
 .w-warn { color: var(--orange); }
@@ -207,18 +200,13 @@
 /* Web page: the message shown without an address */
 .wp-empty { align-items: center; text-align: center; font-size: 2.2vmin; }
 
-/* Shortcuts (macros) */
-.mac { justify-content: flex-start; gap: 0.7em; }
-.mac-message { text-align: center; padding: 1em 0; }
-.mac-message[hidden] { display: none; }
-.mac-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5em, 1fr)); grid-auto-rows: minmax(4.5em, 1fr); gap: 0.6em; }
-.mac-btn { --p: 0; position: relative; padding: 0.3em; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; text-shadow: inherit; }
-.mac-name { font-size: max(2vmin, 0.8em); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-/* Hold keys: the ring is the .is-hold inset line; while held, an orange arc fills over it. */
-.mac-confirm::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 0.3vmin; background: conic-gradient(var(--orange) calc(var(--p) * 360deg), transparent 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
-.mac-holding { background: var(--fill-strong); }
-.mac-note { min-height: 1.2em; text-align: center; color: var(--green); font-size: max(2vmin, 0.8em); }
-.mac-note:empty { display: none; }
+/* Shortcuts (macros): the styles (macros/styles.js) reuse .mk-row, .mk-fill and .mk-ell; the keys carry data-mac */
+.mac { justify-content: flex-start; font-size: 2.2vmin; }
+.mac-body { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.mac [data-mac] { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* The "Done" / error line under the style, for 3 s */
+.mac-note { flex: none; margin-top: 0.8vmin; text-align: center; font-size: 2.2vmin; font-weight: 600; color: var(--green); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mac-note.mac-bad { color: var(--orange); }
+.mac-body[hidden] + .mac-note { margin: auto 0; }
 /* A hold key's progress (styles.js ring()): an outline filled clockwise from --p (0..1) set on the key, over a --track at rest. */
 .mac-ring { position: absolute; inset: 0; border-radius: inherit; padding: 0.3vmin; background: conic-gradient(currentColor calc(var(--p, 0) * 360deg), var(--track, transparent) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }

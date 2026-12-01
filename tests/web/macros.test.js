@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ICON_NAMES } from '../../web/shared/icons.js';
-import { holdState, macroIcon, pointInRect } from '../../web/widgets/macros/widget.js';
+import { holdState, keyOf, macroIcon, pointInRect } from '../../web/widgets/macros/widget.js';
 
 test('holdState fires at 1000 ms only', () => {
   assert.deepEqual(holdState(0, 0), { progress: 0, fire: false });
@@ -26,4 +26,17 @@ test('pointInRect', () => {
   assert.equal(pointInRect(20, 20, r), true);
   assert.equal(pointInRect(51, 20, r), false);
   assert.equal(pointInRect(20, 5, r), false);
+});
+
+test('keyOf changes with the macros or the mic only', () => {
+  const macros = [{ id: 'a', name: 'A', icon: 'app', kind: 'program', confirm: false }];
+  const base = keyOf({ online: true, macros, mic: { muted: false }, cpu: 10 });
+  assert.equal(typeof base, 'string');
+  assert.equal(keyOf({ online: true, macros: [{ ...macros[0] }], mic: { muted: false }, cpu: 90, media: {} }), base);
+  assert.notEqual(keyOf({ online: true, macros, mic: { muted: true } }), base);
+  assert.notEqual(keyOf({ online: true, macros: [{ ...macros[0], name: 'B' }], mic: { muted: false } }), base);
+  assert.notEqual(keyOf({ online: true, macros: [], mic: { muted: false } }), base);
+  for (const s of [null, undefined, {}, { online: false }, { macros: 'x' }, { macros: null, mic: null }]) {
+    assert.equal(keyOf(s), keyOf({ macros: [] }));
+  }
 });

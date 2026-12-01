@@ -279,3 +279,13 @@ PC Now Playing styles. Tablet with the debug build, editor open on the PC and pa
 6. [ ] Cover colours: Ambient, Bars, Cassette's label and Poster's band take the Spotify cover's colour; VLC without a cover stays grey. A new track changes the cover within 2 s.
 7. [ ] Editor picker: open the PC Now Playing inspector; the 13 thumbnails show the sample cover at once, draw once (each asks the sample once, nothing polls afterwards) and do not move, and scrolling and picking do not lag.
 8. [ ] Spotify unchanged: a Spotify widget next to it looks and behaves as in M12 (green accent, shuffle, repeat, seek), except that the device line shows a computer icon for a computer device (Spotify playing on the PC).
+
+## M15
+
+Shortcuts styles. Tablet with the debug build, editor open on the PC and paired; the agent running on a paired PC with about 10 macros, one of each kind (program, web page, keys, lock, screens off, mic, audio output, sleep, restart, shut down); a Shortcuts widget. Never run a macro while testing: screenshots only, except the owner's checks 2 and 3.
+
+1. [ ] Each of the 8 styles (Grid, Deck, Keycaps, List, Sections, Mic, Dock, Pills) at 4x4, 8x4, 3x4, 6x2, 3x2, 9x2 and 2x1: pick each in the editor and Save. Nothing is cut or overlaps, the text is readable, the hold macros (sleep, restart, shut down and any confirm macro) show their mark at rest (ring, outline, "Hold" or red dot), and "+N" counts the keys that do not fit. Grid shows "Shortcuts" and the PC name from 3x3.
+2. [ ] Owner only: on Sleep, press and release before 1 s, then press and slide the finger off the key before 1 s: the ring fills while pressed and empties, nothing runs on the PC. Never hold the full 1 s while testing.
+3. [ ] Owner only: toggle the mic on the PC (its own shortcut or the Windows mic setting): within 5 s the mic key turns red "Muted" (green "Mic on" in Mic, red in every style that shows the mic key), and back.
+4. [ ] States: stop the agent: "Computer is offline" or "PC unavailable" within 5 s, the keys come back when it restarts. A PC with no macros: "No macros on this computer".
+5. [ ] Editor picker: open the Shortcuts inspector; the 8 thumbnails show the sample macros at once, draw once (each asks the sample once, nothing polls afterwards), do not move, and scrolling and picking do not lag.
