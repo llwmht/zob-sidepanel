@@ -46,3 +46,12 @@ test('parse past the data: shorter hours, no NaN', () => {
   assert.ok(far.hours.length < 24);
   assert.doesNotMatch(JSON.stringify(far), /NaN/);
 });
+test('precipitation covers the period after its label', () => {
+  assert.deepEqual(m.min15.slice(0, 6), [0, 0, 0.3, 0.9, 1.6, 1.9]);
+  const h = SAMPLE_FORECAST.hourly;
+  assert.equal(m.hours[1].mm, h.precipitation[h.time.indexOf('2026-12-01T13:00')]);
+});
+test('min15 null when minutely_15 has times but no precipitation', () => {
+  assert.equal(parseWeather({ ...SAMPLE_FORECAST, minutely_15: { time: SAMPLE_FORECAST.minutely_15.time } }, null, SAMPLE_NOW).min15, null);
+});
+test('visibility in km', () => assert.equal(m.now.vis, 18));
