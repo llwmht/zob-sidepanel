@@ -221,3 +221,13 @@ PC stats styles. Tablet with the debug build, editor open on the PC and paired, 
 5. [ ] Hot CPU turns red: lower `cpuTempWarn` to 40 in the editor and Save (red follows the temperature only, not the load). The CPU part turns red from that temperature: the dial value in Gauges, the value in Chart, the CPU line of the Rings legend, the temperature in the Cores header and the CPU lane in History. Do the same with `gpuTempWarn` for the GPU. The CPU temperature needs the agent run as administrator (and PawnIO, see M6 check 6); as a normal user the temperature shows "—".
 6. [ ] Editor picker: open the PC stats inspector; the style picker shows 9 live thumbnails, opens at once, scrolling and picking do not lag, and the stage follows the choice. Change the CPU or GPU warning in the settings: the thumbnails and the stage turn red at the new threshold. Type a few digits one after another into a warning field: the 9 thumbnails rebuild on every change, and the editor stays responsive (no stuck keystrokes).
 7. [ ] Old agent: with the agent from before this milestone still installed, Cores, Network and Disks say "Needs a newer agent" (the other six styles work as before). After reinstalling the agent on the PC (run the new exe, Install), the three fill in within a few seconds, without pairing again. With the new agent, right after the tablet screen turns on Network may show "—" for about 5 s, never "Needs a newer agent".
+
+## M10
+
+Weather styles. Tablet with the debug build, editor open on the PC and paired; a Weather widget with a place set (latitude and longitude).
+
+1. [ ] Each of the 14 styles (Now, Hourly, Week, Rain, Sun, Details, Hero, Compact, Band, Heatmap, Clock, Wind, Yesterday, Air) at 4x4, 9x2 and 3x2: pick each in the editor and Save. Nothing is cut or overlaps, and the text is readable at two metres.
+2. [ ] Rain against the real sky: on a day with showers, watch Rain for an hour. The countdown ("Rain in 20 min", "Rain stops in 10 min") and the bars match what happens outside.
+3. [ ] Air with the network on, then with `air-quality-api.open-meteo.com` blocked (for example in the router, or a hosts entry on a rooted tablet): Air says "Air quality unavailable", the other styles keep working, and Details loses only its air tile.
+4. [ ] Editor picker: open the Weather inspector; the 14 thumbnails show at once, scrolling and picking do not lag, and the stage follows the choice. The thumbnails make no weather request: the editor's devtools Network tab shows no `open-meteo.com` request from the thumbnail frames (`frame.html?mini`).
+5. [ ] A place outside Europe (for example Tokyo, 35.68, 139.69): Rain still says something true (it falls back to the hourly data there).

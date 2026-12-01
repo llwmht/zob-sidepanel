@@ -55,19 +55,11 @@
 .ck-line { font-size: max(2.2vmin, 0.1em); margin-top: 0.4em; font-variant-numeric: tabular-nums; }
 .ck-line:empty, .ck-date:empty { display: none; }
 
-/* Weather */
-.wx { gap: 0.2em; }
-.wx-now { display: flex; align-items: center; gap: 0.3em; }
-.wx-now .w-big { font-size: 1.15em; }
-.wx-icon { font-size: 0.9em; display: flex; color: var(--label); }
-.wx-cond { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 0.8em; font-size: max(2.2vmin, 0.22em); }
-.wx-text { font-weight: 600; }
-.wx-days { margin-top: auto; padding-top: 0.5em; display: flex; flex-direction: column; gap: 0.35em; font-size: max(2.2vmin, 0.2em); }
-.wx-day { display: grid; grid-template-columns: 3em 1.4em 1fr auto; align-items: center; gap: 0.7em; font-variant-numeric: tabular-nums; }
-.wx-dayicon { display: flex; font-size: 1.3em; }
-.wx-bar { height: 0.35em; border-radius: 1em; background: rgba(255, 255, 255, .16); position: relative; }
-.wx-bar b { position: absolute; top: 0; bottom: 0; border-radius: 1em; background: var(--label); opacity: 0.85; }
-.wx-temps { min-width: 4.5em; text-align: right; }
+/* Weather: the styles (weather/styles.js) reuse .mk-row, .mk-fill, .mk-ell and .mk-chart */
+.wx { justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
+.wx b { font-weight: 600; } /* <b> would otherwise be bold (700), outside the 300-600 weights */
+/* relative: Hero's sky is inset by minus the pane padding from here, so it covers the cell */
+.wx-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 
 /* Markets */
 .mk { position: relative; justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
