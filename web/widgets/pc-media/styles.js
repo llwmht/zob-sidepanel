@@ -4,12 +4,16 @@
 // styles so taps carry the same data-sp, and the knob is data-sp="knob" (the widget turns its angle into a volume).
 import { esc, textW } from '../draw.js';
 import { formatMs } from '../spotify/format.js';
-import { STYLES as SP, setup, out, fs, vm, ic, art, controls, playBtn, idle, clamp, num, dur, pos, HEX } from '../spotify/styles.js';
+import { STYLES as SP, setup, out, fs, vm, ic, art, controls, playBtn, idle, errorOf, clamp, num, dur, pos, HEX } from '../spotify/styles.js';
 import { PC_VIEW } from './format.js';
 
 const acc = (view) => (HEX.test(view.accent) ? view.accent : PC_VIEW.accent);
 const volOf = (s) => (s.device && s.device.supportsVolume && num(s.device.volumePercent) ? clamp(s.device.volumePercent, 0, 100) : null);
 const sub = (t) => [t.artists, t.album].filter(Boolean).join(' · ');
+// The second line: a failed action (view.error) or the state's error in orange, else `text` muted.
+const secondLine = (s, view, text, size) => { const e = errorOf(s, view); return e ? ell(esc(e), size, 500, ';color:var(--orange)') : text ? ell(esc(text), size, 500, ';opacity:.6') : ''; };
+// The same after the title on one line.
+const tail = (s, view, text) => { const e = errorOf(s, view); return e ? `<span style="color:var(--orange);font-weight:500"> · ${esc(e)}</span>` : text ? `<span class="w-muted" style="font-weight:500"> · ${esc(text)}</span>` : ''; };
 const ell = (text, size, weight, more = '') => `<span class="mk-ell" style="${fs(size)};font-weight:${weight};line-height:1.2;max-width:100%${more}">${text}</span>`;
 // The controls that fit w x h vmin, else play/pause alone when it fits, else nothing; and the width they take.
 function ctlOrPlay(s, view, v, w, h) {
@@ -55,30 +59,30 @@ export const STYLES = {
     const second = [app, sub(t)].filter(Boolean).join(' · ');
     if (gh === 1) {
       const S = H * 0.95, ctl = gw >= 6 ? ctlOrPlay(s, view, 2.6, W - S - 2 - 16 - 1.4, H) : { html: '' };
-      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${knob(vol, S, col)}<span class="mk-ell" style="flex:1;${fs(2.4)};line-height:1.2"><span style="font-weight:600">${esc(t.title)}</span>${app ? `<span class="w-muted" style="font-weight:500"> · ${esc(app)}</span>` : ''}</span>${ctl.html}</div>`);
+      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${knob(vol, S, col)}<span class="mk-ell" style="flex:1;${fs(2.4)};line-height:1.2"><span style="font-weight:600">${esc(t.title)}</span>${tail(s, view, app)}</span>${ctl.html}</div>`);
     }
     const side = W / H > 1.5;
     if (side) {
       const S = Math.min(H * 0.95, W * 0.45), colW = W - S - 3, textH = 2.8 * 1.2 + 0.6 + 2.4;
       const ctl = colW >= 22 ? controls(s, view, 3.4, colW, H - textH - 1, false) : null;
       return out(`<div class="mk-row" style="flex:1;gap:3vmin;min-width:0;min-height:0">${knob(vol, S, col)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.6vmin">
-        ${ell(esc(t.title), 2.8, 600)}${second ? ell(esc(second), 2, 500, ';opacity:.6') : ''}${ctl ? `<div style="margin-top:.4vmin">${ctl.html}</div>` : ''}</div></div>`);
+        ${ell(esc(t.title), 2.8, 600)}${secondLine(s, view, second, 2)}${ctl ? `<div style="margin-top:.4vmin">${ctl.html}</div>` : ''}</div></div>`);
     }
     const textH = 2.4 * 1.2 + 0.6 + 2.4, ctl = gh >= 3 ? controls(s, view, 3, W, 5.1, false) : null;
     const S = Math.max(4.4, Math.min(W * 0.9, H - textH - 1.2 - (ctl ? ctl.h + 1.2 : 0)));
     return out(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vmin;min-height:0;min-width:0">${knob(vol, S, col)}
-      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:.6vmin;min-width:0;width:100%">${ell(esc(t.title), 2.4, 600)}${second ? ell(esc(second), 2, 500, ';opacity:.6') : ''}</div>${ctl ? ctl.html : ''}</div>`);
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:.6vmin;min-width:0;width:100%">${ell(esc(t.title), 2.4, 600)}${secondLine(s, view, second, 2)}</div>${ctl ? ctl.html : ''}</div>`);
   },
 
   // Which app plays, large, with the cover, title, progress with the volume, and the controls.
   source(s, box, view) {
     const c = setup(box), { gw, gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
-    const t = s.track, vol = volOf(s), col = acc(view), app = (s.device && s.device.name) || 'PC';
+    const t = s.track, vol = volOf(s), col = acc(view), app = (s.device && s.device.name) || 'PC', err = errorOf(s, view);
     if (gh === 1) {
       const size = clamp(H * 0.7, 2, 3.4), appW = Math.min(textW(app, size), W * 0.4);
       const ctl = gw >= 6 ? ctlOrPlay(s, view, 2.6, W - appW - 12 - 2 * 2, H) : { html: '' };
-      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0"><span class="mk-ell" style="${fs(size)};font-weight:300;flex:none;max-width:${vm(appW)}">${esc(app)}</span><span class="mk-ell w-muted" style="flex:1;${fs(2.2)};font-weight:500">${esc(t.title)}</span>${ctl.html}</div>`);
+      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0"><span class="mk-ell" style="${fs(size)};font-weight:300;flex:none;max-width:${vm(appW)}">${esc(app)}</span>${err ? `<span class="mk-ell" style="flex:1;${fs(2.2)};font-weight:500;color:var(--orange)">${esc(err)}</span>` : `<span class="mk-ell w-muted" style="flex:1;${fs(2.2)};font-weight:500">${esc(t.title)}</span>`}${ctl.html}</div>`);
     }
     const long = s.playing ? 'Playing on the PC' : 'Paused on the PC', head = textW(long, 2) + 3.4 <= W ? long : s.playing ? 'Playing' : 'Paused';
     const ctl = controls(s, view, gh >= 3 ? 3.6 : 2.8, W, gh >= 3 ? 6.12 : 4.76, false);
@@ -90,7 +94,7 @@ export const STYLES = {
     const showVol = volW > 0 && textW(full, 2) + volW <= W, times = textW(full, 2) + (showVol ? volW : 0) <= W ? full : formatMs(pos(s));
     const volText = !showVol ? '' : `<span class="mk-row" style="gap:.6vmin;flex:none">${ic('speaker', 2, 'currentColor')}<span>${Math.round(vol)}%</span></span>`;
     return out(`<div style="flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;gap:.8vmin">
-      <div class="mk-row" style="gap:1vmin;color:${col};${fs(2)};font-weight:600;line-height:1.2;flex:none">${ic('computer', 2.4, col)}<span class="mk-ell">${head}</span></div>
+      <div class="mk-row" style="gap:1vmin;color:${err ? 'var(--orange)' : col};${fs(2)};font-weight:600;line-height:1.2;flex:none">${ic('computer', 2.4, err ? 'var(--orange)' : col)}<span class="mk-ell">${err ? esc(err) : head}</span></div>
       <div class="mk-ell" style="${fs(big)};font-weight:300;letter-spacing:-.02em;line-height:1.05;flex:none">${esc(app)}</div>
       <div class="mk-row" style="gap:1.6vmin;min-width:0;flex:none">${thumbS ? art(t, thumbS, 1.2) : ''}<div style="min-width:0;flex:1;display:flex;flex-direction:column">${ell(esc(t.title), 2.6, 600)}${showSub ? ell(esc(sub(t)), 2.1, 500, ';opacity:.6') : ''}</div></div>
       <div class="mk-fill"></div>
@@ -107,8 +111,8 @@ export const STYLES = {
     const thumbS = gw >= 4 ? Math.min(rows ? 7 : 4.4, H) : 0, volW = gw >= 6 && vol !== null ? Math.min(22, W * 0.22) : 0;
     const gaps = (thumbS ? 1 : 0) + 1 + (volW ? 1 : 0), ctl = ctlOrPlay(s, view, 2.8, W - thumbS - 12 - volW - 1.8 * gaps, Math.min(H, 4.76));
     const text = rows
-      ? `<div style="min-width:0;flex:1;display:flex;flex-direction:column">${ell(esc(t.title), 2.4, 600)}${second ? ell(esc(second), 2, 500, ';opacity:.6') : ''}</div>`
-      : `<span class="mk-ell" style="flex:1;${fs(2.4)};line-height:1.2"><span style="font-weight:600">${esc(t.title)}</span>${second ? `<span class="w-muted" style="font-weight:500"> · ${esc(second)}</span>` : ''}</span>`;
+      ? `<div style="min-width:0;flex:1;display:flex;flex-direction:column">${ell(esc(t.title), 2.4, 600)}${secondLine(s, view, second, 2)}</div>`
+      : `<span class="mk-ell" style="flex:1;${fs(2.4)};line-height:1.2"><span style="font-weight:600">${esc(t.title)}</span>${tail(s, view, second)}</span>`;
     const volBar = volW ? `<div class="mk-row" style="gap:.8vmin;flex:none;width:${vm(volW)}">${ic('speaker', 2.4, 'rgba(255,255,255,.7)')}<div data-sp="volume" style="flex:1;height:4.4vmin;display:flex;align-items:center;cursor:pointer;min-width:0"><div style="flex:1;height:.6vmin;border-radius:99px;background:rgba(255,255,255,.18)"><div style="height:100%;width:${vol.toFixed(1)}%;background:${col};border-radius:99px"></div></div></div></div>` : '';
     return out(`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:1vmin;min-height:0;min-width:0">
       <div class="mk-row" style="gap:1.8vmin;min-width:0">${thumbS ? art(t, thumbS, 0.8, rows) : ''}${text}${ctl.html}${volBar}</div>${rows ? bar(s, 0.5) : ''}</div>`);
