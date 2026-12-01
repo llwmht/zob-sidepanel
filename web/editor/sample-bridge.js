@@ -117,7 +117,8 @@ const ANSWERS = {
     { id: 'tv', name: 'Living room TV', type: 'TV', active: false, volumePercent: 30, supportsVolume: false },
   ],
   'spotify.queue': () => TRACKS.slice(1),
-  'spotify.recent': () => [5, 3, 2, 4, 1].map((i, n) => ({ ...TRACKS[i], playedAt: iso(Date.now() - [3, 8, 14, 22, 60][n] * MIN) })),
+  // durationMs is not part of a recent item (docs/bridge.md).
+  'spotify.recent': () => [5, 3, 2, 4, 1].map((i, n) => (({ durationMs, ...t }) => ({ ...t, playedAt: iso(Date.now() - [3, 8, 14, 22, 60][n] * MIN) }))(TRACKS[i])),
   'spotify.liked': () => false,
   'pc.state': pcState,
   'pc.list': () => [
