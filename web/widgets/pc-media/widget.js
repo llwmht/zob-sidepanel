@@ -53,7 +53,7 @@ export function mount(cell, ctx) {
   let state = null; // the last pc.state answer
   let fetchedAt = 0;
   let coverVersion = null; // the version coverUrl shows or is loading
-  let coverUrl = null;
+  let coverUrl = null; // a blob: URL: the data: URL can be MBs, and the styles redraw every second and drag frame
   let dead = false;
   let pressed = false; // a finger is down: a redraw now would swallow its tap
   let pending = false;
@@ -106,18 +106,21 @@ export function mount(cell, ctx) {
   const message = (e) => (e && e.message) || String(e);
 
   // The cover once per coverVersion; an answer for an older track is dropped. Its colours for the colour styles.
+  const dropCover = () => { if (coverUrl) URL.revokeObjectURL(coverUrl); coverUrl = null; };
   const loadCover = async (v) => {
     coverVersion = v;
-    coverUrl = null;
+    dropCover();
     view.colours = GREY;
     if (!v) return;
     try {
-      const url = await ctx.bridge.call('pc.cover', { v });
-      if (dead || coverVersion !== v || !url) return;
-      coverUrl = url;
+      const data = await ctx.bridge.call('pc.cover', { v });
+      if (dead || coverVersion !== v || !data) return;
+      const blob = await (await fetch(data)).blob();
+      if (dead || coverVersion !== v) return;
+      coverUrl = URL.createObjectURL(blob);
       render();
       if (COLOUR_STYLES.includes(style)) {
-        coverColours(url).then((c) => { if (!dead && coverVersion === v) { view.colours = c; render(); } });
+        coverColours(coverUrl).then((c) => { if (!dead && coverVersion === v) { view.colours = c; render(); } });
       }
     } catch (e) { /* no cover is fine */ }
   };
@@ -150,7 +153,7 @@ export function mount(cell, ctx) {
 
   if (ctx.mini) {
     poll();
-    return () => { dead = true; cancelAnimationFrame(frame); ro.disconnect(); };
+    return () => { dead = true; cancelAnimationFrame(frame); ro.disconnect(); dropCover(); };
   }
 
   // A failed action shows for 5 s; the PC is asked again at once after any action. Resolves whether it worked.
@@ -249,6 +252,7 @@ export function mount(cell, ctx) {
     clearTimeout(flashTimer);
     cancelAnimationFrame(frame);
     ro.disconnect();
+    dropCover();
     removeEventListener('pointerup', onUp, true);
     removeEventListener('pointercancel', onUp, true);
     motion.removeEventListener('change', onMotion);
