@@ -117,6 +117,13 @@ code { font-size: 12px; color: var(--label-2); word-break: break-all; }
 .chip-x:hover { background: var(--fill-2); color: var(--label); }
 .form .box .symbols input[type=search] { width: 100%; }
 .symbols .place-list { left: 0; right: auto; width: 100%; }
+/* Countdown "when": Every week / Once, then day or date and a time */
+.when .presets { margin: 0 0 8px; }
+.when .presets button { height: 28px; }
+.when-fields { display: flex; gap: 8px; }
+.form .box .when-fields select, .form .box .when-fields input { flex: 1; width: auto; min-width: 0; text-align: left; background: rgba(255, 255, 255, .06); border: 0; border-radius: 6px; color: var(--label); padding: 5px 8px; color-scheme: dark; }
+.when-fields [hidden] { display: none; }
+.form .box input[type=date]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .5; }
 .form .box input:focus { color: var(--label); }
 .form .box select option { background: #1c1c1e; }
 .form .box input[type=time]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .5; }
