@@ -352,18 +352,23 @@ export const STYLES = {
       const full = known.map((d) => inlineItem(d.name, d.kind, hl(d), u)); // only the highs when the first day does not fit
       return { html: `${gh >= 3 ? head(c, view) : ''}${fitLine(c, !full.length ? [txt('—')] : full[0][1] <= w / u ? full : known.map((d) => inlineItem(d.name, d.kind, T(d.hi), u)))}`, charts: c.charts };
     }
-    const lw = Math.max(...known.map((d) => Math.max(textW(d.name, 2), textW(T(d.hi), 2), textW(T(d.lo), 2)))); // widest label, vmin
-    const k = clamp(1 + Math.floor((w / u - lw - 1) / (lw + 1.2)), 2, Math.min(gw <= 3 ? 4 : 7, known.length)), list = known.slice(0, k);
+    const lws = known.map((d) => Math.max(textW(d.name, 2), textW(T(d.hi), 2), textW(T(d.lo), 2))); // each day's widest label, vmin
+    const pads = (k) => [Math.max(3, lws[0] / 2 + 0.5), Math.max(3, lws[k - 1] / 2 + 0.5)];
+    // As many days as fit with each pair of neighbouring labels at least 1vmin apart.
+    const fits = (k) => { const [pl, pr] = pads(k), sp = (w / u - pl - pr) / (k - 1); return lws.slice(0, k - 1).every((a, i) => sp >= (a + lws[i + 1]) / 2 + 1); };
+    let k = Math.min(gw <= 3 ? 4 : 7, known.length);
+    while (k > 2 && !fits(k)) k--;
+    const list = known.slice(0, k), [padL, padR] = pads(k);
     const chart = c.chart((cw, ch, id) => {
       const fsz = 2 * u, icS = ch > 18 * u ? 3.6 * u : 0, gap = icS ? 0.6 * u : 0, labH = fsz * 1.5, rainH = ch > 14 * u ? ch * 0.14 : 0;
-      const top = fsz * 1.8, bot = ch - labH - icS - gap - rainH - fsz * 1.6, pad = Math.max(3 * u, (lw / 2 + 0.5) * u);
+      const top = fsz * 1.8, bot = ch - labH - icS - gap - rainH - fsz * 1.6;
       const lo = Math.min(...list.map((d) => d.lo)), hi = Math.max(...list.map((d) => d.hi));
-      const X = (i) => pad + i * (cw - 2 * pad) / (k - 1), Y = (t) => top + (1 - (t - lo) / (hi - lo || 1)) * (bot - top);
+      const X = (i) => padL * u + i * (cw - (padL + padR) * u) / (k - 1), Y = (t) => top + (1 - (t - lo) / (hi - lo || 1)) * (bot - top);
       const H = list.map((d, i) => [X(i), Y(d.hi)]), L = list.map((d, i) => [X(i), Y(d.lo)]);
       let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SUN}" stop-opacity=".45"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".35"/></linearGradient></defs>
         <path d="${smooth(H)}L${smooth([...L].reverse()).slice(1)}Z" fill="url(#${id})"/>
         <path d="${smooth(H)}" fill="none" stroke="${SUN}" stroke-width="2.6"/><path d="${smooth(L)}" fill="none" stroke="${BLUE}" stroke-width="2.6"/>`;
-      const bw = Math.min(5 * u, (cw - 2 * pad) / k * 0.4);
+      const bw = Math.min(5 * u, (cw - (padL + padR) * u) / k * 0.4);
       list.forEach((d, i) => {
         s += `<circle cx="${X(i)}" cy="${Y(d.hi)}" r="3.2" fill="${SUN}"/><circle cx="${X(i)}" cy="${Y(d.lo)}" r="3.2" fill="${BLUE}"/>
           <text x="${X(i)}" y="${Y(d.hi) - fsz * 0.6}" fill="#fff" font-size="${fsz}" font-weight="600" text-anchor="middle">${T(d.hi)}</text>
@@ -425,7 +430,7 @@ export const STYLES = {
     svg += hs.map((x, i) => (wet[i] ? `<path d="${seg(i, 23, 26)}" fill="${BLUE}"/>` : '')).join('');
     if (labels) [0, 6, 12, 18].forEach((k) => { if (k >= hs.length) return; const a = k / 24 * 2 * Math.PI - Math.PI / 2;
       svg += `<text x="${(50 + 44 * Math.cos(a)).toFixed(2)}" y="${(50 + 44 * Math.sin(a)).toFixed(2)}" fill="rgba(235,235,245,.55)" font-size="${(2 * u * V / S).toFixed(2)}" font-weight="600" text-anchor="middle" dominant-baseline="central">${k ? hs[k].label : 'Now'}</text>`; });
-    svg += '<circle cx="50" cy="11.5" r="2" fill="#fff"/>';
+    svg += '<circle cx="50" cy="12" r="2" fill="#fff"/>';
     const inner = 56 * S / V / u, big = clamp(Math.min(inner * 0.34, inner * 0.8 / textW(T(n.t), 1)), 2, 12); // inner circle, vmin
     const words = inner >= 12 && textW(n.text, 2) <= inner * 0.85;
     const dial = !hs.length ? `<b class="w-big" style="${fs(5)}">${T(n.t)}</b>` : `<div style="position:relative;width:${S}px;height:${S}px;flex:none"><svg width="${S}" height="${S}" viewBox="${(50 - V / 2)} ${(50 - V / 2)} ${V} ${V}" style="display:block">${svg}</svg>
@@ -475,7 +480,10 @@ export const STYLES = {
     const y0 = m.yesterday[0], diff = num(n.t) && num(y0) ? Math.round(n.t - y0) : null;
     const word = diff === null ? '' : diff < 0 ? 'colder' : 'warmer';
     const says = diff === null ? ['—'] : Math.abs(diff) <= 1 ? ['Same as yesterday', 'As yesterday'] : [`${Math.abs(diff)}° ${word} than yesterday`, `${Math.abs(diff)}° ${word}`];
-    if (gh === 1) return { html: fitLine(c, [tempItem(n.t), txt(fitText(says, w / u - textW(T(n.t), 3.2) - 1.6, 2.2), 2.2, ';font-weight:600')]), charts: c.charts };
+    if (gh === 1) { // the sentence wins over the temperature when both do not fit
+      const beside = fitText(says, w / u - textW(T(n.t), 3.2) - 1.6, 2.2), both = textW(beside, 2.2) + textW(T(n.t), 3.2) + 1.6 <= w / u;
+      return { html: fitLine(c, both ? [tempItem(n.t), txt(beside, 2.2, ';font-weight:600')] : [txt(fitText(says, w / u, 2.2), 2.2, ';font-weight:600')]), charts: c.charts };
+    }
     if (gh <= 2 && gw <= 3) return { html: `<b class="w-big" style="${fs(5)}">${T(n.t)}</b><span style="font-weight:600;margin-top:.6vmin;white-space:nowrap">${fitText(says, w / u, 2.2)}</span>`, charts: c.charts };
     const pairs = [];
     for (let i = 0; i < k; i++) if (num(m.hours[i].t) && num(m.yesterday[i])) pairs.push([i, m.hours[i].t, m.yesterday[i]]);
@@ -488,10 +496,12 @@ export const STYLES = {
         <path d="${smooth(B)}L${smooth([...A].reverse()).slice(1)}Z" fill="url(#${id})"/>
         <path d="${smooth(B)}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2" stroke-dasharray="4 5"/><path d="${smooth(A)}" fill="none" stroke="#fff" stroke-width="2.6"/>
         <circle cx="${A[0][0]}" cy="${A[0][1]}" r="4" fill="#fff"/>`;
-      if (ends) { // the lower line's label goes under it when the two ends are close
-        const e = A[A.length - 1], f = B[B.length - 1], close = Math.abs(e[1] - f[1]) < fsz * 1.5;
-        const ya = close && e[1] >= f[1] ? e[1] + fsz * 1.3 : e[1] - fsz * 0.6, yb = close && f[1] > e[1] ? f[1] + fsz * 1.3 : f[1] - fsz * 0.6;
-        s += `<text x="${e[0]}" y="${ya}" fill="#fff" font-size="${fsz}" font-weight="600" text-anchor="end">Today</text><text x="${f[0]}" y="${yb}" fill="rgba(235,235,245,.6)" font-size="${fsz}" font-weight="600" text-anchor="end">Yesterday</text>`;
+      if (ends) { // the line that ends higher gets the label above both curves, the other one the label below both
+        const x1 = A[A.length - 1][0], ys = (lw) => [...A, ...B].filter(([x]) => x >= x1 - lw * u - fsz).map(([, y]) => y);
+        const todayUp = A[A.length - 1][1] <= B[B.length - 1][1], [up, down] = todayUp ? ['Today', 'Yesterday'] : ['Yesterday', 'Today'];
+        const yUp = Math.min(...ys(textW(up, 2))) - fsz * 0.6, yDown = Math.max(...ys(textW(down, 2))) + fsz * 1.3;
+        const lab = (t, y) => `<text x="${x1}" y="${y}" fill="${t === 'Today' ? '#fff' : 'rgba(235,235,245,.6)'}" font-size="${fsz}" font-weight="600" text-anchor="end">${t}</text>`;
+        s += lab(up, yUp) + lab(down, yDown);
       }
       return s + hourTicks(m, k, X, ch, u);
     });
