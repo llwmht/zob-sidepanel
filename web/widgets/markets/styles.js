@@ -1,7 +1,7 @@
 // The 8 Markets styles, ported from protos/liquid-glass/markets.html. Each one takes the quotes, the body
 // box {w, h, u} (px, u = 1vmin) and the view, and returns an HTML string plus chart callbacks: every
 // <div class="mk-chart" data-c="i"> is filled by the widget with <svg viewBox="0 0 w h">${charts[i](w, h)}</svg>.
-import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, textW, windowOf, windowPct, gappedPath } from './draw.js';
+import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, textW, windowOf, windowPct, gappedPath, gapBridges } from './draw.js';
 import { formatPrice, formatChange } from './format.js';
 
 const HUES = ['#64d2ff', '#ffd60a', '#bf5af2', '#ff9f0a', '#ff375f', '#e5e5ea'];
@@ -213,7 +213,10 @@ export const STYLES = {
         quotes.forEach((q, i) => {
           if (!q.pts.length) { ends.push([y0, q, i]); return; }
           const xy = q.pts.map(([t, v]) => [X(t), Y(v)]), [lx, ly] = xy[xy.length - 1], col = hue(i);
-          s += `<path d="${gappedPath(xy, q.pts.map((p) => p[0]), GAP(win))}" fill="none" stroke="${col}" stroke-width="${i ? 1.8 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`
+          const ts = q.pts.map((p) => p[0]), bridges = gapBridges(xy, ts, GAP(win));
+          // Closed-market stretches: a faint dotted link between the two ends, so each line still reads as one.
+          s += `<path d="${gappedPath(xy, ts, GAP(win))}" fill="none" stroke="${col}" stroke-width="${i ? 1.8 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`
+            + (bridges ? `<path d="${bridges}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="1.4" stroke-dasharray="1.5 4" stroke-linecap="round"/>` : '')
             + `<circle cx="${lx}" cy="${ly}" r="6" fill="${col}" opacity=".25"/><circle cx="${lx}" cy="${ly}" r="3" fill="${col}"/>`;
           ends.push([ly, q, i]);
         });
