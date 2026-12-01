@@ -52,3 +52,15 @@ test('stop.now runs a call without overlapping the poll', async () => {
   stop();
   assert.equal(max, 1);
 });
+
+test('pollWhileActive calls once when the hidden page warms up, and stop unsubscribes', async () => {
+  let warm = null;
+  let calls = 0;
+  const stop = pollWhileActive({ active: () => false, onWarm: (fn) => { warm = fn; return () => { warm = null; }; } }, 1000, async () => { calls++; });
+  assert.equal(calls, 0);
+  warm();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls, 1);
+  stop();
+  assert.equal(warm, null);
+});

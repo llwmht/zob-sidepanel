@@ -101,9 +101,11 @@ export function mount(cell, ctx) {
   const ro = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); }); });
   ro.observe(cell);
   tick();
+  const offWarm = ctx.onWarm?.(render); // drawn before the page shows, not when its next second comes
 
   return () => {
     dead = true;
+    offWarm?.();
     clearTimeout(timeout);
     cancelAnimationFrame(frame);
     ro.disconnect();

@@ -48,3 +48,25 @@ test('next and prev wrap and restart the page timer', () => {
   at(12); assert.equal(r.tick(), false);
   at(13); assert.equal(r.tick(), true);
 });
+
+test('upcoming names the next page only within the lead before it shows, and wraps', () => {
+  const { r, at } = setup([10, 20]);
+  at(4.9); assert.equal(r.upcoming(5000), null);
+  at(5); assert.equal(r.upcoming(5000), 1);
+  at(10); r.tick();
+  at(24); assert.equal(r.upcoming(5000), null);
+  at(25); assert.equal(r.upcoming(5000), 0);
+});
+
+test('upcoming is null while paused, then follows the page restarted after the pause', () => {
+  const { r, at } = setup([10, 10]);
+  at(8); r.touch(); // paused until 68
+  at(60); assert.equal(r.upcoming(5000), null);
+  at(68); assert.equal(r.upcoming(5000), null); // the page runs 10 s again from 68
+  at(73); assert.equal(r.upcoming(5000), 1);
+});
+
+test('upcoming is null when rotation is disabled or there is one page', () => {
+  assert.equal(setup([10, 10], { enabled: false }).r.upcoming(1e9), null);
+  assert.equal(setup([10]).r.upcoming(1e9), null);
+});

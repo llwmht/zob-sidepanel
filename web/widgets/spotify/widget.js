@@ -273,8 +273,14 @@ export function mount(cell, ctx) {
   render();
   tick();
   const timer = setInterval(tick, TICK_MS);
+  // Before the page shows: Spotify and the lists once if due (they render hidden), no progress or animations.
+  const offWarm = ctx.onWarm?.(() => {
+    if (Date.now() - polledAt >= POLL_MS) poll();
+    if (state && state.connected && Date.now() - listsAt >= LIST_MS) refreshLists();
+  });
   return () => {
     dead = true;
+    offWarm?.();
     clearInterval(timer);
     clearTimeout(flashTimer);
     cancelAnimationFrame(frame);
