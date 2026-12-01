@@ -175,3 +175,85 @@ test('Mosaic shows the queue and recent covers, Ring a progress ring', () => {
   assert.ok((html.match(/<img/g) || []).length >= 4);
   assert.match(STYLES.ring(S, boxFor(4, 4), VIEW).html, /stroke-dasharray/);
 });
+
+// The switches a PC player uses (view.accent / seek / idleControls, no shuffle or repeat, canPrevious / canNext, no duration).
+const TEN = ['now', 'cover', 'ambient', 'vinyl', 'controls', 'mini', 'bars', 'ring', 'cassette', 'poster'];
+const PC_SIZES = [[2, 1], [4, 2], [6, 4], [12, 8]];
+const count = (html, re) => (html.match(re) || []).length;
+const each = (fn) => { for (const name of TEN) for (const [gw, gh] of PC_SIZES) fn(name, boxFor(gw, gh), `${name} ${gw}x${gh}`); };
+
+test('view.seek === false draws no seek area and no pointer on the bars', () => {
+  let on = 0;
+  each((name, box, where) => {
+    on += count(STYLES[name](S, box, VIEW).html, /data-sp="seek"/g);
+    const html = STYLES[name](S, box, { ...VIEW, seek: false }).html;
+    assert.equal(count(html, /data-sp="seek"/g), 0, where);
+    for (const chunk of html.split('<div').filter((c) => /height:3vmin|min-height:3vmin/.test(c))) assert.doesNotMatch(chunk.split('>')[0], /cursor:pointer/, where);
+  });
+  assert.ok(on > 0);
+});
+
+test('without shuffle and repeat in the state, no such buttons; with them, as before', () => {
+  const { shuffle, repeat, ...pc } = S;
+  let on = 0;
+  each((name, box, where) => {
+    const html = STYLES[name](pc, box, VIEW).html;
+    assert.equal(count(html, /data-sp="(shuffle|repeat)"/g), 0, where);
+    on += count(STYLES[name](S, box, VIEW).html, /data-sp="shuffle"/g);
+  });
+  assert.ok(on > 0);
+});
+
+test('canPrevious / canNext === false dim that button: no data-sp, disabled', () => {
+  for (const [key, action] of [['canPrevious', 'previous'], ['canNext', 'next']]) {
+    let seen = 0;
+    each((name, box, where) => {
+      const re = new RegExp(`data-sp="${action}"`, 'g'), was = count(STYLES[name](S, box, VIEW).html, re);
+      for (const s of [{ ...S, [key]: true }, { ...S, [key]: undefined }]) assert.equal(count(STYLES[name](s, box, VIEW).html, re), was, where);
+      const html = STYLES[name]({ ...S, [key]: false }, box, VIEW).html;
+      assert.equal(count(html, re), 0, where);
+      if (was) { seen++; assert.match(html, new RegExp(`<button type="button" disabled aria-label="${action === 'next' ? 'Next' : 'Previous'}"[^>]*opacity:\.3`), where); }
+    });
+    assert.ok(seen > 0, key);
+  }
+});
+
+test('no duration: "Live" where the times were, never 0:00 / 0:00', () => {
+  const live = { ...S, track: { ...S.track, durationMs: 0 }, progressMs: 0 };
+  for (const name of ['now', 'ambient', 'bars', 'ring', 'poster']) {
+    assert.ok(STYLES[name](live, boxFor(12, 8), VIEW).html.includes('Live'), name);
+    assert.ok(!STYLES[name](S, boxFor(12, 8), VIEW).html.includes('Live'), `${name} with a duration`);
+  }
+  each((name, box, where) => {
+    const html = STYLES[name](live, box, VIEW).html;
+    assert.doesNotMatch(html, /0:00 \/ 0:00|0:00|−/, where);
+    clean(STYLES[name](live, box, VIEW), where);
+  });
+  assert.ok(STYLES.bars(live, boxFor(6, 2), VIEW).html.includes('Live'));
+});
+
+test('view.accent replaces the green in the ten styles, not in Queue or Devices', () => {
+  const s = { ...S, shuffle: true, repeat: 'context' }, v = { ...VIEW, liked: true };
+  each((name, box, where) => {
+    assert.ok(!STYLES[name](s, box, { ...v, accent: '#64d2ff' }).html.includes('#1ed760'), where);
+  });
+  for (const name of ['now', 'controls', 'mini', 'ring']) {
+    assert.ok(STYLES[name](s, boxFor(12, 8), v).html.includes('#1ed760'), `${name} default`);
+    assert.ok(STYLES[name](s, boxFor(12, 8), { ...v, accent: '#64d2ff' }).html.includes('#64d2ff'), `${name} accent`);
+  }
+  assert.ok(STYLES.controls(s, boxFor(12, 8), { ...v, accent: 'red;x' }).html.includes('#1ed760')); // not a colour: the default
+  assert.ok(STYLES.devices(s, boxFor(12, 8), { ...v, accent: '#64d2ff' }).html.includes('#1ed760'));
+});
+
+test('a Computer device gets the computer icon in the device line', () => {
+  const html = (type) => STYLES.controls({ ...S, device: { ...S.device, type } }, boxFor(6, 4), VIEW).html;
+  assert.ok(html('Computer').includes('<rect x="3" y="5" width="18" height="11"'));
+  assert.ok(!html('Speaker').includes('<rect x="3" y="5" width="18" height="11"'));
+});
+
+test('view.idleControls === false: the idle view has no play button', () => {
+  each((name, box, where) => {
+    assert.match(STYLES[name](STATES.idle, box, VIEW).html, /data-sp="play"/, where);
+    assert.doesNotMatch(STYLES[name](STATES.idle, box, { ...VIEW, idleControls: false }).html, /data-sp="play"/, where);
+  });
+});

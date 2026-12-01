@@ -10,9 +10,10 @@ import { esc, cells, textW } from '../draw.js';
 import { formatMs, view as screen } from './format.js';
 import { GREY } from './colours.js';
 
-const GREEN = '#1ed760', DIM = 'rgba(255,255,255,.6)';
+const GREEN = '#1ed760', DIM = 'rgba(255,255,255,.6)', HEX = /^#[0-9a-f]{6}$/i;
 const HINT = 'Reconnect Spotify in Settings to see this';
 const HINTS = [HINT, 'Reconnect Spotify in Settings', 'Reconnect Spotify'];
+const accent = (view) => (HEX.test(view.accent) ? view.accent : GREEN);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const fs = (v) => `font-size:${Math.max(2, v).toFixed(2)}vmin`;
@@ -30,7 +31,6 @@ const moving = (s, view) => !!s.playing && !view.reduceMotion;
 const clock = (view) => (num(view.animMs) ? view.animMs / 1000 : 0);
 // A turn every `period` s, picked up where the clock says it is.
 const spin = (period, view) => `animation-duration:${period}s;animation-delay:${(-(clock(view) % period)).toFixed(2)}s`;
-const HEX = /^#[0-9a-f]{6}$/i;
 const coloursOf = (view) => (Array.isArray(view.colours) && view.colours.length === 3 && view.colours.every((c) => HEX.test(c)) ? view.colours : GREY);
 
 function rng(seed) { let s = seed; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -83,8 +83,10 @@ function btn(icon, action, v, o = {}) {
   const inner = o.primary
     ? `<span style="width:${vm(v * 1.7)};height:${vm(v * 1.7)};border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center">${ic(icon, v)}</span>`
     : ic(icon, v, o.col || '#fff');
-  return `<button type="button" data-sp="${action}" aria-label="${o.label || LABEL[action]}"${o.pressed !== undefined ? ` aria-pressed="${o.pressed}"` : ''} style="${RESET};flex:none;width:${vm(T)};height:${vm(T)};display:flex;align-items:center;justify-content:center">${inner}</button>`;
+  return `<button type="button"${o.disabled ? ' disabled' : ` data-sp="${action}"`} aria-label="${o.label || LABEL[action]}"${o.pressed !== undefined ? ` aria-pressed="${o.pressed}"` : ''} style="${RESET};flex:none;width:${vm(T)};height:${vm(T)};display:flex;align-items:center;justify-content:center${o.disabled ? ';opacity:.3' : ''}">${inner}</button>`;
 }
+// Previous or next, dimmed and dead when the state says the player cannot (only PC players send canPrevious / canNext).
+const nav = (s, action, v) => btn(action, action, v, { disabled: s[action === 'next' ? 'canNext' : 'canPrevious'] === false });
 const playBtn = (s, v) => btn(s.playing ? 'pause' : 'play', s.playing ? 'pause' : 'play', v, { primary: true });
 // A tappable block (a Recent track) when there is an action, else a plain one.
 const tap = (action, inner, style) => (action
@@ -94,24 +96,27 @@ const tap = (action, inner, style) => (action
 // Shuffle, previous, play or pause, next, repeat for icons of v vmin: the row's width and height in vmin.
 const ctlW = (v, extras) => target(v, true) + 2 * target(v) + (extras ? 2 * target(v * 0.75) : 0) + (extras ? 4 : 2) * v * 0.3;
 // The largest icons up to v that fit w x h vmin, without shuffle and repeat when they do not fit; null when nothing fits.
-function controls(s, v, w, h, extras) {
+function controls(s, view, v, w, h, extras) {
   v = Math.min(v, Math.max(2, h / 1.7));
+  extras = extras && 'shuffle' in s && 'repeat' in s; // a PC player has neither
   if (extras && ctlW(2, true) > w) extras = false;
   while (v > 2 && ctlW(v, extras) > w) v -= 0.1;
   if (ctlW(v, extras) > w || target(v, true) > h + 0.01) return null;
-  const rep = s.repeat === 'track' ? 'repeatOne' : 'repeat', on = (x) => (x ? GREEN : DIM);
-  const html = `<div class="mk-row" style="justify-content:center;gap:${vm(v * 0.3)};flex:none">${extras ? btn('shuffle', 'shuffle', v * 0.75, { col: on(s.shuffle), pressed: !!s.shuffle }) : ''}${btn('previous', 'previous', v)}${playBtn(s, v)}${btn('next', 'next', v)}${extras ? btn(rep, 'repeat', v * 0.75, { col: on(s.repeat && s.repeat !== 'off'), label: s.repeat === 'track' ? 'Repeat one' : 'Repeat', pressed: !!(s.repeat && s.repeat !== 'off') }) : ''}</div>`;
+  const rep = s.repeat === 'track' ? 'repeatOne' : 'repeat', on = (x) => (x ? accent(view) : DIM);
+  const html = `<div class="mk-row" style="justify-content:center;gap:${vm(v * 0.3)};flex:none">${extras ? btn('shuffle', 'shuffle', v * 0.75, { col: on(s.shuffle), pressed: !!s.shuffle }) : ''}${nav(s, 'previous', v)}${playBtn(s, v)}${nav(s, 'next', v)}${extras ? btn(rep, 'repeat', v * 0.75, { col: on(s.repeat && s.repeat !== 'off'), label: s.repeat === 'track' ? 'Repeat one' : 'Repeat', pressed: !!(s.repeat && s.repeat !== 'off') }) : ''}</div>`;
   return { html, w: ctlW(v, extras), h: target(v, true) };
 }
 const likeBtn = (s, view, v) => (typeof view.liked === 'boolean' && s.track.id
-  ? btn(view.liked ? 'liked' : 'heart', 'like', v, { col: view.liked ? GREEN : DIM, label: view.liked ? 'Remove from Liked Songs' : 'Save to Liked Songs', pressed: view.liked })
+  ? btn(view.liked ? 'liked' : 'heart', 'like', v, { col: view.liked ? accent(view) : DIM, label: view.liked ? 'Remove from Liked Songs' : 'Save to Liked Songs', pressed: view.liked })
   : '');
 
 // The progress line: a 3vmin seek area around a line `line` vmin thick, the times under it when asked (2.4vmin).
+const seekable = (view) => (view.seek === false ? '' : ' data-sp="seek"');
+const live = (s) => !dur(s.track);
 const PH = (times) => 3 + (times ? 2.4 : 0);
-function progress(s, o = {}) {
-  const bar = `<div data-sp="seek" style="height:3vmin;display:flex;align-items:center;cursor:pointer;flex:none;width:100%"><div style="position:relative;flex:1;height:${o.line || 0.7}vmin;border-radius:99px;background:rgba(255,255,255,.2)"><i style="position:absolute;left:0;top:0;bottom:0;width:${(frac(s) * 100).toFixed(1)}%;border-radius:99px;background:${o.col || '#fff'}"></i></div></div>`;
-  const times = o.times ? `<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2;white-space:nowrap"><span>${formatMs(pos(s))}</span><span class="mk-fill"></span><span>−${formatMs(dur(s.track) - pos(s))}</span></div>` : '';
+function progress(s, view, o = {}) {
+  const bar = `<div${seekable(view)} style="height:3vmin;display:flex;align-items:center;${view.seek === false ? '' : 'cursor:pointer;'}flex:none;width:100%"><div style="position:relative;flex:1;height:${o.line || 0.7}vmin;border-radius:99px;background:rgba(255,255,255,.2)"><i style="position:absolute;left:0;top:0;bottom:0;width:${(frac(s) * 100).toFixed(1)}%;border-radius:99px;background:${o.col || '#fff'}"></i></div></div>`;
+  const times = o.times ? `<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2;white-space:nowrap">${live(s) ? '<span>Live</span>' : `<span>${formatMs(pos(s))}</span><span class="mk-fill"></span><span>−${formatMs(dur(s.track) - pos(s))}</span>`}</div>` : '';
   return `<div style="display:flex;flex-direction:column;width:100%;flex:none;min-width:0${o.more || ''}">${bar}${times}</div>`;
 }
 
@@ -132,13 +137,13 @@ function oneLine(s, view, size = 2.4) {
   return `<span class="mk-ell" style="flex:1;${fs(size)};line-height:1.2"><span style="font-weight:600">${esc(t.title || '')}</span>${err ? `<span style="color:var(--orange);font-weight:500"> · ${esc(err)}</span>`
     : t.artists ? `<span class="w-muted" style="font-weight:500"> · ${esc(t.artists)}</span>` : ''}</span>`;
 }
-const deviceLine = (s) => (s.device && s.device.name
-  ? `<div class="mk-row" style="${fs(2)};font-weight:600;gap:.8vmin;color:${GREEN};min-width:0;line-height:1.2">${ic('speaker', 2.4, GREEN)}<span class="mk-ell">${esc(s.device.name)}</span></div>` : '');
+const deviceLine = (s, view) => (s.device && s.device.name
+  ? `<div class="mk-row" style="${fs(2)};font-weight:600;gap:.8vmin;color:${accent(view)};min-width:0;line-height:1.2">${ic(s.device.type === 'Computer' ? 'computer' : 'speaker', 2.4, accent(view))}<span class="mk-ell">${esc(s.device.name)}</span></div>` : '');
 
 // One cell high: the lead (the cover by default), the title and artist, then the controls or play/pause when they fit.
 function line1(c, s, view, kind = 'ctl', lead) {
   const L = lead ?? art(s.track, Math.min(c.H, 4.4), 0.8, false), rest = c.W - 4.4 - 1.4;
-  const ctl = kind === 'ctl' && rest - ctlW(2.6, false) - 1.4 >= 12 ? controls(s, 2.6, ctlW(2.6, false), c.H, false) : null;
+  const ctl = kind === 'ctl' && rest - ctlW(2.6, false) - 1.4 >= 12 ? controls(s, view, 2.6, ctlW(2.6, false), c.H, false) : null;
   const right = ctl ? ctl.html : kind !== 'none' && rest - 4.42 - 1.4 >= 8 ? playBtn(s, 2.6) : '';
   return `<div class="mk-row" style="flex:1;gap:1.4vmin;position:relative;min-width:0">${L}${oneLine(s, view)}${right}</div>`;
 }
@@ -147,7 +152,7 @@ function line1(c, s, view, kind = 'ctl', lead) {
 function idle(c, s, view) {
   const connected = !!(s && s.connected), msg = (connected && errorOf(s, view)) || screen(s).message;
   const short = (avail, size) => (s && !s.connected && !s.error ? fitText(['Connect Spotify in Settings on the tablet', 'Connect Spotify in Settings', 'Connect Spotify'], avail, size) : msg);
-  const play = connected ? btn('play', 'play', 2.6, { primary: true }) : '';
+  const play = connected && view.idleControls !== false ? btn('play', 'play', 2.6, { primary: true }) : '';
   const dev = connected && s.device && s.device.name ? s.device.name : '';
   if (c.gh === 1) {
     const text = short(c.W - 4.4 - 1.4 - (play ? 5.8 : 0), 2.2);
@@ -172,17 +177,17 @@ export const STYLES = {
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     if (gh === 1) return out(line1(c, s, view));
     if (gh === 2) {
-      const cv = Math.min(H * 0.95, W * 0.38), rest = W - cv - 2, ctl = gw >= 4 ? controls(s, 3.4, rest - 18, H, false) : null;
-      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${art(s.track, cv)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, gw >= 5 ? 2.8 : 2.2)}${progress(s, { times: gw >= 5 })}</div>${ctl ? ctl.html : ''}</div>`);
+      const cv = Math.min(H * 0.95, W * 0.38), rest = W - cv - 2, ctl = gw >= 4 ? controls(s, view, 3.4, rest - 18, H, false) : null;
+      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${art(s.track, cv)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, gw >= 5 ? 2.8 : 2.2)}${progress(s, view, { times: gw >= 5 })}</div>${ctl ? ctl.html : ''}</div>`);
     }
     if (W / H > 1.3) {
-      const cv = Math.min(H * (gh >= 4 ? 0.78 : 0.62), W * 0.4), colW = W - cv - 2.6, dev = gh >= 4 ? deviceLine(s) : '';
-      const ctl = controls(s, 4, colW, 6.8, gw >= 6);
-      return out(`<div class="mk-row" style="gap:2.6vmin;flex:1;min-width:0">${art(s.track, cv)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1.4vmin">${titles(s, view, 3.4, { album: gw >= 8 })}${progress(s, { times: true })}${ctl ? ctl.html : ''}${dev}</div></div>`);
+      const cv = Math.min(H * (gh >= 4 ? 0.78 : 0.62), W * 0.4), colW = W - cv - 2.6, dev = gh >= 4 ? deviceLine(s, view) : '';
+      const ctl = controls(s, view, 4, colW, 6.8, gw >= 6);
+      return out(`<div class="mk-row" style="gap:2.6vmin;flex:1;min-width:0">${art(s.track, cv)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1.4vmin">${titles(s, view, 3.4, { album: gw >= 8 })}${progress(s, view, { times: true })}${ctl ? ctl.html : ''}${dev}</div></div>`);
     }
-    const ctl = controls(s, 3.4, W, 5.8, false), rest = TH(2.8) + 1 + PH(true) + (ctl ? ctl.h + 1 : 0);
+    const ctl = controls(s, view, 3.4, W, 5.8, false), rest = TH(2.8) + 1 + PH(true) + (ctl ? ctl.h + 1 : 0);
     const cv = Math.min(W, H * 0.5, H - rest - 1.4 - 0.5);
-    return out(`${cv >= 6 ? `<div style="display:flex;justify-content:center;margin-bottom:1.4vmin">${art(s.track, cv)}</div>` : ''}${titles(s, view, 2.8)}${progress(s, { times: true, more: ';margin-top:1vmin' })}
+    return out(`${cv >= 6 ? `<div style="display:flex;justify-content:center;margin-bottom:1.4vmin">${art(s.track, cv)}</div>` : ''}${titles(s, view, 2.8)}${progress(s, view, { times: true, more: ';margin-top:1vmin' })}
       ${ctl ? `<div style="margin-top:auto;display:flex;justify-content:center">${ctl.html}</div>` : ''}`);
   },
 
@@ -194,10 +199,10 @@ export const STYLES = {
     if (gh === 1) return out(`${bg}${line1(c, s, view, 'play', '')}`);
     let foot = '';
     if (gh >= 3 && gw >= 3) {
-      const like = likeBtn(s, view, 3), ctl = controls(s, 3.2, W - (like ? 6 : 0), 5.44, false);
+      const like = likeBtn(s, view, 3), ctl = controls(s, view, 3.2, W - (like ? 6 : 0), 5.44, false);
       foot = ctl ? `<div class="mk-row">${ctl.html}<span class="mk-fill"></span>${like}</div>` : '';
     }
-    return out(`${bg}<div style="position:relative;margin-top:auto;display:flex;flex-direction:column;gap:1vmin;min-width:0">${titles(s, view, gh <= 2 ? 2.6 : 3.6)}${progress(s, { line: 0.5 })}${foot}</div>`);
+    return out(`${bg}<div style="position:relative;margin-top:auto;display:flex;flex-direction:column;gap:1vmin;min-width:0">${titles(s, view, gh <= 2 ? 2.6 : 3.6)}${progress(s, view, { line: 0.5 })}${foot}</div>`);
   },
 
   // The cell tinted by the cover's colours; the cover small, the titles large, progress and controls.
@@ -210,10 +215,10 @@ export const STYLES = {
     if (gh === 2) {
       return out(`${bg}<div class="mk-row" style="position:relative;flex:1;gap:2vmin;min-width:0">${art(s.track, Math.min(H * 0.85, W * 0.35))}${titles(s, view, gw >= 5 ? 3 : 2.3, { more: ';flex:1' })}${gw >= 4 ? playBtn(s, 3.2) : ''}</div>`);
     }
-    const big = gw >= 6 ? 5 : 3.4, ctl = controls(s, 3.6, W, 6.12, gw >= 4);
+    const big = gw >= 6 ? 5 : 3.4, ctl = controls(s, view, 3.6, W, 6.12, gw >= 4);
     const rest = TH(big) + 1.4 + PH(gw >= 4) + (ctl ? 1.4 + ctl.h : 0), cv = Math.min(Math.min(W, H) * 0.32, H - rest - 1.4);
     return out(`${bg}<div style="position:relative;display:flex;flex-direction:column;flex:1;gap:1.4vmin;min-height:0;min-width:0">${cv >= 5 ? art(s.track, cv) : ''}
-      ${titles(s, view, big, { album: gw >= 6, more: ';margin-top:auto' })}${progress(s, { times: gw >= 4 })}${ctl ? ctl.html : ''}</div>`);
+      ${titles(s, view, big, { album: gw >= 6, more: ';margin-top:auto' })}${progress(s, view, { times: gw >= 4 })}${ctl ? ctl.html : ''}</div>`);
   },
 
   // A record that turns while playing, the cover as its label; titles, progress and controls beside or under it.
@@ -224,11 +229,11 @@ export const STYLES = {
       <div style="position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;overflow:hidden">${art(s.track, S * 0.36, 0, false)}</div><i style="position:absolute;left:48.5%;top:48.5%;width:3%;height:3%;border-radius:50%;background:#000"></i></div>`;
     if (gh === 1) return out(line1(c, s, view, 'play', rec(Math.min(H, 4.4))));
     if (W / H > 1.4) {
-      const S = Math.min(H * 0.95, W * 0.45), ctl = gh >= 3 ? controls(s, 3.6, W - S - 3, 6.12, true) : null;
-      return out(`<div class="mk-row" style="flex:1;gap:3vmin;min-width:0">${rec(S)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1.2vmin">${titles(s, view, gh <= 2 ? 2.6 : 3.4, { album: gw >= 8 })}${progress(s, { times: gh >= 3 })}${ctl ? ctl.html : ''}</div></div>`);
+      const S = Math.min(H * 0.95, W * 0.45), ctl = gh >= 3 ? controls(s, view, 3.6, W - S - 3, 6.12, true) : null;
+      return out(`<div class="mk-row" style="flex:1;gap:3vmin;min-width:0">${rec(S)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1.2vmin">${titles(s, view, gh <= 2 ? 2.6 : 3.4, { album: gw >= 8 })}${progress(s, view, { times: gh >= 3 })}${ctl ? ctl.html : ''}</div></div>`);
     }
     const foot = Math.max(TH(2.6), 5.1), withBar = H - foot - 1 - PH(false) - 1 >= 8, S = Math.min(W, H - foot - 1 - (withBar ? PH(false) + 1 : 0));
-    return out(`<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-bottom:1vmin">${rec(S)}</div><div class="mk-row" style="gap:1.4vmin;min-width:0">${titles(s, view, 2.6, { more: ';flex:1' })}${playBtn(s, 3)}</div>${withBar ? progress(s, { more: ';margin-top:1vmin' }) : ''}`);
+    return out(`<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-bottom:1vmin">${rec(S)}</div><div class="mk-row" style="gap:1.4vmin;min-width:0">${titles(s, view, 2.6, { more: ';flex:1' })}${playBtn(s, 3)}</div>${withBar ? progress(s, view, { more: ';margin-top:1vmin' }) : ''}`);
   },
 
   // What plays, then what comes next as many as fit. Strip: Now, Next, Then. Rows are not tappable (Spotify
@@ -254,7 +259,7 @@ export const STYLES = {
     }
     const k = Math.floor((H - 8.7 - 4.6) / 7.4), shown = list.slice(0, Math.max(0, k));
     const rest = note ? listNote(note) : shown.length ? shown.map((t) => item(t, 4.6, gw >= 4)).join('') : '';
-    return out(`<div class="mk-row" style="gap:1.4vmin;min-width:0">${art(s.track, 8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s)}</div>${gw >= 3 ? playBtn(s, 3) : ''}</div>
+    return out(`<div class="mk-row" style="gap:1.4vmin;min-width:0">${art(s.track, 8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s, view)}</div>${gw >= 3 ? playBtn(s, 3) : ''}</div>
       ${rest ? `<div class="w-muted" style="${fs(2.3)};font-weight:600;margin:1.4vmin 0 .4vmin;line-height:1.2">Next up</div><div style="flex:1;display:flex;flex-direction:column;justify-content:${note ? 'flex-start' : 'space-between'};min-height:0">${rest}</div>` : ''}`);
   },
 
@@ -263,15 +268,15 @@ export const STYLES = {
     const c = setup(box), { gw, gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     if (gh === 1) {
-      const ctl = controls(s, 2.6, W, H, false), room = !ctl || W - ctl.w - 1.4 >= 14;
+      const ctl = controls(s, view, 2.6, W, H, false), room = !ctl || W - ctl.w - 1.4 >= 14;
       return out(`<div class="mk-row" style="flex:1;gap:1.4vmin;min-width:0">${room ? oneLine(s, view) : '<span class="mk-fill"></span>'}${ctl ? ctl.html : ''}${room ? '' : '<span class="mk-fill"></span>'}</div>`);
     }
     if (gh === 2) {
-      const named = gw >= 5, ctl = controls(s, Math.min(H * 0.3, W / (gw >= 6 ? 12 : 7)), W - (named ? 22 : 0), H, gw >= 6);
+      const named = gw >= 5, ctl = controls(s, view, Math.min(H * 0.3, W / (gw >= 6 ? 12 : 7)), W - (named ? 22 : 0), H, gw >= 6);
       return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0;justify-content:center">${named ? titles(s, view, 2.6, { more: ';flex:1' }) : ''}${ctl ? ctl.html : ''}</div>`);
     }
-    const B = clamp(Math.min(W / 9, H / 5), 3.4, 7), ctl = controls(s, B, W, B * 1.7, gw >= 4);
-    const d = s.device, like = gw >= 4 ? likeBtn(s, view, B * 0.6) : '', dev = gw >= 4 ? deviceLine(s) : '';
+    const B = clamp(Math.min(W / 9, H / 5), 3.4, 7), ctl = controls(s, view, B, W, B * 1.7, gw >= 4);
+    const d = s.device, like = gw >= 4 ? likeBtn(s, view, B * 0.6) : '', dev = gw >= 4 ? deviceLine(s, view) : '';
     const vol = gh >= 4 && d && d.supportsVolume && num(d.volumePercent) ? clamp(d.volumePercent, 0, 100) : null;
     return out(`${titles(s, view, 2.6, { center: true })}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2vmin;min-height:0">${ctl ? ctl.html : ''}
       ${like || dev ? `<div class="mk-row" style="justify-content:center;gap:4vmin;max-width:100%">${like}${dev}</div>` : ''}</div>
@@ -283,9 +288,9 @@ export const STYLES = {
     const c = setup(box), { gw, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     const cv = Math.min(H * 0.8, 7, W * 0.22), artist = gw >= 3 && H >= 5.5, bar = H >= cv + 1 + 3;
-    const side = (gw >= 5 && W >= 40 ? btn('previous', 'previous', 2.6) : '') + playBtn(s, 2.6) + (gw >= 4 && W >= 30 ? btn('next', 'next', 2.6) : '');
+    const side = (gw >= 5 && W >= 40 ? nav(s, 'previous', 2.6) : '') + playBtn(s, 2.6) + (gw >= 4 && W >= 30 ? nav(s, 'next', 2.6) : '');
     const text = artist ? `<div style="flex:1;min-width:0;display:flex;flex-direction:column"><span class="mk-ell" style="${fs(2.4)};font-weight:600;line-height:1.2">${esc(s.track.title || '')}</span><span class="mk-ell w-muted" style="${fs(2)};font-weight:500;line-height:1.2">${esc(errorOf(s, view) || s.track.artists || '')}</span></div>` : oneLine(s, view);
-    return out(`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:1vmin;min-width:0"><div class="mk-row" style="gap:1.6vmin;min-width:0">${cv >= 3.5 ? art(s.track, cv, 0.8) : ''}${text}${side}</div>${bar ? progress(s, { line: 0.4, col: GREEN }) : ''}</div>`);
+    return out(`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:1vmin;min-width:0"><div class="mk-row" style="gap:1.6vmin;min-width:0">${cv >= 3.5 ? art(s.track, cv, 0.8) : ''}${text}${side}</div>${bar ? progress(s, view, { line: 0.4, col: accent(view) }) : ''}</div>`);
   },
 
   // Equaliser bars in the cover's colours that dance while playing (decorative), the played part brighter; a tap seeks.
@@ -297,15 +302,15 @@ export const STYLES = {
       const r = rng(i * 7 + 3), base = 0.25 + r() * 0.65, d = 0.6 + r() * 0.9, delay = -((r() * 2 + clock(view)) % (2 * d)); // alternate: a cycle is 2d
       return `<i${anim ? ' class="sp-eq"' : ''} style="flex:1;border-radius:.4vmin .4vmin 0 0;height:${(base * 100).toFixed(0)}%;background:linear-gradient(0deg,${c0},${c1});opacity:${i / n < done ? 1 : 0.35};transform-origin:bottom;animation-duration:${d.toFixed(2)}s;animation-delay:${delay.toFixed(2)}s"></i>`;
     }).join('');
-    const eq = (more = '') => `<div data-sp="seek" style="flex:1;display:flex;align-items:flex-end;gap:.3vmin;min-height:3vmin;min-width:0;cursor:pointer${more}">${bars}</div>`;
-    const times = `${formatMs(pos(s))} / ${formatMs(dur(s.track))}`;
+    const eq = (more = '') => `<div${seekable(view)} style="flex:1;display:flex;align-items:flex-end;gap:.3vmin;min-height:3vmin;min-width:0${view.seek === false ? '' : ';cursor:pointer'}${more}">${bars}</div>`;
+    const times = live(s) ? 'Live' : `${formatMs(pos(s))} / ${formatMs(dur(s.track))}`;
     if (gh === 1) return out(`<div class="mk-row" style="flex:1;align-items:stretch;gap:1.6vmin;min-width:0"><div style="display:flex;align-items:center;max-width:45%;min-width:0">${oneLine(s, view)}</div>${eq()}</div>`);
     if (gh === 2 && W < 30) return out(`${titles(s, view, 2.2)}${eq(';margin-top:1vmin')}`);
     if (gh === 2) {
       return out(`<div class="mk-row" style="flex:1;align-items:stretch;gap:2vmin;min-width:0"><div style="flex:none;width:40%;display:flex;flex-direction:column;justify-content:center;min-width:0">${titles(s, view, 2.4)}<span class="w-tertiary" style="${fs(2)};font-weight:600;margin-top:.4vmin;white-space:nowrap">${times}</span></div>${eq()}</div>`);
     }
-    const tW = Math.max(textW(formatMs(pos(s)), 2), textW(formatMs(dur(s.track)), 2)), ctl = gw >= 4 ? controls(s, 2.6, W - 2 * tW - 4, 4.42, false) : null;
-    return out(`${titles(s, view, gw >= 6 ? 4 : 2.8)}${eq(';margin:1.4vmin 0 .8vmin')}<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;white-space:nowrap"><span>${formatMs(pos(s))}</span><span class="mk-fill"></span>${ctl ? `${ctl.html}<span class="mk-fill"></span>` : ''}<span>${formatMs(dur(s.track))}</span></div>`);
+    const L = live(s), left = L ? 'Live' : formatMs(pos(s)), right = L ? '' : formatMs(dur(s.track)), tW = Math.max(textW(left, 2), textW(right, 2)), ctl = gw >= 4 ? controls(s, view, 2.6, W - 2 * tW - 4, 4.42, false) : null;
+    return out(`${titles(s, view, gw >= 6 ? 4 : 2.8)}${eq(';margin:1.4vmin 0 .8vmin')}<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;white-space:nowrap"><span>${left}</span><span class="mk-fill"></span>${ctl ? `${ctl.html}<span class="mk-fill"></span>` : ''}<span${L ? ' style="visibility:hidden"' : ''}>${L ? left : right}</span></div>`);
   },
 
   // The last tracks played with how long ago; a tap plays one again. Strip: covers side by side.
@@ -341,14 +346,14 @@ export const STYLES = {
   ring(s, box, view) {
     const c = setup(box), { gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
-    const L = 2 * Math.PI * 46, f = frac(s), times = `${formatMs(pos(s))} / ${formatMs(dur(s.track))}`;
+    const L = 2 * Math.PI * 46, f = frac(s), times = live(s) ? 'Live' : `${formatMs(pos(s))} / ${formatMs(dur(s.track))}`;
     // The middle button only when its target fits well inside the cover.
     const ring = (S) => `<div style="flex:none;position:relative;width:${vm(S)};height:${vm(S)}"><div style="position:absolute;inset:9%;border-radius:50%;overflow:hidden">${art(s.track, S * 0.82, 0, false)}</div>
-      <svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle cx="50" cy="50" r="46" fill="none" stroke="${GREEN}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(L * f).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/></svg>
+      <svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle cx="50" cy="50" r="46" fill="none" stroke="${accent(view)}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(L * f).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/></svg>
       ${S >= 12 ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${playBtn(s, Math.max(2.6, S * 0.11))}</div>` : ''}</div>`;
     if (gh === 1) return out(line1(c, s, view, 'play', ring(Math.min(H, 4.4))));
     if (W / H > 1.4) {
-      const S = Math.min(H * 0.95, W * 0.45), ctl = gh >= 3 ? controls(s, 3.2, W - S - 3, 5.44, true) : null;
+      const S = Math.min(H * 0.95, W * 0.45), ctl = gh >= 3 ? controls(s, view, 3.2, W - S - 3, 5.44, true) : null;
       return out(`<div class="mk-row" style="flex:1;gap:3vmin;min-width:0">${ring(S)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, gh <= 2 ? 2.6 : 3.4)}<span class="w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2;white-space:nowrap">${times}</span>${S < 12 ? playBtn(s, 2.6) : ''}${ctl ? ctl.html : ''}</div></div>`);
     }
     const S = Math.min(W, H - TH(2.6) - 1 - 0.5);
@@ -374,7 +379,7 @@ export const STYLES = {
       const tw = gw >= 4 ? Math.min(H * 1.6, W * 0.4) : 0;
       return out(`<div class="mk-row" style="flex:1;gap:2.4vmin;min-width:0">${tw ? tape(tw) : ''}${titles(s, view, gw >= 5 ? 2.8 : 2.2, { more: ';flex:1' })}${playBtn(s, 3)}</div>`);
     }
-    const ctl = gw >= 4 ? controls(s, 3, W - 20, 5.1, false) : null, foot = Math.max(TH(2.6), ctl ? ctl.h : 5.1);
+    const ctl = gw >= 4 ? controls(s, view, 3, W - 20, 5.1, false) : null, foot = Math.max(TH(2.6), ctl ? ctl.h : 5.1);
     const tw = Math.min(W, (H - foot - 1) * 1.6);
     return out(`<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-bottom:1vmin">${tape(tw)}</div><div class="mk-row" style="gap:1.4vmin;min-width:0">${titles(s, view, 2.6, { more: ';flex:1' })}${ctl ? ctl.html : playBtn(s, 3)}</div>`);
   },
@@ -386,7 +391,7 @@ export const STYLES = {
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     const [c0, c1, c2] = coloursOf(view), title = s.track.title || '', err = errorOf(s, view);
     const band = `<div style="position:absolute;left:calc(var(--pane-pad) * -1);top:calc(var(--pane-pad) * -1);bottom:calc(var(--pane-pad) * -1);width:1.4vmin;background:linear-gradient(${c0},${c1})"></div>`;
-    const time = `<span class="w-tertiary" style="${fs(2)};font-weight:600;white-space:nowrap">${formatMs(pos(s))}</span>`;
+    const time = `<span class="w-tertiary" style="${fs(2)};font-weight:600;white-space:nowrap">${live(s) ? 'Live' : formatMs(pos(s))}</span>`;
     const who = (size) => `<span class="mk-ell" style="flex:1;${fs(size)};font-weight:500;line-height:1.2;color:${err ? 'var(--orange)' : c2}">${esc(err || s.track.artists || '')}</span>`;
     if (gh === 1) return out(`${band}<div class="mk-row" style="flex:1;gap:1.4vmin;min-width:0"><span class="mk-ell" style="flex:2;${fs(2.6)};font-weight:600;line-height:1.2">${esc(title)}</span>${W >= 40 ? who(2.2) : ''}${time}</div>`);
     const footSize = gh <= 2 ? 2.2 : 3, avail = H - footSize * 1.2 - 1;
@@ -473,13 +478,13 @@ export const STYLES = {
     const card = (cv) => `<div class="mk-row" style="gap:1.4vmin;padding:1.2vmin;border-radius:2vmin;background:rgba(255,255,255,.08);min-width:0">${art(nx, cv, 0.8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">
       <span class="mk-ell w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2">Up next · in ${left}</span><span class="mk-ell" style="${fs(2.3)};font-weight:600;line-height:1.2">${esc(nx.title || '')}</span>${cv >= 7 ? `<span class="mk-ell w-muted" style="${fs(2)};font-weight:500;line-height:1.2">${esc(nx.artists || '')}</span>` : ''}</div></div>`;
     if (gh === 2) {
-      const now = gw >= 5 ? `${art(s.track, Math.min(H * 0.85, W * 0.2))}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s, { line: 0.5 })}</div>` : '';
+      const now = gw >= 5 ? `${art(s.track, Math.min(H * 0.85, W * 0.2))}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s, view, { line: 0.5 })}</div>` : '';
       return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${now}<div style="flex:1;min-width:0">${card(Math.min(H * 0.5, W * (gw >= 5 ? 0.12 : 0.3)))}</div>${now ? playBtn(s, 3) : ''}</div>`);
     }
     const cv = gw >= 4 ? 7 : 5, avail = H - (cv + 2.4) - 1.4, big = gw >= 6 ? 3.6 : 2.6;
     const times = TH(big) + 1 + PH(true) <= avail, used = TH(big) + 1 + PH(times);
-    const ctl = gw >= 6 ? controls(s, 3.4, W * 0.55, avail - used - 1, false) : null, play = !ctl && used + 1 + 5.1 <= avail;
-    const col = `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, big)}${progress(s, { times })}${ctl ? ctl.html : play ? playBtn(s, 3) : ''}</div>`;
+    const ctl = gw >= 6 ? controls(s, view, 3.4, W * 0.55, avail - used - 1, false) : null, play = !ctl && used + 1 + 5.1 <= avail;
+    const col = `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, big)}${progress(s, view, { times })}${ctl ? ctl.html : play ? playBtn(s, 3) : ''}</div>`;
     const a = Math.min(W * 0.42, avail, W - 18); // the column keeps room for the times
     return out(`<div class="mk-row" style="gap:2vmin;align-items:flex-start;flex:1;min-height:0">${a >= 5 ? art(s.track, a) : ''}${col}</div>${card(cv)}`);
   },
