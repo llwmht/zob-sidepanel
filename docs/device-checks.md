@@ -265,3 +265,16 @@ Claude Code styles and the Fable limit. Tablet with the debug build, editor open
 4. [ ] Stale and empty: quit the agent's probe source (switch off Refresh usage) for over 30 minutes: the % turns grey with "Updated N min ago". Close every session: the session styles say "No open sessions".
 5. [ ] Swipe to another page for a minute and back: the widget never goes blank, it shows the last data until the next answer.
 6. [ ] Editor picker: open the Claude Code inspector; the 11 thumbnails show the sample (three limits, four sessions) at once, and scrolling and picking do not lag.
+
+## M14
+
+PC Now Playing styles. Tablet with the debug build, editor open on the PC and paired; the agent running on a paired PC; a PC Now Playing widget; Spotify playing on the PC, then a live radio in Chrome (no duration), then VLC paused on a file with no cover.
+
+1. [ ] Each of the 13 styles (Now, Cover, Ambient, Vinyl, Controls, Mini, Bars, Ring, Cassette, Poster, Volume, Source, Strip) at 4x4, 8x3, 8x1, 3x4, 6x2, 3x2 and 9x2, with each of the three sources: pick each in the editor and Save. Nothing is cut or overlaps, the text is readable at two metres, and the accent is blue, not green.
+2. [ ] Play, pause, previous and next from the tablet (Now, Controls, Mini, Source, Strip): the PC follows within 2 s and the widget shows it. Where the app has no previous or next (the radio), those buttons are dimmed and a tap does nothing. No shuffle, repeat or seek anywhere, and tapping a progress bar does nothing.
+3. [ ] Volume by dragging the Controls slider (6x4), the Strip bar (8x1) and the Volume knob (4x4, round the dial): the % shown follows the finger, the PC's volume follows while dragging and lands on the value let go.
+4. [ ] A live stream (the radio) shows "Live" where times show (Now, Bars, Ring, Poster, Source) and an empty progress line, never 0:00 / 0:00.
+5. [ ] A failed action (stop the PC's player app, then tap play) shows its error in orange for 5 s. Close every player: "Nothing playing on <PC name>" with no play button. Stop the agent: the offline message.
+6. [ ] Cover colours: Ambient, Bars, Cassette's label and Poster's band take the Spotify cover's colour; VLC without a cover stays grey. A new track changes the cover within 2 s.
+7. [ ] Editor picker: open the PC Now Playing inspector; the 13 thumbnails show the sample cover at once, draw once (each asks the sample once, nothing polls afterwards) and do not move, and scrolling and picking do not lag.
+8. [ ] Spotify unchanged: a Spotify widget next to it looks and behaves as in M12 (green accent, shuffle, repeat, seek).

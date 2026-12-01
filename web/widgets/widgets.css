@@ -223,10 +223,6 @@
 /* relative: Attention's glow is inset by minus the pane padding from here, so it covers the cell */
 .cc-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 
-/* PC now playing (reuses the sp- layout) */
-.pm-app { font-size: max(2vmin, 0.8em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pm .sp-btn:disabled { opacity: 0.35; }
-
 /* Web page: the message shown without an address */
 .wp-empty { align-items: center; text-align: center; font-size: 2.2vmin; }
 
