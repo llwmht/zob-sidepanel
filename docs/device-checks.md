@@ -254,3 +254,14 @@ Spotify styles. Tablet with the debug build, editor open on the PC and paired; a
 5. [ ] Cover colours on several albums (a colourful one, a dark one, a black and white one): Ambient, Bars, Cassette's label and Poster's band take the cover's colour, the black and white one stays grey.
 6. [ ] Animations: Vinyl, Cassette's reels and Bars move while playing, stop when paused, stop when the page is swiped away and carry on moving when it comes back. With Remove animations on (Android accessibility), they never move.
 7. [ ] Editor picker: open the Spotify inspector; the 15 thumbnails show at once from sample data, do not move, and scrolling and picking do not lag.
+
+## M13
+
+Claude Code styles and the Fable limit. Tablet with the debug build, editor open on the PC and paired; the agent running with Refresh usage with Claude Code on; a Claude Code widget; two or more Claude Code sessions open on the PC.
+
+1. [ ] Each of the 11 styles (Overview, Gauges, Sessions, Attention, Timeline, Budget, Compact, Board, Rings, Rings only, Dials) at 4x4, 8x4, 3x4, 6x2, 3x2 and 9x2: pick each in the editor and Save. Nothing is cut or overlaps, and the text is readable at two metres.
+2. [ ] Fable: within 2 hours of the widget being shown, the Fable limit appears (Overview, Gauges, Rings, Dials) and its % is within a point of the Claude app's "Fable" usage. Current session and This week match the Claude app too.
+3. [ ] Attention: in a session, run a command that asks for a permission. Within 2 s the widget shows "Needs permission" with the project and the command; after answering it goes back to the next waiting session or "All clear".
+4. [ ] Stale and empty: quit the agent's probe source (switch off Refresh usage) for over 30 minutes: the % turns grey with "Updated N min ago". Close every session: the session styles say "No open sessions".
+5. [ ] Swipe to another page for a minute and back: the widget never goes blank, it shows the last data until the next answer.
+6. [ ] Editor picker: open the Claude Code inspector; the 11 thumbnails show the sample (three limits, four sessions) at once, and scrolling and picking do not lag.

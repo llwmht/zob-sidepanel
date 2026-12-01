@@ -218,30 +218,10 @@
 .cmp-name { font-weight: 600; font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-state { font-size: max(2vmin, 0.8em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Claude Code */
-.w.cc { justify-content: flex-start; gap: 0.8em; }
-.cc-message { text-align: center; padding: 1em 0; }
-.cc-message[hidden], .cc-bars:empty { display: none; }
-.cc-bars { display: flex; flex-direction: column; gap: 0.8em; }
-.cc-bar { display: flex; flex-direction: column; gap: 0.25em; }
-.cc-name { font-size: max(2vmin, 0.85em); font-weight: 600; }
-.cc-pct { font-size: 1.5em; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
-.cc-track { height: 0.5em; background: rgba(255, 255, 255, .16); border-radius: 999px; overflow: hidden; }
-.cc-fill { height: 100%; background: var(--label); border-radius: inherit; }
-.cc-reset { font-size: max(2vmin, 0.8em); }
-.cc-stale { opacity: 0.45; }
-.cc-list { margin-top: auto; display: flex; flex-direction: column; gap: 0.5em; overflow: hidden; }
-.cc-row { display: flex; align-items: center; gap: 0.7em; padding: 0.6em 0.8em; border-radius: 0.9em; background: rgba(255, 255, 255, .08); }
-.cc-r-permission { background: rgba(255, 159, 10, .2); }
-.cc-dot { flex: none; width: 0.6em; height: 0.6em; border-radius: 50%; }
-.cc-permission { background: var(--orange); }
-.cc-waiting { background: var(--label-3); }
-.cc-working { background: var(--blue); }
-.cc-mid { flex: 1; min-width: 0; }
-.cc-project { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cc-state, .cc-detail { font-size: max(2vmin, 0.85em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); }
-.cc-st-permission { color: var(--orange); }
-.cc-age { flex: none; font-size: max(2vmin, 0.8em); }
+/* Claude Code: the styles (claude-code/styles.js) reuse .mk-row, .mk-fill, .mk-ell and .mk-chart */
+.cc { justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
+/* relative: Attention's glow is inset by minus the pane padding from here, so it covers the cell */
+.cc-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 
 /* PC now playing (reuses the sp- layout) */
 .pm-app { font-size: max(2vmin, 0.8em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
