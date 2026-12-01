@@ -13,6 +13,8 @@ const POLL_MS = 2000;
 const TICK_MS = 1000;
 const ERROR_MS = 5000;
 const VOLUME_MS = 200;
+const HOLD_ASK_MS = 1100; // the app caches pc.state for 1 s: an answer asked sooner may predate the action
+const HOLD_MAX_MS = 5000;
 const COLOUR_STYLES = ['ambient', 'bars', 'cassette', 'poster'];
 // The styles that draw time or progress: redrawn each second while playing.
 const TIMED = ['now', 'cover', 'ambient', 'vinyl', 'mini', 'bars', 'ring', 'cassette', 'poster', 'source', 'strip'];
@@ -23,6 +25,14 @@ let mounted = 0; // gives each widget its own ids
 /** A tap's data-sp → the pc.action params, or null for what the PC cannot do (seek, shuffle…) and the drags. */
 export function actionFor(sp) {
   return MEDIA_ACTIONS.includes(sp) ? { type: 'media', action: sp } : null;
+}
+
+/**
+ * Whether what a tap shows ({at: tap time, doneAt: when pc.action answered, or null}) gives way: to a pc.state asked
+ * (askedAt; null for a plain redraw) over 1.1 s after the PC took the action, or 5 s after the tap.
+ */
+export function holdEnds(hold, askedAt, now) {
+  return (askedAt !== null && hold.doneAt !== null && askedAt - hold.doneAt > HOLD_ASK_MS) || now - hold.at >= HOLD_MAX_MS;
 }
 
 function el(tag, cls, text) {
@@ -51,14 +61,20 @@ export function mount(cell, ctx) {
   let dragVol = null;
   let flashTimer = 0;
   let stop = () => {}; // pollWhileActive's, once started
+  let hold = null; // what the last taps show until the PC confirms it: {patch (media fields), title, at, doneAt}
 
-  const media = () => (pcView(state).kind === 'ok' && state.media) || null;
+  // The state shown: the last answer with what the taps changed on top, while it is still the track tapped.
+  const shown = () => (hold && state && state.media && state.media.title === hold.title ? { ...state, media: { ...state.media, ...hold.patch } } : state);
+  const media = () => { const st = shown(); return (pcView(st).kind === 'ok' && st.media) || null; };
+  // Where the track is (s: Spotify-shaped): from the last answer, or from where a play/pause tap left it (positionAt).
+  const position = (s, now) => progressNow(s, (hold && hold.patch.positionAt) || fetchedAt, now);
 
   const draw = () => {
     const now = Date.now();
     view.animMs = now;
-    let s = asSpotify(state, coverUrl);
-    if (s && s.track) s = { ...s, progressMs: progressNow(s, fetchedAt, now) };
+    if (hold && holdEnds(hold, null, now)) hold = null;
+    let s = asSpotify(shown(), coverUrl);
+    if (s && s.track) s = { ...s, progressMs: position(s, now) };
     if (s && s.device && dragVol !== null) s = { ...s, device: { ...s.device, volumePercent: dragVol } };
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
     const { html, charts } = STYLES[style](s, box, view);
@@ -108,11 +124,13 @@ export function mount(cell, ctx) {
 
   const poll = async () => {
     if (dead) return;
+    const askedAt = Date.now();
     try {
       const s = await ctx.bridge.call('pc.state');
       if (dead) return;
       state = s;
       fetchedAt = Date.now();
+      if (hold && holdEnds(hold, askedAt, fetchedAt)) hold = null;
       const m = media(), cv = (m && m.coverVersion) || null;
       if (cv !== coverVersion) loadCover(cv);
       render();
@@ -135,20 +153,36 @@ export function mount(cell, ctx) {
     return () => { dead = true; cancelAnimationFrame(frame); ro.disconnect(); };
   }
 
-  // A failed action shows for 5 s; the PC is asked again at once after any action.
+  // A failed action shows for 5 s; the PC is asked again at once after any action. Resolves whether it worked.
   const send = (params) => ctx.bridge.call('pc.action', params).then(
-    (r) => { if (r && r.ok === false) flash(r.error || 'Failed'); },
-    (e) => flash(message(e)),
+    (r) => { if (r && r.ok === false) { flash(r.error || 'Failed'); return false; } return true; },
+    (e) => { flash(message(e)); return false; },
   );
-  const act = async (params) => {
-    await send(params);
+  // patch: the media fields the action changes, shown at once and held until the PC confirms them (holdEnds).
+  const act = async (params, patch) => {
+    let h = null;
+    const m = media();
+    if (patch && m) {
+      h = hold = { patch: { ...(hold && hold.title === m.title && hold.patch), ...patch }, title: m.title, at: Date.now(), doneAt: null };
+      render();
+    }
+    const ok = await send(params);
+    if (h && hold === h) {
+      if (ok) h.doneAt = Date.now();
+      else { hold = null; render(); }
+    }
     if (!dead) stop.now();
   };
 
   const onClick = (e) => {
     const t = e.target.closest('[data-sp]');
     const params = t && !dead && state ? actionFor(t.dataset.sp) : null;
-    if (params) act(params);
+    if (!params) return;
+    const playing = params.action === 'play';
+    if (!playing && params.action !== 'pause') { act(params); return; }
+    // The progress stops, or moves on, from where it is shown.
+    const s = asSpotify(shown()), at = Date.now();
+    act(params, { playing, positionMs: s && s.track ? position(s, at) : 0, positionAt: at });
   };
 
   // Volume: the body keeps the pointer (the slider or knob is redrawn while it moves); sent at most every 200 ms, and
@@ -180,9 +214,7 @@ export function mount(cell, ctx) {
       const percent = dragVol;
       drag = null;
       dragVol = null;
-      const m = media();
-      if (m) state = { ...state, media: { ...m, volume: percent } };
-      act({ type: 'volume', percent });
+      act({ type: 'volume', percent }, { volume: percent });
     }
     if (pending) setTimeout(render); // after the click this release makes
   };

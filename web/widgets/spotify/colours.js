@@ -36,11 +36,13 @@ export function pickColours(rgba) {
   return [hsl2hex(hue, s, l), hsl2hex(hue, 0.6, 0.18), hsl2hex(hue, 0.7, 0.82)];
 }
 
-const cache = new Map();
+const cache = new Map(); // url → promise, oldest asked first
+const CACHE_MAX = 20; // a PC cover's url is the whole image (data: URL)
 
 /** Resolves the three colours of the cover at url; GREY on any error (CORS, decode, no canvas), not cached. */
 export function coverColours(url) {
-  if (cache.has(url)) return cache.get(url);
+  const hit = cache.get(url);
+  if (hit) { cache.delete(url); cache.set(url, hit); return hit; }
   const p = new Promise((resolve) => {
     try {
       const img = new Image();
@@ -58,9 +60,10 @@ export function coverColours(url) {
       img.src = url;
     } catch { resolve(null); }
   }).then((c) => {
-    if (!c) cache.delete(url);
+    if (!c && cache.get(url) === p) cache.delete(url);
     return c || GREY;
   });
   cache.set(url, p);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return p;
 }
