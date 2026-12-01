@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { STYLES, STYLE_NAMES, rainSummary, skyOf } from '../../web/widgets/weather/styles.js';
 import { parseWeather } from '../../web/widgets/weather/model.js';
 import { SAMPLE_FORECAST, SAMPLE_AIR, SAMPLE_NOW } from '../../web/widgets/weather/sample.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
 const m = parseWeather(SAMPLE_FORECAST, SAMPLE_AIR, SAMPLE_NOW);
-const SIZES = [[2, 1], [3, 2], [4, 4], [3, 4], [6, 2], [9, 2], [8, 4], [12, 8], [2, 8], [2, 3], [3, 3], [4, 3], [6, 3], [12, 3], [4, 5], [3, 6], [5, 7]];
+const SIZES = [[2, 1], [5, 1], [2, 2], [3, 2], [4, 4], [3, 4], [6, 2], [9, 2], [8, 4], [12, 8], [2, 8], [2, 3], [3, 3], [4, 3], [6, 3], [12, 3], [4, 5], [3, 6], [5, 7]];
 const VIEW = { label: 'Paris', idPrefix: 'w0-' };
 const clean = (out, where) => { for (const s of [out.html, ...out.charts.map((c) => c(300, 120))]) assert.doesNotMatch(s, /NaN|undefined|null|Infinity/, where); };
 
@@ -67,4 +68,45 @@ test('missing fields show a dash', () => {
 test('no data at all still renders clean', () => {
   const empty = { ...m, hours: [], days: [], min15: null, air: null, sun: { rise: null, set: null, riseMin: null, setMin: null, daylightMin: null, deltaMin: null } };
   for (const s of Object.keys(STYLES)) for (const [gw, gh] of SIZES) clean(STYLES[s](empty, boxFor(gw, gh), VIEW), `${s} ${gw}x${gh}`);
+});
+test('STYLE_NAMES matches the manifest options, in order', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../web/widgets/weather/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(STYLE_NAMES, manifest.settings.style.options.map(([v]) => v));
+});
+test('Air without air data says so; Details drops its air tile', () => {
+  const noAir = { ...m, air: null };
+  assert.ok(STYLES.air(noAir, boxFor(4, 4), VIEW).html.includes('Air quality unavailable'));
+  assert.ok(!STYLES.details(noAir, boxFor(12, 8), VIEW).html.includes('Air quality'));
+});
+test('Yesterday says how today compares', () => {
+  const html = STYLES.yesterday(m, boxFor(4, 4), VIEW).html;
+  assert.match(html, /\d° (colder|warmer) than yesterday|Same as yesterday/);
+  const vs = (t, y) => STYLES.yesterday({ ...m, now: { ...m.now, t }, yesterday: [y, ...m.yesterday.slice(1)] }, boxFor(4, 4), VIEW).html;
+  assert.match(vs(6.4, 7.5), /Same as yesterday/); // rounds to 1°: within 1°
+  assert.match(vs(6.4, 9), /3° colder than yesterday/);
+  assert.match(vs(9, 6), /3° warmer than yesterday/);
+});
+test('Air: the AQI in words, very poor air, the worst hour', () => {
+  assert.match(STYLES.air(m, boxFor(4, 4), VIEW).html, /Good|Fair|Moderate|Poor/);
+  const bad = { ...m, air: { ...m.air, aqi: 95, hours: m.air.hours.map((v, i) => (i === 3 ? 120 : 85)) } };
+  for (const [gw, gh] of SIZES) clean(STYLES.air(bad, boxFor(gw, gh), VIEW), `air ${gw}x${gh}`);
+  assert.match(STYLES.air(bad, boxFor(3, 2), VIEW).html, /Very poor/);
+});
+test('the chart styles with holes in the data render clean', () => {
+  const holes = { ...m,
+    hours: m.hours.map((x, i) => (i % 3 ? x : { ...x, t: null, wind: null, gust: null, prob: null, dir: null })),
+    yesterday: m.yesterday.map((v, i) => (i % 4 ? v : null)), grid: m.grid.map((r, i) => (i === 2 ? r.map(() => null) : r)),
+    days: m.days.map((d, i) => (i === 1 ? { ...d, lo: null, hi: null, prob: null } : d)),
+    air: { ...m.air, pm10: null, hours: m.air.hours.map((v, i) => (i % 5 ? v : null)) } };
+  const one = { ...m, hours: m.hours.slice(0, 1), yesterday: m.yesterday.slice(0, 1), days: m.days.slice(0, 1), grid: m.grid.slice(0, 1), air: { ...m.air, hours: [40] } };
+  for (const s of ['band', 'heatmap', 'clock', 'wind', 'yesterday', 'air']) for (const [gw, gh] of SIZES) {
+    clean(STYLES[s](holes, boxFor(gw, gh), VIEW), `${s} ${gw}x${gh} holes`);
+    clean(STYLES[s](one, boxFor(gw, gh), VIEW), `${s} ${gw}x${gh} one`);
+  }
+});
+test('heatmap draws the now line; clock shades the night', () => {
+  const heat = STYLES.heatmap(m, boxFor(6, 4), VIEW).charts.map((c) => c(300, 120)).join('');
+  assert.match(heat, /stroke="#fff"/);
+  const dial = STYLES.clock(m, boxFor(4, 4), VIEW).html;
+  assert.match(dial, /opacity="\.45"/);
 });
