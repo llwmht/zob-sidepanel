@@ -43,3 +43,9 @@ export function serialized(fn) {
     return run();
   };
 }
+
+/** What a tap on Repeat sets next: off → context → track → off. */
+export const nextRepeat = (mode) => (mode === 'context' ? 'track' : mode === 'track' ? 'off' : 'context');
+
+/** Tells tracks apart, local files (no id, no uri) included; '' without a track. */
+export const trackKey = (t) => (t ? t.id || t.uri || (t.title || '') + '\n' + (t.artists || '') : '');

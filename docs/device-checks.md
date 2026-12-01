@@ -242,3 +242,15 @@ Clock styles. Tablet with the debug build, editor open on the PC and paired; a C
 4. [ ] World against a phone's world clock: with the default cities (London, New York, Tokyo), each time and day matches the phone.
 5. [ ] Sun times: set Paris's coordinates (48.86, 2.35). Digital's sunrise and sunset, and Day ring and Sky, are within 3 minutes of a weather app's.
 6. [ ] Editor picker: open the Clock inspector; the style picker shows 18 live thumbnails (the Timer one shows 17:48 running), opens at once, and scrolling and picking do not lag.
+
+## M12
+
+Spotify styles. Tablet with the debug build, editor open on the PC and paired; a Spotify widget, signed in with Premium, music playing on a phone or computer.
+
+1. [ ] Each of the 15 styles (Now, Cover, Ambient, Vinyl, Queue, Controls, Mini, Bars, Recent, Ring, Cassette, Poster, Mosaic, Devices, Up next) at 4x4, 9x2 and 3x2 with real music: pick each in the editor and Save. Nothing is cut or overlaps, and the text is readable at two metres.
+2. [ ] Every control, each followed on the phone within 5 s: play, pause, previous, next (Now, Controls), shuffle and repeat (Controls at 6x4: shuffle green when on, repeat goes off, all, one), like (Controls, Cover: the heart fills at once and the song shows in Liked Songs; a second tap removes it), seek by tapping the bar (Now, Mini, Bars), volume by dragging (Controls at 6x4: the phone's volume follows while dragging and lands on the value let go), another device (Devices: playback moves there), a Recent track (it plays). A tap on a button never also seeks.
+3. [ ] Nothing playing: Now shows "Nothing playing" and the last device; play resumes there.
+4. [ ] Reconnect for the new scopes, with a sign-in from before M12: Recent says "Reconnect Spotify in Settings to see this" and the heart is missing in Controls and Cover; Settings says "Reconnect Spotify to enable Recent and Like". Reconnect Spotify in Settings: Recent lists the last tracks and the heart works.
+5. [ ] Cover colours on several albums (a colourful one, a dark one, a black and white one): Ambient, Bars, Cassette's label and Poster's band take the cover's colour, the black and white one stays grey.
+6. [ ] Animations: Vinyl, Cassette's reels and Bars move while playing, stop when paused, stop when the page is swiped away and carry on where they were when it comes back. With Remove animations on (Android accessibility), they never move.
+7. [ ] Editor picker: open the Spotify inspector; the 15 thumbnails show at once from sample data, do not move, and scrolling and picking do not lag.

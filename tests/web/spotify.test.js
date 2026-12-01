@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatMs, progressNow, view, serialized } from '../../web/widgets/spotify/format.js';
+import { formatMs, progressNow, view, serialized, nextRepeat, trackKey } from '../../web/widgets/spotify/format.js';
 
 test('durations', () => {
   assert.equal(formatMs(0), '0:00');
@@ -42,4 +42,11 @@ test('a refresh asked while one runs runs again right after', async () => {
   await first;
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(calls, 2);
+});
+
+test('repeat cycles and tracks are told apart without an id', () => {
+  assert.deepEqual(['off', 'context', 'track', undefined].map(nextRepeat), ['context', 'track', 'off', 'context']);
+  assert.equal(trackKey(null), '');
+  assert.equal(trackKey({ id: 'a', uri: 'spotify:track:a', title: 't' }), 'a');
+  assert.notEqual(trackKey({ id: null, uri: null, title: 't', artists: 'x' }), trackKey({ id: null, uri: null, title: 't', artists: 'y' }));
 });
