@@ -240,6 +240,8 @@ test('compare: one clock for all, a blank where a market was closed, % from the 
   const btcD = d('#64d2ff'), aaplD = d('#ffd60a');
   assert.equal((btcD.match(/M/g) || []).length, 1, 'BTC is one line');
   assert.equal((aaplD.match(/M/g) || []).length, 2, 'AAPL breaks over the night');
+  assert.equal((svg.match(/stroke="#ffd60a" stroke-opacity="\.45"[^>]*stroke-dasharray/g) || []).length, 1, 'a dotted link bridges the AAPL night');
+  assert.ok(!/stroke="#64d2ff" stroke-opacity="\.45"/.test(svg), 'no link on the unbroken BTC line');
   assert.equal(btcD.match(/^M([\d.]+)/)[1], aaplD.match(/^M([\d.]+)/)[1], 'both start at 16:00 on the same x');
   assert.match(svg, />AAPL<\/text><text[^>]*>\+10\.00%</, 'AAPL from its first point in the window, not the old session');
   assert.match(svg, />BTC-USD<\/text><text[^>]*>−5\.00%</);

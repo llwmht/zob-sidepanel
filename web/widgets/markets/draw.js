@@ -62,6 +62,13 @@ export function windowPct(q, t0, t1) {
 
 // [x, y] points split where consecutive times are more than `gap` apart (a closed market), each run smoothed;
 // a run of one point is a dot. `pts[i]` belongs to `times[i]`.
+/** Straight segments across the gaps gappedPath leaves: from the last point before each gap to the first after it. */
+export function gapBridges(pts, times, gap) {
+  let d = '';
+  for (let i = 1; i < pts.length; i++) if (times[i] - times[i - 1] > gap) d += `M${pts[i - 1][0]},${pts[i - 1][1]}L${pts[i][0]},${pts[i][1]}`;
+  return d;
+}
+
 export function gappedPath(pts, times, gap) {
   let d = '', run = [];
   const flush = () => { if (run.length) d += run.length > 1 ? smooth(run) : `M${run[0][0]},${run[0][1]}h0`; run = []; };
