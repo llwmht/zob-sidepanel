@@ -41,6 +41,8 @@ The panel reads the wallpaper image with a plain `GET /wallpaper` (not a bridge 
 
 The editor scales an upload to the screen from `GET /api/device` (paired editor only): `{"width", "height"}` in CSS px (dp) and `density`, so the real pixels are `width × density` by `height × density`.
 
+The editor's Markets settings search symbols with `POST /api/symbols` (paired editor only), body `{"q": "lvmh"}` (trimmed, 1–40 characters, else 400). The app asks Yahoo's search endpoint (no key; Yahoo sends no CORS headers, so the editor cannot call it itself) and answers up to 8 matches `[{symbol, name, exchange, type}]`, for example `{"symbol": "MC.PA", "name": "LVMH Moët Hennessy …", "exchange": "Paris", "type": "Equity"}`. A network or Yahoo error answers 502 `{"error": "Symbol search unavailable"}`.
+
 ## Methods
 
 | method | params | result |

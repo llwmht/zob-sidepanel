@@ -1,5 +1,8 @@
 // Pure formatting helpers for the markets widget (tested in tests/web/markets.test.js).
 
+/** The most symbols one widget shows (the app refuses more). */
+export const MAX_SYMBOLS = 20;
+
 /** "aapl, SPY qqq" → ["AAPL", "SPY", "QQQ"]: split on commas and spaces, uppercased, duplicates dropped. */
 export function parseSymbols(text) {
   const out = [];

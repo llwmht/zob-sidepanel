@@ -130,3 +130,27 @@ class Quotes(private val http: Http, private val now: () -> Long, private val po
         const val DEADLINE_MS = 4500L
     }
 }
+
+/**
+ * Yahoo's symbol search for the editor (Yahoo sends no CORS headers, so the editor asks the app):
+ * `[{symbol, name, exchange, type}]`, only entries with a symbol. Throws on a network or Yahoo error.
+ */
+class SymbolSearch(private val http: Http) {
+    fun search(query: String): String {
+        val url = "https://query2.finance.yahoo.com/v1/finance/search?q=" + URLEncoder.encode(query, "UTF-8") + "&quotesCount=8&newsCount=0"
+        val r = http.get(url, mapOf("User-Agent" to "Mozilla/5.0"))
+        if (r.status != 200) throw IOException("Yahoo error ${r.status}")
+        val quotes = JSONObject(r.body).optJSONArray("quotes") ?: JSONArray()
+        val out = JSONArray()
+        for (i in 0 until quotes.length()) {
+            val q = quotes.optJSONObject(i) ?: continue
+            val symbol = q.optString("symbol").takeIf { it.isNotEmpty() } ?: continue
+            out.put(JSONObject()
+                .put("symbol", symbol)
+                .put("name", q.optString("longname").ifEmpty { q.optString("shortname") })
+                .put("exchange", q.optString("exchDisp"))
+                .put("type", q.optString("typeDisp")))
+        }
+        return out.toString()
+    }
+}

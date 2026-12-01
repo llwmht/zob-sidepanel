@@ -7,6 +7,7 @@ import { WALLPAPER_NAMES, makeWallpaper } from '../shared/wallpapers.js';
 import { uploadWallpaper } from './wallpaper-upload.js';
 import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
 import { placeSearch, placeSettings } from './place-search.js';
+import { symbolSearch } from './symbol-search.js';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -119,6 +120,19 @@ function widgetPanel(ed, root) {
       const s = placeSearch(now, (p) => ed.change(() => { Object.assign(target().settings, placeSettings(f, p)); }));
       const r = row(spec.label, s.node);
       s.input.id = s.node.id; // the label points at the text field, not its wrapper
+      s.node.removeAttribute('id');
+      return r;
+    }
+    if (spec.type === 'symbols') {
+      // Chips over the full width; each add or remove is one undo step, and the search field keeps focus.
+      const s = symbolSearch(cur, (v) => {
+        ed.change(() => { target().settings[key] = v; });
+        const again = document.querySelector('.symbols input');
+        if (again && !again.disabled) again.focus();
+      }, ed.api);
+      const r = row(spec.label, s.node);
+      r.classList.add('stack');
+      s.input.id = s.node.id; // the label points at the search field
       s.node.removeAttribute('id');
       return r;
     }

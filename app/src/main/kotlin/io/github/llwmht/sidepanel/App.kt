@@ -120,6 +120,7 @@ class App : Application() {
                     .put("density", m.density.toDouble()).toString()
             },
             reloadPanel = { onPanelReload?.invoke() },
+            symbols = SymbolSearch(UrlConnectionHttp())::search,
         )
         // On Android 7 the system clears the default home app when a non-system home app is reported
         // as crashed, so we end the process ourselves instead of delegating to the default handler.

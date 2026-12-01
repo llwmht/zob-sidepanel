@@ -101,6 +101,22 @@ code { font-size: 12px; color: var(--label-2); word-break: break-all; }
 .place-item:hover, .place-item:focus-visible { background: rgba(255, 255, 255, .1); }
 .place-detail, .place-note { color: var(--label-3); font-size: 12px; }
 .place-note { margin: 6px 8px; }
+/* Markets symbols: wrapping chips over the full row, the search field (and its place-list results) under them */
+.form .box .r.stack { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 12px; }
+.r.stack .ctl { display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 2px 2px 2px 8px; border-radius: 6px; background: var(--fill-1); font-size: 12px; }
+.chip-sym { font-weight: 600; }
+.chip-name, .chip-exch { color: var(--label-3); white-space: nowrap; }
+.chip-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 140px; }
+.chip-exch { flex: none; margin-left: -2px; }
+.chip-name:empty, .chip-exch:empty { display: none; }
+.chip.missing .chip-name { color: var(--orange); }
+.chip-x { border: 0; background: none; color: var(--label-3); width: 20px; height: 20px; border-radius: 4px; cursor: pointer; font: inherit; line-height: 1; }
+.chip-x:hover { background: var(--fill-2); color: var(--label); }
+.form .box .symbols input[type=search] { width: 100%; }
+.symbols .place-list { left: 0; right: auto; width: 100%; }
 .form .box input:focus { color: var(--label); }
 .form .box select option { background: #1c1c1e; }
 .form .box input[type=time]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .5; }
