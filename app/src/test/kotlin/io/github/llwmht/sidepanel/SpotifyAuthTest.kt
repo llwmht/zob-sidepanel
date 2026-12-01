@@ -36,13 +36,15 @@ class AuthFixture {
     var connectedCalls = 0
     val auth = SpotifyAuth(http, cipher, store, { n -> ByteArray(n) { it.toByte() } }, { clock }, { connectedCalls++ })
 
-    fun tokenReply(access: String = "at1", refresh: String? = "rt1", expires: Int = 3600) =
+    fun tokenReply(access: String = "at1", refresh: String? = "rt1", expires: Int = 3600, scope: String? = null) =
         "{\"access_token\":\"$access\",\"token_type\":\"Bearer\",\"expires_in\":$expires" +
-            (if (refresh != null) ",\"refresh_token\":\"$refresh\"" else "") + "}"
+            (if (refresh != null) ",\"refresh_token\":\"$refresh\"" else "") +
+            (if (scope != null) ",\"scope\":\"$scope\"" else "") + "}"
 
-    fun connect(): AuthFixture {
+    /** Signs in; [scope] is what Spotify grants (null: a reply without `scope`, as before M12). */
+    fun connect(scope: String? = SpotifyAuth.SCOPES): AuthFixture {
         val state = query(auth.authorizeUrl("cid42"))["state"]!!
-        http.then(200, tokenReply())
+        http.then(200, tokenReply(scope = scope))
         auth.complete(mapOf("code" to "thecode", "state" to state))
         http.requests.clear()
         return this
@@ -72,7 +74,11 @@ class SpotifyAuthTest {
         assertEquals("http://127.0.0.1:8770/spotify/callback", SpotifyAuth.REDIRECT_URI)
         assertEquals(SpotifyAuth.REDIRECT_URI, q["redirect_uri"])
         assertEquals("S256", q["code_challenge_method"])
-        assertEquals("user-read-playback-state user-modify-playback-state", q["scope"])
+        assertEquals(
+            "user-read-playback-state user-modify-playback-state user-read-currently-playing user-read-recently-played " +
+                "user-library-read user-library-modify",
+            q["scope"],
+        )
         assertEquals(pkceChallenge(verifier), q["code_challenge"])
         assertTrue(q["state"]!!.length >= 16)
     }
@@ -226,6 +232,32 @@ class SpotifyAuthTest {
         // The refresh that finished after the disconnect must not sign the owner back in.
         assertFalse(f.auth.connected)
         assertNull(f.store.get("refresh"))
+    }
+
+    @Test fun grantedScopeIsStoredAndReadBack() {
+        f.connect(scope = "user-read-playback-state user-library-read")
+        assertEquals("enc:user-read-playback-state user-library-read", f.store.get("spotify_scope"))
+        assertTrue(f.auth.hasScope("user-library-read"))
+        assertFalse(f.auth.hasScope("user-library-modify"))
+        val fresh = SpotifyAuth(f.http, f.cipher, f.store, { ByteArray(it) }, { f.clock }, {})
+        assertTrue(fresh.hasScope("user-library-read"))
+        // A refresh reply without `scope` keeps what was granted; one with it replaces it.
+        f.auth.invalidate()
+        f.http.then(200, f.tokenReply(access = "at2", refresh = null))
+        f.auth.accessToken()
+        assertTrue(f.auth.hasScope("user-library-read"))
+        f.auth.invalidate()
+        f.http.then(200, f.tokenReply(access = "at3", refresh = null, scope = SpotifyAuth.SCOPES))
+        f.auth.accessToken()
+        assertTrue(f.auth.hasScope("user-library-modify"))
+    }
+
+    @Test fun noStoredScopeMeansTheOldTwo() {
+        f.connect(scope = null)
+        assertTrue(f.auth.hasScope("user-read-playback-state"))
+        assertTrue(f.auth.hasScope("user-modify-playback-state"))
+        assertFalse(f.auth.hasScope("user-read-recently-played"))
+        assertFalse(f.auth.hasScope("user-library-read"))
     }
 
     @Test fun disconnectForgetsEverything() {

@@ -241,6 +241,7 @@ class SettingsActivity : Activity() {
         val auth = app.spotifyAuth
         spotifyState.text = when {
             !hasId -> "Add your Spotify client id in the editor first."
+            auth.connected && !SpotifyAuth.SCOPES.split(" ").all(auth::hasScope) -> "Reconnect Spotify to enable Recent and Like"
             auth.connected -> "Connected."
             else -> auth.lastError ?: "Not connected."
         }
