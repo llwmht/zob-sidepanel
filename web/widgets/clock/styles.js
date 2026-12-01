@@ -1,9 +1,11 @@
 // The Clock styles, ported from protos/liquid-glass/clock.html. Each one takes now (a Date), the body box {w, h, u}
 // (px, u = 1vmin) and the view {seconds, date, battery, sun, cities, countdown, timer, idPrefix}, and returns an HTML
-// string plus chart callbacks, as in Weather. These styles draw in vmin straight from the box, so their charts list
-// stays empty. Text is sized with textW so nothing clips from 2×1 to 12×8.
+// string plus chart callbacks, as in Weather: every <div class="mk-chart" data-c="i"> is filled by the widget with
+// <svg viewBox="0 0 w h">${charts[i](w, h)}</svg> (only Timeline needs one; the others draw in vmin from the box).
+// Text is sized with textW so nothing clips from 2×1 to 12×8. Sky's sky and Timer's done flash rely on widget CSS:
+// a position:relative body inside the pane padding, and the ck-flash animation.
 import { esc, cells, textW } from '../draw.js';
-import { isoWeek, dayOfYear, inWords, cityTime, progress as through } from './time.js';
+import { isoWeek, dayOfYear, moonPhase, inWords, cityTime, progress as through } from './time.js';
 
 const ACCENT = '#ff9f0a', GOLD = '#ffd60a', NIGHT = '#1c1c3a', NIGHT_DOT = '#5e5ce6';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -24,7 +26,13 @@ const days = (n) => (n === 1 ? '1 day' : `${n} days`);
 // Cell size in grid units and in vmin (W, H); id() gives svg ids unique within one render, view.idPrefix between widgets.
 function setup(box, name, view) {
   let n = 0;
-  return { ...box, ...cells(box), W: box.w / box.u, H: box.h / box.u, charts: [], id: () => `${view.idPrefix || ''}ck-${name}-${n++}` };
+  const charts = [], id = () => `${view.idPrefix || ''}ck-${name}-${n++}`;
+  const chart = (fn, style = '') => {
+    const cid = id();
+    charts.push((w, h) => fn(w, h, cid));
+    return `<div class="mk-chart" style="${style}" data-c="${charts.length - 1}"></div>`;
+  };
+  return { ...box, ...cells(box), W: box.w / box.u, H: box.h / box.u, charts, id, chart };
 }
 const out = (c, html) => ({ html, charts: c.charts });
 
@@ -72,6 +80,15 @@ function faced(c, S, f, lines, foot = '', wide = false) {
 }
 // The face's size: the cell's height in a strip, else the smaller side less `less` vmin.
 const faceSize = (c, less = 0) => (c.gh === 1 || (c.gh <= 2 && c.gw >= 4) ? c.H : Math.min(c.W, c.H - less));
+// The height `side` gives the lines that fit `avail` vmin wide.
+const linesH = (lines, avail) => lines.reduce((a, [cands, size]) => a + (pick(cands, avail, size) ? size * 1.25 + 0.6 : 0), 0);
+const TERTIARY = ';color:var(--label-3)';
+// A seeded generator, so the stars stay put from one tick to the next.
+const rng = (s) => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+const SKIES = {
+  dawn: 'linear-gradient(180deg,#2b3a67 0%,#c56b8a 60%,#f6b26b 100%)', day: 'linear-gradient(180deg,#1e6fd9 0%,#5aa9f0 60%,#a9d5f5 100%)',
+  dusk: 'linear-gradient(180deg,#1b1f4a 0%,#8c3b6e 55%,#f08a4b 100%)', night: 'linear-gradient(180deg,#05071a 0%,#0e1538 70%,#1b2552 100%)',
+};
 
 export const STYLES = {
   // The time as large as fits, the date above, a line of extras below when roomy: week, sun times, battery.
@@ -287,6 +304,186 @@ export const STYLES = {
     const mid = tf >= 2 ? `<b style="${fs(tf)};font-weight:400">${hhmm(now)}</b>` : '';
     return out(c, faced(c, S, face(S, R.map(([r, f, col]) => ring(r, f, col)).join(''), mid), [...(mid ? [] : [[hhmm(now), gh === 1 ? 3 : 4, THIN]]),
       ...R.map(([, , col, name, v]) => [[`${name} ${v}`, String(v)], gh === 1 ? 2.2 : 2.4, `;font-weight:600;color:${col}`])]));
+  },
+
+  // One column of four dots per digit (BCD), lit in orange, the digit under each column.
+  binary(now, box, view) {
+    const c = setup(box, 'binary', view), { gh, W, H } = c;
+    const digits = (pad(now.getHours()) + pad(now.getMinutes()) + (view.seconds ? pad(now.getSeconds()) : '')).split('').map(Number), n = digits.length;
+    // Columns `dot` wide and 0.28 dot apart, 0.6 dot more between the pairs; four dots and three gaps high, a fourth
+    // gap above the digit.
+    const labH = gh >= 2 ? 3 : 0, dot = Math.min((H - labH) / (labH ? 5.12 : 4.84), W / (n + 0.28 * (n - 1) + 0.6 * (n / 2 - 1))), gap = dot * 0.28;
+    const labels = labH && dot + gap >= textW('0', 2) + 0.2;
+    const col = (v, i) => `<div style="display:flex;flex-direction:column;align-items:center;gap:${gap.toFixed(2)}vmin;width:${dot.toFixed(2)}vmin;margin-left:${i && i % 2 === 0 ? (dot * 0.6).toFixed(2) : 0}vmin">${[8, 4, 2, 1].map((b) => `<i style="width:${dot.toFixed(2)}vmin;height:${dot.toFixed(2)}vmin;border-radius:50%;background:${v & b ? `${ACCENT};box-shadow:0 0 ${(dot * 0.5).toFixed(2)}vmin ${ACCENT}88` : 'rgba(255,255,255,.08)'}"></i>`).join('')}${labels ? span(v, 2, TERTIARY + ';font-weight:600;margin-top:.4vmin') : ''}</div>`;
+    return out(c, `<div class="mk-row" style="flex:1;justify-content:center;gap:${gap.toFixed(2)}vmin">${digits.map(col).join('')}</div>`);
+  },
+
+  // Today from 06:00 to 24:00 as a ruler, daylight shaded, a needle for now; the sunset line when roomy.
+  timeline(now, box, view) {
+    const c = setup(box, 'timeline', view), { gw, gh, W, H, u } = c, m = now.getHours() * 60 + now.getMinutes(), t = hhmm(now);
+    const sun = view.sun || { rise: 420, set: 1140 }, len = wrap(sun.set - sun.rise), day = wrap(m - sun.rise) < len;
+    const next = !view.sun ? [] : day ? [`Sunset ${hm(sun.set)} · ${dur(wrap(sun.set - m))} of daylight left`, `Sunset ${hm(sun.set)}`] : [`Sunrise ${hm(sun.rise)}`];
+    const ruler = (style = '') => c.chart((cw, ch) => {
+      const f = 2 * u, labels = cw >= 12 * u && ch >= 7 * u, top = ch * 0.3, bot = ch - (labels ? f * 1.8 : 0), x = (v) => (v - 360) / 1080 * cw;
+      // Daylight from the rise for len minutes, in two pieces when it crosses midnight, clipped to 06:00–24:00.
+      const light = [[sun.rise, sun.rise + len], [sun.rise - 1440, sun.rise + len - 1440]].map(([a, b]) => [Math.max(a, 360), Math.min(b, 1440)]).filter(([a, b]) => b > a);
+      let s = `<rect x="0" y="${top}" width="${cw}" height="${bot - top}" rx="${u}" fill="rgba(255,255,255,.05)"/>`;
+      for (const [a, b] of light) s += `<rect x="${x(a)}" y="${top}" width="${x(b) - x(a)}" height="${bot - top}" fill="${GOLD}" opacity=".16"/>`;
+      s += `<rect x="0" y="${top}" width="${clamp(x(m), 0, cw)}" height="${bot - top}" rx="${u}" fill="rgba(255,255,255,.08)"/>`;
+      for (let hh = 6; hh <= 24; hh++) {
+        const X = x(hh * 60), big = hh % 3 === 0;
+        s += `<line x1="${X}" y1="${bot}" x2="${X}" y2="${bot - (bot - top) * (big ? 0.35 : 0.15)}" stroke="rgba(255,255,255,${big ? 0.5 : 0.22})" stroke-width="1.2"/>`;
+        if (labels && big && hh < 24 && (cw / 6 > 6 * u || hh % 6 === 0)) s += `<text x="${X}" y="${ch - f * 0.3}" fill="rgba(235,235,245,.55)" font-size="${f}" font-weight="600" text-anchor="${hh === 6 ? 'start' : 'middle'}">${pad(hh)}</text>`;
+      }
+      const X = clamp(x(m), 1, cw - 1);
+      return `${s}<line x1="${X}" y1="${top - u}" x2="${X}" y2="${bot}" stroke="${ACCENT}" stroke-width="3" stroke-linecap="round"/><circle cx="${X}" cy="${top - u}" r="${u * 0.9}" fill="${ACCENT}"/>`;
+    }, style);
+    const time = (f) => `<b class="w-big" style="${fs(f)}">${t}</b>`;
+    if (gh === 1) return out(c, row(c, [{ html: time(3.4), w: textW(t, 3.4) }, [[dateLong(now), dateShort(now)], 2.2, MUTED], [next, 2, ';color:var(--label-2)']], 2));
+    if (gh <= 2 && gw >= 4) { const f = Math.min(5, H * 0.4); return out(c, `<div class="mk-row" style="flex:1;align-items:stretch;gap:2.4vmin"><div style="display:flex;flex-direction:column;justify-content:center;flex:none">${time(f)}${span(dateShort(now), 2, MUTED)}</div>${ruler()}</div>`); }
+    const f = Math.min(gw >= 6 ? 7 : 5, W * 0.5 / textW(t, 1)), date = pick([dateLong(now), dateShort(now)], W - textW(t, f) - 1.6, 2.2);
+    const foot = gh >= 3 ? pick(next, W, 2) : '';
+    return out(c, `<div class="mk-row" style="align-items:baseline;gap:1.6vmin">${time(f)}${date ? span(date, 2.2, ';font-weight:600') : ''}</div>${ruler('margin-top:1vmin')}${foot ? span(foot, 2, MUTED + ';margin-top:.6vmin') : ''}`);
+  },
+
+  // Days, hours and minutes to the target, a ring that empties over the last week (the last 24 h when under a day away).
+  countdown(now, box, view) {
+    const c = setup(box, 'countdown', view), { gw, gh, W, H } = c, cd = view.countdown;
+    const title = cd && cd.label ? esc(cd.label) : 'Countdown';
+    const message = (text, short) => (gh === 1 ? row(c, [[[text, short], 2.2, ';font-weight:600'], [title, 2.2, MUTED]], 2)
+      : `<span class="w-title">${title}</span><div style="${fs(2.2)};font-weight:600;margin-top:.6vmin">${text}</div>`);
+    if (!cd) return out(c, message('Set a date in the editor', 'Set a date'));
+    const at = cd.at, leftMin = Math.max(0, (at - now) / 60000);
+    const target = `${cd.weekly ? DAYS[at.getDay()].slice(0, 3) : dateShort(at)} ${hhmm(at)}`;
+    if (!cd.weekly && at < now) return out(c, message(`Passed · ${target}`, 'Passed'));
+    const parts = [[Math.floor(leftMin / 1440), 'days'], [Math.floor((leftMin % 1440) / 60), 'hours'], [Math.floor(leftMin % 60), 'min']];
+    const f = clamp(leftMin / (leftMin < 1440 ? 1440 : 10080), 0, 1), L = 2 * Math.PI * 44;
+    const ring = (S) => face(S, `<circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="7"/><circle cx="50" cy="50" r="44" fill="none" stroke="${ACCENT}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, L * f)} ${L}" transform="rotate(-90 50 50)"/>`);
+    // The figures as large as fit `avail` vmin wide, each over its unit, 2vmin apart.
+    const figsW = (big) => parts.reduce((a, [v, k]) => a + Math.max(textW(String(v), big), textW(k, 2)), 4);
+    const figs = (avail, max) => {
+      let big = max;
+      while (big > 2 && figsW(big) > avail) big -= 0.25;
+      return `<div class="mk-row" style="gap:2vmin;align-items:baseline">${parts.map(([v, k]) => `<div style="display:flex;flex-direction:column"><b class="w-big" style="${fs(big)}">${v}</b>${span(k, 2, TERTIARY + ';font-weight:600')}</div>`).join('')}</div>`;
+    };
+    const head = `${title} in`;
+    if (gh === 1) return out(c, row(c, [[[`${parts[0][0]} d ${parts[1][0]} h ${parts[2][0]} min`, `${parts[0][0]} d ${parts[1][0]} h`, `${parts[0][0]} d`], 2.4, ';font-weight:500'], [head, 2.2, MUTED]], 2));
+    if (gh <= 2) {
+      const S = gw >= 4 ? H : 0, avail = W - (S ? S + 3 : 0);
+      return out(c, `<div class="mk-row" style="flex:1;gap:3vmin">${S ? ring(S) : ''}<div style="display:flex;flex-direction:column;gap:.6vmin;min-width:0">${pick(head, avail, 2.3) ? span(head, 2.3, MUTED) : ''}${figs(avail, clamp(H * 0.32, 3, 6))}</div></div>`);
+    }
+    const tW = pick(target, W - textW(head, 2.3) - 1.4, 2);
+    const S = gw >= 4 && gh >= 4 ? Math.min(H * 0.36, W * 0.36) : 0;
+    return out(c, `<div class="mk-row">${pick(head, W, 2.3) ? `<span class="w-title">${head}</span>` : ''}<span class="mk-fill"></span>${tW ? span(tW, 2, TERTIARY) : ''}</div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vmin;min-height:0">${S ? ring(S) : ''}${figs(W, clamp(W * 0.11, 4, 9))}</div>`);
+  },
+
+  // Hours over minutes (one line when that is larger), huge, the minutes in orange, the date above, the seconds as a bar.
+  stack(now, box, view) {
+    const c = setup(box, 'stack', view), { gh, W, H } = c, hh = pad(now.getHours()), mm = pad(now.getMinutes());
+    const dates = view.date ? [dateLong(now), dateShort(now)] : [], digits = (f) => `${fs(f)};font-weight:600;line-height:1.2;letter-spacing:-.05em;white-space:nowrap`;
+    const oneLine = (f) => `<div style="${digits(f)};display:flex">${hh}:<span style="color:${ACCENT}">${mm}</span></div>`;
+    if (gh === 1) { const f = Math.min(H / 1.2, W * 0.6 / textW(`${hh}:${mm}`, 1)); return out(c, row(c, [{ html: oneLine(f), w: textW(`${hh}:${mm}`, f) }, [dates, 2.2, MUTED]], 2)); }
+    const date = pick(dates, W, 2.2), avail = H - (date ? 3.4 : 0) - (view.seconds ? 1.8 : 0);
+    // Line boxes 1.2em high (the whole glyph box), the second pulled up 0.32em to stack them tight.
+    const fit = (lines) => Math.min(avail / (lines.length * 0.88 + 0.32 + 0.05), W / Math.max(...lines.map((l) => textW(l, 1))));
+    const one = fit([`${hh}:${mm}`]), two = fit([hh, mm]), f = clamp(Math.max(one, two), 2, 60);
+    const body = one >= two ? oneLine(f) : `<div style="${digits(f)}">${hh}</div><div style="${digits(f)};color:${ACCENT};margin-top:-.32em">${mm}</div>`;
+    return out(c, `${date ? span(date, 2.2, MUTED) : ''}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">${body}</div>
+      ${view.seconds ? `<div style="height:.6vmin;flex:none;margin-top:1.2vmin;border-radius:99px;background:rgba(255,255,255,.1)"><i style="display:block;height:100%;width:${(now.getSeconds() / 59 * 100).toFixed(1)}%;border-radius:99px;background:${ACCENT}"></i></div>` : ''}`);
+  },
+
+  // Today's moon drawn large, its name, how much is lit, the days to the next full and new moons.
+  moon(now, box, view) {
+    const c = setup(box, 'moon', view), { gw, gh, W, H } = c, p = moonPhase(now), id = c.id();
+    const k = Math.cos(2 * Math.PI * p.phase), waxing = p.phase < 0.5, r = 46;
+    const term = `M50,4 A${r},${r} 0 0 ${waxing ? 1 : 0} 50,96 A${Math.abs(k) * r},${r} 0 0 ${(k > 0) === waxing ? 0 : 1} 50,4Z`;
+    const disc = (S) => face(S, `<defs><radialGradient id="${id}" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#f2f2f7"/><stop offset="1" stop-color="#b8b8c4"/></radialGradient></defs>
+      <circle cx="50" cy="50" r="${r}" fill="#1c1c24"/><path d="${term}" fill="url(#${id})"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(255,255,255,.12)"/>`);
+    const full = Math.round(p.toFull), nw = Math.round(p.toNew);
+    const info = (big) => [[p.name, big, ';font-weight:500'], [`${Math.round(p.lit * 100)}% lit`, 2.2, MUTED],
+      [[`Full in ${days(full)} · new in ${days(nw)}`, `Full in ${days(full)}`], 2, TERTIARY]];
+    if (gh === 1 || (gh <= 2 && gw >= 4)) return out(c, faced(c, H, disc(H), info(gh === 1 ? 2.2 : gw >= 5 ? 3.2 : 2.4)));
+    if (gh <= 2) { const S = Math.min(W, H - 3.4); return out(c, faced(c, S, disc(S), [], (pick(p.name, W, 2.2) && span(p.name, 2.2, ';font-weight:500;align-self:center;margin-top:.6vmin')) || '')); }
+    const lines = info(gw >= 6 ? 3.6 : 2.6), iH = linesH(lines, W), S = Math.min(W, H - 4 - iH - 1);
+    return out(c, `<div class="mk-row"><span class="w-title">Moon</span><span class="mk-fill"></span>${span(hhmm(now), 2, TERTIARY)}</div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${disc(S)}</div>${side(W, iH, lines)}`);
+  },
+
+  // The cell becomes the sky for the time of day (dawn, day, dusk, night with stars), the sun or moon on its arc.
+  sky(now, box, view) {
+    const c = setup(box, 'sky', view), { gw, gh, W, H } = c, m = now.getHours() * 60 + now.getMinutes(), t = hhmm(now);
+    const sun = view.sun || { rise: 420, set: 1140 }, len = wrap(sun.set - sun.rise), day = wrap(m - sun.rise) < len;
+    const near = (a) => Math.min(wrap(m - a), wrap(a - m)) < 60;
+    const phase = near(sun.rise) ? 'dawn' : near(sun.set) ? 'dusk' : day ? 'day' : 'night';
+    const f = day ? wrap(m - sun.rise) / (len || 1) : wrap(m - sun.set) / (1440 - len || 1);
+    const bx = 8 + f * 84, by = 78 - Math.sin(Math.PI * f) * 58, R = Math.min(W, H) * 0.09;
+    const r = rng(7), stars = phase === 'night' ? Array.from({ length: 40 }, () => `<i style="position:absolute;left:${(r() * 100).toFixed(1)}%;top:${(r() * 70).toFixed(1)}%;width:2px;height:2px;border-radius:50%;background:#fff;opacity:${(0.3 + r() * 0.6).toFixed(2)}"></i>`).join('') : '';
+    const orb = day ? 'radial-gradient(circle,#fff6c8 0 40%,#ffd60a 41% 60%,rgba(255,214,10,0) 72%)' : 'radial-gradient(circle at 40% 40%,#f2f2f7 0 50%,#c7c7d1 58%,rgba(200,200,220,0) 72%)';
+    // Fills the pane, padding included: the widget's body is position:relative inside the padding.
+    const bg = `<div style="position:absolute;inset:calc(var(--pane-pad) * -1);background:${SKIES[phase]};overflow:hidden;z-index:0">${stars}<i style="position:absolute;left:${bx.toFixed(1)}%;top:${by.toFixed(1)}%;width:${(R * 2.4).toFixed(2)}vmin;height:${(R * 2.4).toFixed(2)}vmin;margin:${(-R * 1.2).toFixed(2)}vmin;border-radius:50%;background:${orb}"></i></div>`;
+    const when = view.sun ? (day ? ` · sunset ${hm(sun.set)}` : ` · sunrise ${hm(sun.rise)}`) : '';
+    const dates = [...(gw >= 5 && when ? [dateLong(now) + when, dateShort(now) + when] : []), dateLong(now), dateShort(now)];
+    const time = (fz) => `<b class="w-big" style="${fs(fz)};text-shadow:0 .4vmin 2vmin rgba(0,0,0,.35)">${t}</b>`;
+    if (gh === 1) { const fz = Math.min(H * 0.8, W * 0.5 / textW(t, 1)); return out(c, `${bg}<div style="position:relative;flex:1;display:flex">${row(c, [{ html: time(fz), w: textW(t, fz) }, [dates, 2.2, ';font-weight:600;color:rgba(255,255,255,.9)']], 2)}</div>`); }
+    const fz = clamp(Math.min(H * (gh <= 2 ? 0.5 : 0.3), W * 0.2, W / textW(t, 1)), 2, 16), date = pick(dates, W, 2.2);
+    return out(c, `${bg}<div style="position:relative;display:flex;flex-direction:column;flex:1;justify-content:flex-end;min-height:0">${time(fz)}${date ? span(date, 2.2, ';font-weight:600;color:rgba(255,255,255,.9)') : ''}</div>`);
+  },
+
+  // Twelve dots: the hour dot white and large, the minute dot orange, a small dot for the seconds; the time under it.
+  dots(now, box, view) {
+    const c = setup(box, 'dots', view), { gh } = c, S = faceSize(c, 4), hi = now.getHours() % 12, mi = Math.round(now.getMinutes() / 5) % 12;
+    const at = (i, r) => [50 + Math.sin(i * Math.PI / 6) * r, 50 - Math.cos(i * Math.PI / 6) * r];
+    let s = '';
+    for (let i = 0; i < 12; i++) if (i !== hi && i !== mi) s += `<circle cx="${at(i, 40)[0]}" cy="${at(i, 40)[1]}" r="2.2" fill="rgba(255,255,255,.25)"/>`;
+    // The minute dot over the hour dot, so both show when they share a place.
+    s += `<circle cx="${at(hi, 40)[0]}" cy="${at(hi, 40)[1]}" r="7" fill="#fff" opacity=".95"/><circle cx="${at(mi, 40)[0]}" cy="${at(mi, 40)[1]}" r="5" fill="${ACCENT}" opacity=".95"/>`;
+    if (view.seconds) { const [x, y] = at(now.getSeconds() / 5, 28); s += `<circle cx="${x}" cy="${y}" r="1.6" fill="${ACCENT}"/>`; }
+    return out(c, faced(c, S, face(S, s), [[hhmm(now), gh === 1 ? 3 : 4.6, THIN], [['White: hour · orange: minutes', 'Hour white, minute orange'], 2, MUTED]],
+      span(hhmm(now), 2, TERTIARY + ';font-weight:600;align-self:center;margin-top:.6vmin')));
+  },
+
+  // A ring that runs down, the time left and when it ends; chips for 5, 10 and 25 minutes. The widget handles the taps
+  // on [data-timer]; when it is done the ring flashes (the ck-flash animation in the widget CSS, none under reduced motion).
+  timer(now, box, view) {
+    const c = setup(box, 'timer', view), { gw, gh, W, H } = c, tm = view.timer || { state: 'idle', total: 1500, left: 1500 };
+    const total = Math.max(1, Math.round(tm.total) || 0), state = tm.state;
+    const left = state === 'idle' ? total : state === 'done' ? 0 : clamp(Math.round(tm.left) || 0, 0, total);
+    const mmss = `${Math.floor(left / 60)}:${pad(left % 60)}`, L = 2 * Math.PI * 44;
+    const sub = state === 'running' ? (tm.endsAt instanceof Date && num(tm.endsAt.getTime()) ? `ends ${hhmm(tm.endsAt)}` : '') : { idle: 'Tap to start', paused: 'Paused', done: 'Done' }[state] || '';
+    const hint = { idle: 'Tap to start', running: 'Tap to pause', paused: 'Tap to resume', done: 'Tap to stop' }[state] || '';
+    const ring = (S) => {
+      const inner = S * 0.62, tf = Math.min(S * 0.17, inner / textW(mmss, 1)), subT = tf >= 2 && tf + 3 <= inner ? pick(sub, inner, 2) : '';
+      const mid = tf >= 2 ? `<b class="w-big" style="${fs(tf)}">${mmss}</b>${subT ? span(subT, 2, MUTED) : ''}` : '';
+      return { w: S, mid, html: `<div data-timer="toggle" class="${state === 'done' ? 'ck-flash' : ''}" style="flex:none;cursor:pointer">${face(S, `<circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="6"/><circle cx="50" cy="50" r="44" fill="none" stroke="${ACCENT}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${Math.max(0.01, L * left / total)} ${L}" transform="rotate(-90 50 50) scale(1 -1) translate(0 -100)"/>`, mid)}</div>` };
+    };
+    const chip = (mins) => ({ html: `<span data-timer="${mins}" style="${fs(2)};font-weight:600;padding:.4vmin 1.4vmin;border-radius:99px;white-space:nowrap;cursor:pointer;${total === mins * 60 ? `background:${ACCENT};color:#000;text-shadow:none` : 'background:rgba(255,255,255,.1)'}">${mins} min</span>`, w: textW(`${mins} min`, 2) + 2.8 });
+    const chipList = [5, 10, 25].map(chip), chipsW = chipList.reduce((a, x) => a + x.w, 2);
+    const chips = `<div class="mk-row" style="gap:1vmin;justify-content:center;flex:none">${chipList.map((x) => x.html).join('')}</div>`;
+    if (gh === 1) { const r = ring(H); return out(c, row(c, [r, [mmss, 3, THIN], [sub, 2.2, MUTED], ...chipList], 1.6)); }
+    if (gh <= 2) {
+      if (gw < 4) return out(c, `<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${ring(Math.min(W, H)).html}</div>`);
+      const r = ring(H), avail = W - H - 3;
+      return out(c, `<div class="mk-row" style="flex:1;gap:3vmin">${r.html}<div style="display:flex;flex-direction:column;gap:1vmin;min-width:0">${pick('Focus timer', avail, 2.3) ? span('Focus timer', 2.3, MUTED) : ''}${r.mid ? '' : span(mmss, 3, THIN)}${chipsW <= avail ? chips : ''}</div></div>`);
+    }
+    const withChips = gh >= 4 && chipsW <= W, S = Math.min(W, H - 4 - (withChips ? 4.4 : 0)), h2 = pick(hint, W - textW('Focus timer', 2.3) - 1.4, 2);
+    return out(c, `<div class="mk-row"><span class="w-title">${pick('Focus timer', W, 2.3) ? 'Focus timer' : 'Timer'}</span><span class="mk-fill"></span>${h2 ? span(h2, 2, TERTIARY) : ''}</div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">${ring(S).html}</div>${withChips ? chips : ''}`);
+  },
+
+  // One dot per day of the year, the days gone filled, today in orange, how many days are left.
+  year(now, box, view) {
+    const c = setup(box, 'year', view), { gh, W, H } = c, y = now.getFullYear(), n = dayOfYear(new Date(y, 11, 31)), today = dayOfYear(now);
+    const left = `${days(n - today)} left`;
+    if (gh === 1) return out(c, row(c, [[String(y), 2.2, ';font-weight:600'], [left, 2.2, MUTED], { html: `<div style="flex:1;min-width:4vmin;height:.8vmin;border-radius:99px;background:rgba(255,255,255,.1)"><i style="display:block;height:100%;width:${(today / n * 100).toFixed(1)}%;border-radius:99px;background:${ACCENT}"></i></div>`, w: 4 }], 2));
+    const gH = H - 4.4;
+    let best = null; // the columns that give the largest dots
+    for (let k = 7; k <= 120; k++) { const s = Math.min(W / k, gH / Math.ceil(n / k)); if (!best || s > best.s) best = { k, s }; }
+    const dot = (best.s * 0.62).toFixed(2), sz = best.s.toFixed(3);
+    const grid = Array.from({ length: n }, (_, i) => `<i style="width:${dot}vmin;height:${dot}vmin;border-radius:50%;background:${i + 1 < today ? 'rgba(255,255,255,.75)' : i + 1 === today ? `${ACCENT};box-shadow:0 0 ${dot}vmin ${ACCENT}` : 'rgba(255,255,255,.12)'}"></i>`).join('');
+    const l2 = pick(left, W - textW(String(y), 2.3) - 1.4, 2);
+    return out(c, `<div class="mk-row" style="margin-bottom:.6vmin;align-items:baseline"><span class="w-title">${y}</span><span class="mk-fill"></span>${l2 ? span(l2, 2, MUTED) : ''}</div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0"><div style="display:grid;grid-template-columns:repeat(${best.k},${sz}vmin);grid-auto-rows:${sz}vmin;align-items:center;justify-items:center">${grid}</div></div>`);
   },
 };
 
