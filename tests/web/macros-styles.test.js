@@ -199,3 +199,17 @@ test('Pills: a red dot on every hold macro shown', () => {
   const ms = macros(12), { html } = STYLES.pills({ macros: ms, mic: { muted: false } }, boxFor(12, 8), VIEW);
   assert.equal((html.match(/class="mk-dot"/g) || []).length, ms.filter(isHold).length);
 });
+
+test('Dock: no "+1" (it would take the slot the last key needs); 12 keys at 4x4', () => {
+  for (const [gw, gh] of SIZES) for (const [what, state] of STATES) {
+    assert.doesNotMatch(STYLES.dock(state, boxFor(gw, gh), VIEW).html, />\+1</, `${gw}x${gh} ${what}`);
+  }
+  assert.equal(keys(STYLES.dock({ macros: macros(12), mic: { muted: false } }, boxFor(4, 4), VIEW).html).length, 12);
+});
+
+test('an empty list renders clean in every style', () => {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
+    const { html } = STYLES[s]({ macros: [], mic: { muted: false } }, boxFor(gw, gh), VIEW);
+    assert.doesNotMatch(html, /NaN|undefined|null|Infinity/, `${s} ${gw}x${gh}`);
+  }
+});

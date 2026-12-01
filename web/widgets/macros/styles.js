@@ -253,17 +253,18 @@ export const STYLES = {
   // "+N" when the keys would get too small.
   dock(state, box, view) {
     const c = setup(state, box, view), r = c.gh >= 4 ? 2 : 1, n = c.list.length, CG = 1.2, RG = 2;
+    if (!n) return out(''); // the widget says "No macros on this computer"
     const rowH = (c.H - RG * (r - 1)) / r, MIN = Math.min(5.6, rowH);
     const slotW = (slots) => { const per = Math.ceil(slots / r); return (c.W - CG * (per - 1)) / per; };
     let k = n;
-    while (k > 1 && slotW(k + 1) < MIN) k--;
+    while (k > 1 && slotW(k < n ? k + 1 : k) < MIN) k--; // all n keys need n slots, fewer need one more for "+N"
     const slots = k < n ? k + 1 : k, per = Math.ceil(slots / r), sw = slotW(slots), shown = c.list.slice(0, k);
     const label = rowH >= 12 && shown.every((m) => textW(raw(m), 2) <= sw);
     const D = Math.min(sw, rowH - (label ? 3.2 : 0), 20);
     const btn = (m) => {
       const col = colOf(c, m);
       return `<div style="display:flex;flex-direction:column;align-items:center;gap:.6vmin;min-width:0"><div ${keyAttrs(m)} style="position:relative;width:${vm(D)};height:${vm(D)};border-radius:50%;background:radial-gradient(circle at 50% 30%,${hex(col, 0.5)},${hex(col, 0.16)});box-shadow:inset 0 1px 0 rgba(255,255,255,.3);display:grid;place-items:center;${fs(D * 0.42)}">${glyph(c, m)}${ring(m, '#fff')}</div>`
-        + `${label ? `<span style="${fs(2)};line-height:2.6vmin;font-weight:500;white-space:nowrap">${nameOf(m)}</span>` : ''}</div>`;
+        + `${label ? `<span class="mk-ell" style="${fs(2)};line-height:2.6vmin;font-weight:500;max-width:${vm(sw)}">${nameOf(m)}</span>` : ''}</div>`;
     };
     const more = k < n ? `<div style="width:${vm(D)};height:${vm(D)};border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center;${fs(D * 0.3)};font-weight:600;color:${L2}">+${n - k}</div>` : '';
     return out(`<div style="flex:1;display:grid;grid-template-columns:repeat(${per},${vm(sw)});justify-items:center;justify-content:center;align-content:space-evenly;column-gap:${vm(CG)};row-gap:${vm(RG)};min-height:0">${shown.map(btn).join('')}${more}</div>`);
@@ -271,7 +272,9 @@ export const STYLES = {
 
   // Chips that wrap, tinted by kind: icon and name, a red dot on hold macros; "+N" when the cell is full.
   pills(state, box, view) {
-    const c = setup(state, box, view), PH = 4.2, GAP = 1, n = c.list.length, rows = Math.max(1, Math.floor((c.H + GAP) / (PH + GAP)));
+    const c = setup(state, box, view), PH = 4.2, GAP = 1, n = c.list.length;
+    if (!n) return out('');
+    const rows = Math.max(1, Math.floor((c.H + GAP) / (PH + GAP)));
     // The pill's width with text t: 1 + 1.3 padding, the 2.4 icon, .7 gaps, the 1.2 dot.
     const width = (m, t) => 4.7 + (t ? 0.7 + textW(t, 2.2) : 0) + (isHold(m) ? 1.9 : 0);
     const fit = (m, room) => { const t = cut(raw(m), room - width(m, '') - 0.7, 2.2); return { m, t, w: width(m, t) }; };
