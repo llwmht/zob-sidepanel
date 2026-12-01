@@ -176,6 +176,16 @@ class SpotifyPlayerTest {
         assertTrue(e.isNull("id"))
     }
 
+    @Test fun localTracksHaveNoIdOrUri() {
+        val local = """{"type":"track","id":null,"uri":"spotify:local:Artist:Album:Song:180","name":"Song","duration_ms":180000,
+            "artists":[{"name":"Artist"}],"album":{"name":"Album","images":[]}}"""
+        f.http.then(200, """{"items":[{"track":$local,"played_at":"2026-12-01T10:00:00.000Z"}]}""")
+        val t = player.recent().getJSONObject(0)
+        assertTrue(t.isNull("id")); assertTrue(t.isNull("uri"))
+        f.http.then(200, JSONObject(playing).put("item", JSONObject(local)).toString())
+        assertTrue(player.state().getJSONObject("track").isNull("uri"))
+    }
+
     @Test fun recentMapsPlayedAtAndCaps() {
         f.http.then(200, """{"items":[${(1..12).joinToString(",") { """{"track":${track(it)},"played_at":"2026-12-01T10:0$it:00.000Z"}""" }}]}""")
         val r = player.recent()
