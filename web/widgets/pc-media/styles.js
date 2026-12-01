@@ -31,9 +31,11 @@ function knob(vol, S, col) {
   const arc = (f) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a0 + sweep * f); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${sweep * f > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
   const [kx, ky] = pt(a0 + sweep * p);
   const big = Math.max(2, S * 0.26), small = Math.max(2, big * 0.45), n = vol === null ? '–' : String(Math.round(vol));
-  const fits = textW(vol === null ? n : '100', big) + (vol === null ? 0 : textW('%', small)) <= S * 0.62; // '100': the label stays while dragging
+  const room = S * 0.62, numFits = textW(vol === null ? n : '100', big) <= room; // '100': the label stays while dragging
+  const pct = vol !== null && numFits && textW('100', big) + textW('%', small) <= room; // the % goes first when tight
+  const fits = numFits;
   const label = fits ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">
-      <span style="${fs(big)};font-weight:300;letter-spacing:-.02em">${n}${vol === null ? '' : `<span class="w-muted" style="${fs(small)};font-weight:500">%</span>`}</span>
+      <span style="${fs(big)};font-weight:300;letter-spacing:-.02em">${n}${!pct ? '' : `<span class="w-muted" style="${fs(small)};font-weight:500">%</span>`}</span>
       ${S >= 16 ? `<span class="w-muted" style="${fs(2)};font-weight:600">Volume</span>` : ''}</div>` : '';
   const svg = `<svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">
     <path d="${arc(1)}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="7" stroke-linecap="round"/>
@@ -86,7 +88,7 @@ export const STYLES = {
     }
     const long = s.playing ? 'Playing on the PC' : 'Paused on the PC', head = textW(long, 2) + 3.4 <= W ? long : s.playing ? 'Playing' : 'Paused';
     const ctl = controls(s, view, gh >= 3 ? 3.6 : 2.8, W, gh >= 3 ? 6.12 : 4.76, false);
-    const showSub = gh >= 3 && sub(t), thumbS = gh >= 4 && gw >= 4 ? Math.min(H * 0.28, 14) : 0;
+    const showSub = gh >= 3 && sub(t), thumbS = W >= 40 && H >= 38 ? Math.min(H * 0.28, 14) : 0;
     const rowH = Math.max(thumbS, 2.6 * 1.2 + (showSub ? 2.1 * 1.2 : 0)), progH = gh >= 3 ? 0.6 + 2.4 : 0;
     const children = 4 + (progH ? 2 : 0) + (ctl ? 1 : 0), rest = 2.4 + rowH + progH + (ctl ? ctl.h : 0) + 0.8 * (children - 1);
     const big = clamp(Math.min((W / textW(app, 1)) * 0.95, (H - rest) / 1.05), 2, 9);
