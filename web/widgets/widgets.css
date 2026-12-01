@@ -146,10 +146,6 @@
 .sp-title { font-size: 1.4em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-artists, .sp-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-note { color: var(--orange); }
-/* Not connected, nothing playing, errors: a small centred caption instead of a heading. */
-.sp-empty { justify-content: center; }
-.sp-empty .sp-top { flex: none; justify-content: center; text-align: center; }
-.sp-empty .sp-title { font-size: 1em; font-weight: 400; color: var(--label-2); white-space: normal; }
 .sp-caption { text-align: center; }
 .sp-bar { height: 1em; display: flex; align-items: center; cursor: pointer; background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .2)) center / 100% 0.3em no-repeat; border-radius: 1em; }
 .sp-fill { height: 0.3em; background: var(--label); width: 0; border-radius: 1em; }
@@ -162,12 +158,16 @@
 .sp-volume { flex: 1; min-width: 3em; height: 2em; margin: 0; -webkit-appearance: none; background: transparent; }
 .sp-volume::-webkit-slider-runnable-track { height: 0.3em; border-radius: 1em; background: var(--fill-strong); }
 .sp-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 1.2em; height: 1.2em; margin-top: -0.45em; border-radius: 50%; background: #fff; }
-.sp-device { flex: none; background: none; padding: 0; height: auto; justify-content: flex-start; color: var(--label-2); overflow: hidden; white-space: nowrap; }
-.sp-device span { overflow: hidden; text-overflow: ellipsis; }
-.sp-list { position: absolute; inset: 0; background: rgba(28, 28, 30, .92); padding: var(--pane-pad); display: flex; flex-direction: column; gap: 0.5em; overflow-y: auto; }
-.sp-list-item { justify-content: flex-start; border-radius: 1em; height: auto; padding: 0.6em 1em; }
-.sp-list-item.sp-active { background: var(--fill-strong); font-weight: 600; }
-.sp-list-close { align-self: flex-start; }
+/* The styles (spotify/styles.js) reuse .mk-row, .mk-fill and .mk-ell; Cover, Ambient and Poster bleed under the pane
+   padding from this positioned body. Animation durations and delays are set inline by the styles. */
+.sp-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
+.sp-body [data-sp="volume"] { touch-action: none; }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+@keyframes sp-eq { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+.sp-spin { animation-name: sp-spin; animation-timing-function: linear; animation-iteration-count: infinite; }
+.sp-eq { animation-name: sp-eq; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
+.sp-paused .sp-spin, .sp-paused .sp-eq { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sp-spin, .sp-eq { animation: none; } }
 
 /* Battery */
 .bt { align-items: center; gap: 0.15em; }
