@@ -48,12 +48,14 @@
 /* display rules below must not beat the hidden attribute */
 .w [hidden] { display: none !important; }
 
-/* Clock */
-.ck { align-items: flex-start; padding-left: 4.5vmin; }
-.ck .w-big { font-size: 1em; }
-.ck-date { font-size: max(2.6vmin, 0.16em); font-weight: 600; margin-bottom: 0.1em; }
-.ck-line { font-size: max(2.2vmin, 0.1em); margin-top: 0.4em; font-variant-numeric: tabular-nums; }
-.ck-line:empty, .ck-date:empty { display: none; }
+/* Clock: the styles (clock/styles.js) reuse .mk-row, .mk-fill and .mk-chart */
+.ck { justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }
+/* relative: Sky's sky is inset by minus the pane padding from here, so it covers the cell */
+.ck-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+/* Timer at 0 */
+@keyframes ck-flash { 50% { opacity: 0.35; } }
+.ck-flash { animation: ck-flash 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ck-flash { animation: none; } }
 
 /* Weather: the styles (weather/styles.js) reuse .mk-row, .mk-fill, .mk-ell and .mk-chart */
 .wx { justify-content: flex-start; font-size: 2.2vmin; font-variant-numeric: tabular-nums; }

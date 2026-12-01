@@ -1,40 +1,101 @@
-import { fitText } from '../fit.js';
-import { batteryLine } from './format.js';
+// The time in one of 18 styles (styles.js). Ticks on the next whole second when the style shows seconds (or a Timer
+// runs), else on the next whole minute. The editor's thumbnails (ctx.mini) tick once a minute and show a sample timer.
+import { STYLES, STYLE_NAMES } from './styles.js';
+import { sunTimes, parseCountdown } from './time.js';
+import { createTimer } from './timer.js';
 
-const pad = (n) => String(n).padStart(2, '0');
-const BATTERY_MS = 60000;
+const MINUTE = 60000;
+let mounted = 0; // gives each widget its own svg ids
 
 export function mount(cell, ctx) {
-  const seconds = ctx.settings.seconds === true;
-  const showDate = ctx.settings.date !== false;
-  const showBattery = ctx.settings.battery === true;
+  const s = ctx.settings;
+  const style = STYLE_NAMES.includes(s.style) ? s.style : 'digital';
+  const located = typeof s.latitude === 'number' && typeof s.longitude === 'number';
+  const cities = String(s.cities ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+  const wantBattery = s.battery === true && style === 'digital';
+  const idPrefix = 'ck' + mounted++ + '-';
+  const timer = createTimer();
 
   const root = document.createElement('div');
   root.className = 'w ck';
-  const date = document.createElement('div');
-  date.className = 'ck-date w-muted';
-  const time = document.createElement('div');
-  time.className = 'w-big';
-  const battery = document.createElement('div');
-  battery.className = 'ck-line w-muted';
-  root.append(date, time, battery);
+  const body = document.createElement('div');
+  body.className = 'ck-body';
+  root.appendChild(body);
   cell.appendChild(root);
 
-  const tick = () => {
+  let dead = false;
+  let battery = null;
+  const timerView = (now) => (ctx.mini
+    ? { state: 'running', total: 1500, left: 1068, endsAt: new Date(now.getTime() + 1068000) }
+    : timer.state(now.getTime()));
+  const render = () => {
+    if (dead) return;
     const now = new Date();
-    time.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + (seconds ? ':' + pad(now.getSeconds()) : '');
-    date.textContent = showDate ? now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    const cd = parseCountdown(s.countdownAt, now);
+    const view = {
+      seconds: s.seconds === true, date: s.date !== false, battery, cities, idPrefix,
+      sun: located ? sunTimes(now, s.latitude, s.longitude) : null,
+      countdown: cd && { label: s.countdownLabel || '', ...cd },
+      timer: timerView(now),
+    };
+    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    const { html, charts } = STYLES[style](now, box, view);
+    body.innerHTML = html;
+    // Measure every chart before writing any, so the layout is computed once.
+    const sized = [...body.querySelectorAll('.mk-chart')].map((d) => [d, d.clientWidth, d.clientHeight]);
+    for (const [d, w, h] of sized) {
+      if (w && h) d.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${charts[d.dataset.c](w, h)}</svg>`;
+    }
   };
-  tick();
-  const timer = setInterval(tick, 1000);
 
-  // The bridge is missing in a desktop browser (editor preview): the line stays empty.
+  // The bridge is missing in a desktop browser: the battery stays null.
+  let batteryAt = -Infinity;
   const refreshBattery = async () => {
-    try { battery.textContent = batteryLine(await ctx.bridge.call('battery')); } catch (e) { battery.textContent = ''; }
+    batteryAt = Date.now();
+    try {
+      const b = await ctx.bridge.call('battery');
+      battery = typeof b?.level === 'number' ? b.level : null;
+    } catch (e) { battery = null; }
+    if (!dead && ctx.active()) render();
   };
-  let batteryTimer = null;
-  if (showBattery) { refreshBattery(); batteryTimer = setInterval(refreshBattery, BATTERY_MS); }
 
-  const unfit = fitText(cell, root, seconds ? 0.32 : 0.42);
-  return () => { clearInterval(timer); clearInterval(batteryTimer); unfit(); };
+  // Hidden pages wake each second without drawing, so a page that comes back is right within a second.
+  let timeout = 0;
+  const perSecond = () => !ctx.active() || s.seconds === true || (style === 'timer' && timer.state(Date.now()).state === 'running');
+  const schedule = () => {
+    clearTimeout(timeout);
+    const step = ctx.mini ? MINUTE : perSecond() ? 1000 : MINUTE;
+    timeout = setTimeout(tick, step - (Date.now() % step) + 5);
+  };
+  const tick = () => {
+    if (dead) return;
+    if (ctx.active()) {
+      render();
+      if (wantBattery && Date.now() - batteryAt >= MINUTE) refreshBattery();
+    }
+    schedule();
+  };
+
+  const onClick = (e) => {
+    const t = e.target.closest('[data-timer]');
+    if (!t || ctx.mini) return;
+    if (t.dataset.timer === 'toggle') timer.tap(Date.now());
+    else timer.pick(Number(t.dataset.timer), Date.now());
+    render();
+    schedule();
+  };
+  body.addEventListener('click', onClick);
+
+  let frame = 0;
+  const ro = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; render(); }); });
+  ro.observe(cell);
+  tick();
+
+  return () => {
+    dead = true;
+    clearTimeout(timeout);
+    cancelAnimationFrame(frame);
+    ro.disconnect();
+    body.removeEventListener('click', onClick);
+  };
 }
