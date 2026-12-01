@@ -123,6 +123,8 @@ code { font-size: 12px; color: var(--label-2); word-break: break-all; }
 .when-fields { display: flex; gap: 8px; }
 .form .box .when-fields select, .form .box .when-fields input { flex: 1; width: auto; min-width: 0; text-align: left; background: rgba(255, 255, 255, .06); border: 0; border-radius: 6px; color: var(--label); padding: 5px 8px; color-scheme: dark; }
 .when-fields [hidden] { display: none; }
+.when-note { margin: 6px 0 0; color: var(--orange); font-size: 12px; }
+.when-note:empty { display: none; }
 .form .box input[type=date]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .5; }
 .form .box input:focus { color: var(--label); }
 .form .box select option { background: #1c1c1e; }

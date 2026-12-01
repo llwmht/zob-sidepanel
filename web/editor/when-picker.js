@@ -36,7 +36,7 @@ function el(tag, cls, text) {
 
 /** The control; `onChange(text)` is called with the new string after every complete edit. Returns {node, input}. */
 export function whenPicker(text, onChange) {
-  const p = parseWhen(text);
+  const now = new Date(), p = parseWhen(text, now);
   const wrap = el('div', 'when');
   const modes = el('div', 'presets');
   modes.setAttribute('role', 'group');
@@ -65,14 +65,18 @@ export function whenPicker(text, onChange) {
     day.hidden = p.mode !== 'weekly';
     date.hidden = p.mode !== 'once';
   };
-  const send = () => onChange(formatWhen(p));
+  // Unreadable: the fields show Fri 18:00 but nothing is saved until one changes; a passed "Once" says so.
+  const note = el('p', 'when-note', parseCountdown(text, now) ? '' : 'Not a valid time, pick one');
+  const past = () => p.mode === 'once' && new Date(p.date + 'T' + p.time) < new Date();
+  if (!note.textContent && past()) note.textContent = 'In the past';
+  const send = () => { note.textContent = past() ? 'In the past' : ''; onChange(formatWhen(p)); };
   day.addEventListener('change', () => { p.day = day.value; send(); });
   // A half-typed date or time reads as empty: nothing is written until it is complete.
   date.addEventListener('change', () => { if (date.value) { p.date = date.value; send(); } });
   time.addEventListener('change', () => { if (time.value) { p.time = time.value; send(); } });
   const fields = el('div', 'when-fields');
   fields.append(day, date, time);
-  wrap.append(modes, fields);
+  wrap.append(modes, fields, note);
   sync();
   return { node: wrap, input: time }; // the row's label focuses the time; on a mode button a click would switch mode
 }

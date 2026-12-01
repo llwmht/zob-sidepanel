@@ -21,6 +21,7 @@ function el(tag, cls, text) {
  *   label(item) → {name?, detail?} | null (not found) | undefined (not known yet),
  *   lookup?(item, done): checks an unknown item, then calls done() (the chip fills itself in),
  *   search(q) → Promise<[{value, title, detail}]>, exact(results, q) → the result Enter adds, or null,
+ *   typed?(q) → the value Enter adds when the search has no exact result or fails (null: nothing),
  *   max?, key?(item) for duplicates, placeholder, fullNote, noneNote, wait? (ms before searching)
  * }
  * Returns {node, input}.
@@ -85,6 +86,7 @@ export function chipList(opts) {
     list.hidden = !note && results.length === 0;
   };
 
+  const typedItem = (q) => { const v = opts.typed && opts.typed(q); return v ? { value: v } : null; };
   let timer = 0;
   let asked = 0;
   const run = async (enter) => {
@@ -94,11 +96,14 @@ export function chipList(opts) {
     try {
       const found = await search(q);
       if (n !== asked || !wrap.isConnected) return; // a redraw or another widget since: this list is stale
-      const hit = enter && exact(found, q);
+      const hit = enter && (exact(found, q) || typedItem(q));
       if (hit) add(hit);
       else show(found, found.length ? '' : opts.noneNote);
     } catch (e) {
-      if (n === asked) show([], 'Search unavailable, check the connection');
+      if (n !== asked || !wrap.isConnected) return;
+      const hit = enter && typedItem(q);
+      if (hit) add(hit);
+      else show([], 'Search unavailable, check the connection');
     }
   };
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => run(false), opts.wait ?? 350); });
