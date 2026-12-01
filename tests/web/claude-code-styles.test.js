@@ -145,3 +145,13 @@ test('limits: an unknown key in words and grey, rounding, and the window\'s own 
   assert.deepEqual([x.name, x.short, x.colour, x.percent, x.resetsAt, x.note, x.stale], ['Seven day opus', 'Seven day opus', '#8e8e93', 13, null, '', false]);
   assert.deepEqual([y.percent, y.stale], [100, true]);
 });
+
+test('prototype-chain keys and states do not throw', () => {
+  const w = limits({ windows: [{ key: 'constructor', percent: 5 }, { key: '__proto__', percent: 6 }] });
+  assert.deepEqual(w.map((x) => x.name), ['Constructor', 'Proto']);
+  const sessions = [{ id: 'x', project: 'p', state: 'toString', since: iso(NOW) }, { id: 'y', project: 'q', state: 'hasOwnProperty', since: iso(NOW) }];
+  for (const name of STYLE_NAMES) {
+    const out = STYLES[name]({ usage: USAGE.three, sessions }, boxFor(4, 3), VIEW);
+    clean(out, name);
+  }
+});

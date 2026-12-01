@@ -37,10 +37,12 @@ or `{source: "tokens", …}`; `claude.sessions` is `[{id, project, state, tool?,
 **Changes (agent, `UsageProbe` / `UsageReader` / `UsageSources`):**
 - `usage` gains `windows: [{key, percent, resetsAt}]`: every entry of `unifiedWindows`, in Claude's order.
   `fiveHour` and `sevenDay` stay for older tablets.
-- The probe runs with Haiku as today; every fourth probe (so at most every 2 h while the widget is shown) runs with
-  the Fable model to refresh the Fable window. The last Fable value is kept between Fable probes, with its own
-  `updatedAt`, and marked stale after 4 h.
-- The hud snapshot (claude-hud) has no Fable window; the widget then shows two limits.
+- The probe runs with Haiku as today; the Fable model runs when there is no Fable reading or the last one is at
+  least 2 h old (so at most every 2 h while the widget is shown, and the first probe after a start), and never twice
+  in a row after a failed Fable attempt (Haiku then). The last Fable value is kept, with its own `updatedAt`, and
+  marked stale after 4 h or once its `resetsAt` has passed.
+- The hud snapshot (claude-hud) has no Fable window and no `windows`: the agent builds `windows` from its two
+  limits and appends the kept Fable window, so the widget keeps showing three limits.
 
 **Names and colours (widget):** `five_hour` → "Current session" (short "5 h"), orange `#d97757`;
 `seven_day` → "This week" ("7 d"), blue `#64d2ff`; `seven_day_overage_included` → "Fable", purple `#bf5af2`, with the

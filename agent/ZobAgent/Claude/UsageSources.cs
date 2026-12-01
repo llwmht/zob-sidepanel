@@ -7,7 +7,7 @@ namespace ZobAgent;
 /// counts, else the newer stale percentage, else null.</summary>
 public class UsageSources(UsageProbe probe, bool probeEnabled, UsageReader hud, TokenCounter tokens, Func<DateTime> now)
 {
-    static readonly TimeSpan ProbeFresh = TimeSpan.FromMinutes(30), FableFresh = TimeSpan.FromHours(4), FableKept = TimeSpan.FromHours(24);
+    static readonly TimeSpan ProbeFresh = TimeSpan.FromMinutes(30), FableStale = TimeSpan.FromHours(4), FableKept = TimeSpan.FromHours(24);
 
     /// <summary>Called on every /state with the last time a tablet showed the Claude Code widget.</summary>
     public void Shown(DateTime? claudeShownAt) => probe.MaybeRun(probeEnabled, claudeShownAt);
@@ -45,13 +45,21 @@ public class UsageSources(UsageProbe probe, bool probeEnabled, UsageReader hud, 
             ["updatedAt"] = f.At.ToUniversalTime().ToString("o"),
             ["stale"] = stale,
         };
-        if (f.Usage["windows"]?.DeepClone() is not JsonArray windows) return u; // the hud file has none
-        // A Haiku reading has no Fable window: add the one from the last Fable probe, with its own age.
+        if (f.Source == "tokens") return u;
+        // The hud file has no windows: build them from its two limits.
+        if (f.Usage["windows"]?.DeepClone() is not JsonArray windows)
+        {
+            windows = [];
+            foreach (var (key, n) in new[] { ("five_hour", f.Usage["fiveHour"]), ("seven_day", f.Usage["sevenDay"]) })
+                if (n is JsonObject o) windows.Add(new JsonObject { ["key"] = key, ["percent"] = o["percent"]?.DeepClone(), ["resetsAt"] = o["resetsAt"]?.DeepClone() });
+        }
+        // A reading without the Fable window gets the one from the last Fable probe, with its own age.
         if (!windows.Any(w => (string?)w!["key"] == UsageProbe.FableKey) && probe.LastFable is { } fable && now() - fable.At <= FableKept)
         {
             var w = (JsonObject)fable.Window.DeepClone();
             w["updatedAt"] = fable.At.ToUniversalTime().ToString("o");
-            w["stale"] = now() - fable.At >= FableFresh;
+            // Old, or its window has reset since: the percentage no longer holds.
+            w["stale"] = now() - fable.At >= FableStale || DateTime.TryParse((string?)w["resetsAt"], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var r) && r <= now();
             windows.Add(w);
         }
         u["windows"] = windows;
