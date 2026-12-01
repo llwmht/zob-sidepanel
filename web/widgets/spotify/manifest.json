@@ -1,6 +1,11 @@
 {
   "name": "Spotify",
-  "description": "Now playing on Spotify, with controls",
+  "description": "Now playing on Spotify, in 15 styles, with controls",
   "defaultSize": { "w": 6, "h": 4 },
-  "settings": {}
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "now", "preview": true,
+      "options": [["now", "Now"], ["cover", "Cover"], ["ambient", "Ambient"], ["vinyl", "Vinyl"], ["queue", "Queue"], ["controls", "Controls"], ["mini", "Mini"], ["bars", "Bars"], ["recent", "Recent"], ["ring", "Ring"], ["cassette", "Cassette"], ["poster", "Poster"], ["mosaic", "Mosaic"], ["devices", "Devices"], ["upNext", "Up next"]]
+    }
+  }
 }

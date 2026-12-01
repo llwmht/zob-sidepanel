@@ -3,7 +3,8 @@
 // and returns an HTML string plus chart callbacks, as in Weather (none needed so far: everything is drawn in vmin).
 // Controls carry data-sp for the widget to turn a tap into a bridge call; every target is at least 4.4vmin and a
 // seekable bar is a 3vmin hit area around a thin line. Cover and Ambient need a position:relative body inside the pane
-// padding (their backgrounds are inset by minus the padding); Vinyl and Bars need the sp-spin and sp-eq keyframes.
+// padding (their backgrounds are inset by minus the padding, as is Poster's band); Vinyl, Cassette and Bars need the
+// sp-spin and sp-eq keyframes. Their delays come from view.animMs (a clock in ms), so a re-render continues the motion.
 // Titles are never sized from textW (it underestimates CJK): they ellipsise.
 import { esc, cells, textW } from '../draw.js';
 import { formatMs, view as screen } from './format.js';
@@ -20,12 +21,15 @@ const out = (html) => ({ html, charts: [] });
 const setup = (box) => ({ ...box, ...cells(box), W: box.w / box.u, H: box.h / box.u });
 // The first of the sentences that fits `avail` vmin at `size`, else the last.
 const fitText = (list, avail, size) => list.find((s) => textW(s, size) <= avail) ?? list[list.length - 1];
-const lines = (n) => `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden`;
+const clampLines = (n) => `display:-webkit-box;-webkit-line-clamp:${n};-webkit-box-orient:vertical;overflow:hidden`;
 
 const dur = (t) => (t && num(t.durationMs) && t.durationMs > 0 ? t.durationMs : 0);
 const pos = (s) => clamp(num(s.progressMs) ? s.progressMs : 0, 0, dur(s.track));
 const frac = (s) => (dur(s.track) ? pos(s) / dur(s.track) : 0);
 const moving = (s, view) => !!s.playing && !view.reduceMotion;
+const clock = (view) => (num(view.animMs) ? view.animMs / 1000 : 0);
+// A turn every `period` s, picked up where the clock says it is.
+const spin = (period, view) => `animation-duration:${period}s;animation-delay:${(-(clock(view) % period)).toFixed(2)}s`;
 const HEX = /^#[0-9a-f]{6}$/i;
 const coloursOf = (view) => (Array.isArray(view.colours) && view.colours.length === 3 && view.colours.every((c) => HEX.test(c)) ? view.colours : GREY);
 
@@ -47,6 +51,13 @@ const ICONS = {
   speaker: '<path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
   note: '<path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6.6" cy="17.5" r="2.4" fill="currentColor"/><circle cx="16.6" cy="15.5" r="2.4" fill="currentColor"/>',
 };
+Object.assign(ICONS, {
+  computer: '<rect x="3" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  tablet: '<rect x="6" y="3" width="12" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  tv: '<rect x="3" y="5" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+});
+// Spotify's device types: Computer, Smartphone, Tablet, TV, CastVideo, Speaker, ...
+const devIcon = (d) => { const t = String(d.type || '').toLowerCase(); return t === 'computer' ? 'computer' : t === 'smartphone' || t === 'tablet' ? 'tablet' : t === 'tv' || t === 'castvideo' ? 'tv' : 'speaker'; };
 ICONS.liked = ICONS.heart.replace('fill="none"', 'fill="currentColor"');
 ICONS.repeatOne = ICONS.repeat + '<circle cx="12" cy="12" r="2" fill="currentColor"/>';
 const ic = (n, v, col = 'currentColor') => `<svg viewBox="0 0 24 24" aria-hidden="true" style="flex:none;display:block;width:${vm(v)};height:${vm(v)};color:${col}">${ICONS[n]}</svg>`;
@@ -144,12 +155,15 @@ function idle(c, s, view) {
   }
   const lead = Math.min(c.W * 0.35, c.H - 17, 14);
   return out(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;min-height:0;text-align:center">
-    ${lead >= 5 ? art(null, lead) : ''}<span class="w-muted" style="${fs(2.2)};font-weight:500;line-height:1.2;max-width:100%;${lines(2)}">${esc(short(c.W * 2, 2.2))}</span>
+    ${lead >= 5 ? art(null, lead) : ''}<span class="w-muted" style="${fs(2.2)};font-weight:500;line-height:1.2;max-width:100%;${clampLines(2)}">${esc(short(c.W * 2, 2.2))}</span>
     ${dev ? `<span class="mk-ell w-tertiary" style="${fs(2)};font-weight:500;max-width:100%">${esc(dev)}</span>` : ''}${play}</div>`);
 }
 
+// A track in a list: its cover, title and artist, and a short note on the right (duration, how long ago).
+const trackRow = (t, cv, right = '') => `${art(t, cv, 0.8)}<div style="flex:1;display:flex;flex-direction:column;min-width:0"><span class="mk-ell" style="${fs(2.2)};font-weight:600;line-height:1.2">${esc(t.title || '')}</span><span class="mk-ell w-tertiary" style="${fs(2)};font-weight:500;line-height:1.2">${esc(t.artists || '')}</span></div>${right ? `<span class="w-tertiary" style="${fs(2)};font-weight:500;white-space:nowrap">${right}</span>` : ''}`;
+
 // A line or a few for a list that cannot show (queue or recent loading, empty or needing a reconnect).
-const listNote = (text, size = 2.2) => `<span class="w-muted" style="${fs(size)};font-weight:500;line-height:1.2;${lines(3)}">${esc(text)}</span>`;
+const listNote = (text, size = 2.2) => `<span class="w-muted" style="${fs(size)};font-weight:500;line-height:1.2;${clampLines(3)}">${esc(text)}</span>`;
 
 export const STYLES = {
   // Cover, titles, progress with times, controls (shuffle and repeat when 6 wide), the device when tall. Strip: one row.
@@ -206,7 +220,7 @@ export const STYLES = {
   vinyl(s, box, view) {
     const c = setup(box), { gw, gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
-    const rec = (S) => `<div${moving(s, view) ? ' class="sp-spin"' : ''} style="flex:none;width:${vm(S)};height:${vm(S)};border-radius:50%;position:relative;box-shadow:0 .8vmin 2.4vmin rgba(0,0,0,.45);background:conic-gradient(from 300deg,transparent,rgba(255,255,255,.14) 8%,transparent 16%),repeating-radial-gradient(circle closest-side,transparent 0 2.4%,rgba(255,255,255,.07) 2.4% 3%),radial-gradient(circle closest-side,#1a1a1a 30%,#050505)">
+    const rec = (S) => `<div${moving(s, view) ? ' class="sp-spin"' : ''} style="${spin(6, view)};flex:none;width:${vm(S)};height:${vm(S)};border-radius:50%;position:relative;box-shadow:0 .8vmin 2.4vmin rgba(0,0,0,.45);background:conic-gradient(from 300deg,transparent,rgba(255,255,255,.14) 8%,transparent 16%),repeating-radial-gradient(circle closest-side,transparent 0 2.4%,rgba(255,255,255,.07) 2.4% 3%),radial-gradient(circle closest-side,#1a1a1a 30%,#050505)">
       <div style="position:absolute;left:32%;top:32%;width:36%;height:36%;border-radius:50%;overflow:hidden">${art(s.track, S * 0.36, 0, false)}</div><i style="position:absolute;left:48.5%;top:48.5%;width:3%;height:3%;border-radius:50%;background:#000"></i></div>`;
     if (gh === 1) return out(line1(c, s, view, 'play', rec(Math.min(H, 4.4))));
     if (W / H > 1.4) {
@@ -224,7 +238,7 @@ export const STYLES = {
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     const q = view.queue, list = Array.isArray(q) ? q : [];
     const note = q === 'reconnect' ? HINT : Array.isArray(q) && !q.length ? 'Queue is empty' : '';
-    const item = (t, cv, d) => `<div class="mk-row" style="gap:1.4vmin;min-width:0">${art(t, cv, 0.8)}<div style="flex:1;display:flex;flex-direction:column;min-width:0"><span class="mk-ell" style="${fs(2.2)};font-weight:600;line-height:1.2">${esc(t.title || '')}</span><span class="mk-ell w-tertiary" style="${fs(2)};font-weight:500;line-height:1.2">${esc(t.artists || '')}</span></div>${d && dur(t) ? `<span class="w-tertiary" style="${fs(2)};font-weight:500;white-space:nowrap">${formatMs(dur(t))}</span>` : ''}</div>`;
+    const item = (t, cv, d) => `<div class="mk-row" style="gap:1.4vmin;min-width:0">${trackRow(t, cv, d && dur(t) ? formatMs(dur(t)) : '')}</div>`;
     if (gh === 1) {
       const next = W >= 50 && (list[0] || note);
       const nx = !next ? '' : list[0] ? `<span class="mk-ell" style="flex:1;${fs(2.2)};font-weight:600"><span class="w-tertiary">Next </span>${esc(list[0].title || '')}</span>`
@@ -280,7 +294,7 @@ export const STYLES = {
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     const [c0, c1] = coloursOf(view), n = clamp(Math.floor(W / 1.6), 8, 64), done = frac(s), anim = moving(s, view);
     const bars = Array.from({ length: n }, (_, i) => {
-      const r = rng(i * 7 + 3), base = 0.25 + r() * 0.65, d = 0.6 + r() * 0.9, delay = -r() * 2;
+      const r = rng(i * 7 + 3), base = 0.25 + r() * 0.65, d = 0.6 + r() * 0.9, delay = -((r() * 2 + clock(view)) % (2 * d)); // alternate: a cycle is 2d
       return `<i${anim ? ' class="sp-eq"' : ''} style="flex:1;border-radius:.4vmin .4vmin 0 0;height:${(base * 100).toFixed(0)}%;background:linear-gradient(0deg,${c0},${c1});opacity:${i / n < done ? 1 : 0.35};transform-origin:bottom;animation-duration:${d.toFixed(2)}s;animation-delay:${delay.toFixed(2)}s"></i>`;
     }).join('');
     const eq = (more = '') => `<div data-sp="seek" style="flex:1;display:flex;align-items:flex-end;gap:.3vmin;min-height:3vmin;min-width:0;cursor:pointer${more}">${bars}</div>`;
@@ -318,11 +332,155 @@ export const STYLES = {
     const k = clamp(Math.floor((H - 3.4) / 7.8), 1, r.length);
     const rows = r.slice(0, k).map((t) => {
       const when = gw >= 4 ? ago(t.playedAt, now) : '';
-      return tap(act(t), `${art(t, 5.4, 0.8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column"><span class="mk-ell" style="${fs(2.2)};font-weight:600;line-height:1.2">${esc(t.title || '')}</span><span class="mk-ell w-tertiary" style="${fs(2)};font-weight:500;line-height:1.2">${esc(t.artists || '')}</span></div>${when ? `<span class="w-tertiary" style="${fs(2)};font-weight:500;white-space:nowrap">${when}</span>` : ''}`,
+      return tap(act(t), trackRow(t, 5.4, when),
         'display:flex;align-items:center;gap:1.4vmin;min-width:0;width:100%');
     }).join('');
     return out(`${head}<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0">${rows}</div>`);
   },
+  // A round cover in a green progress ring, play or pause in the middle; titles and times beside or under it.
+  ring(s, box, view) {
+    const c = setup(box), { gh, W, H } = c;
+    if (!s || !s.connected || !s.track) return idle(c, s, view);
+    const L = 2 * Math.PI * 46, f = frac(s), times = `${formatMs(pos(s))} / ${formatMs(dur(s.track))}`;
+    // The middle button only when its target fits well inside the cover.
+    const ring = (S) => `<div style="flex:none;position:relative;width:${vm(S)};height:${vm(S)}"><div style="position:absolute;inset:9%;border-radius:50%;overflow:hidden">${art(s.track, S * 0.82, 0, false)}</div>
+      <svg viewBox="0 0 100 100" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/><circle cx="50" cy="50" r="46" fill="none" stroke="${GREEN}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(L * f).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/></svg>
+      ${S >= 12 ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${playBtn(s, Math.max(2.6, S * 0.11))}</div>` : ''}</div>`;
+    if (gh === 1) return out(line1(c, s, view, 'play', ring(Math.min(H, 4.4))));
+    if (W / H > 1.4) {
+      const S = Math.min(H * 0.95, W * 0.45), ctl = gh >= 3 ? controls(s, 3.2, W - S - 3, 5.44, true) : null;
+      return out(`<div class="mk-row" style="flex:1;gap:3vmin;min-width:0">${ring(S)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, gh <= 2 ? 2.6 : 3.4)}<span class="w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2;white-space:nowrap">${times}</span>${S < 12 ? playBtn(s, 2.6) : ''}${ctl ? ctl.html : ''}</div></div>`);
+    }
+    const S = Math.min(W, H - TH(2.6) - 1 - 0.5);
+    return out(`<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-bottom:1vmin">${ring(S)}</div>${S < 12
+      ? `<div class="mk-row" style="gap:1.4vmin;min-width:0">${titles(s, view, 2.6, { more: ';flex:1' })}${playBtn(s, 2.6)}</div>` : titles(s, view, 2.6, { center: true })}`);
+  },
+
+  // A tape with the title on a cover-coloured label; the left reel empties and the right one fills with progress, the
+  // reels turn while playing.
+  cassette(s, box, view) {
+    const c = setup(box), { gw, gh, W, H } = c;
+    if (!s || !s.connected || !s.track) return idle(c, s, view);
+    const [c0, c1] = coloursOf(view), f = frac(s), turn = moving(s, view);
+    const reel = (x, fill) => `<g transform="translate(${x} 34)"><circle r="${(7 + fill * 9).toFixed(2)}" fill="#3a2a1a"/><g${turn ? ' class="sp-spin"' : ''} style="transform-box:fill-box;transform-origin:center;${spin(2.4, view)}"><circle r="6" fill="#ddd"/>${[0, 60, 120].map((a) => `<rect x="-.8" y="-5" width="1.6" height="10" fill="#555" transform="rotate(${a})"/>`).join('')}<circle r="1.6" fill="#222"/></g></g>`;
+    // tw: the tape's width in vmin; the label (84% x 16/62.5 of it) carries the title when it can be 2vmin or more.
+    const tape = (tw) => {
+      const size = tw * 0.06, label = tw * 0.16 >= 2.8 ? `<span class="mk-ell" style="position:absolute;left:12%;right:12%;top:10%;height:25.6%;display:flex;align-items:center;${fs(size)};font-weight:600;color:#fff">${esc(s.track.title || '')}</span>` : '';
+      return `<div style="flex:none;position:relative;width:${vm(tw)};height:${vm(tw / 1.6)}"><svg viewBox="0 0 100 62.5" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"><rect x="1" y="1" width="98" height="60.5" rx="4" fill="#1c1c1e" stroke="rgba(255,255,255,.15)"/><rect x="22" y="25" width="56" height="18" rx="9" fill="#0a0a0a"/>${reel(36, 1 - f)}${reel(64, f)}<path d="M30 56h40l-4-6H34z" fill="#2c2c2e"/></svg>
+        <i style="position:absolute;left:8%;top:9.6%;width:84%;height:25.6%;border-radius:.6vmin;background:linear-gradient(90deg,${c0},${c1})"></i>${label}</div>`;
+    };
+    if (gh === 1) return out(line1(c, s, view, 'play', tape(Math.min(H, 4.4) * 1.6)));
+    if (gh === 2) {
+      const tw = gw >= 4 ? Math.min(H * 1.6, W * 0.4) : 0;
+      return out(`<div class="mk-row" style="flex:1;gap:2.4vmin;min-width:0">${tw ? tape(tw) : ''}${titles(s, view, gw >= 5 ? 2.8 : 2.2, { more: ';flex:1' })}${playBtn(s, 3)}</div>`);
+    }
+    const ctl = gw >= 4 ? controls(s, 3, W - 20, 5.1, false) : null, foot = Math.max(TH(2.6), ctl ? ctl.h : 5.1);
+    const tw = Math.min(W, (H - foot - 1) * 1.6);
+    return out(`<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-bottom:1vmin">${tape(tw)}</div><div class="mk-row" style="gap:1.4vmin;min-width:0">${titles(s, view, 2.6, { more: ';flex:1' })}${ctl ? ctl.html : playBtn(s, 3)}</div>`);
+  },
+
+  // The title huge (a word per line when tall), the artist in the cover's light colour, a cover-coloured band on the
+  // edge and the elapsed time; nothing else.
+  poster(s, box, view) {
+    const c = setup(box), { gh, W, H } = c;
+    if (!s || !s.connected || !s.track) return idle(c, s, view);
+    const [c0, c1, c2] = coloursOf(view), title = s.track.title || '', err = errorOf(s, view);
+    const band = `<div style="position:absolute;left:calc(var(--pane-pad) * -1);top:calc(var(--pane-pad) * -1);bottom:calc(var(--pane-pad) * -1);width:1.4vmin;background:linear-gradient(${c0},${c1})"></div>`;
+    const time = `<span class="w-tertiary" style="${fs(2)};font-weight:600;white-space:nowrap">${formatMs(pos(s))}</span>`;
+    const who = (size) => `<span class="mk-ell" style="flex:1;${fs(size)};font-weight:500;line-height:1.2;color:${err ? 'var(--orange)' : c2}">${esc(err || s.track.artists || '')}</span>`;
+    if (gh === 1) return out(`${band}<div class="mk-row" style="flex:1;gap:1.4vmin;min-width:0"><span class="mk-ell" style="flex:2;${fs(2.6)};font-weight:600;line-height:1.2">${esc(title)}</span>${W >= 40 ? who(2.2) : ''}${time}</div>`);
+    const footSize = gh <= 2 ? 2.2 : 3, avail = H - footSize * 1.2 - 1;
+    const words = title.split(/\s+/).filter(Boolean), stack = gh >= 3 && words.length > 1 && words.length <= Math.floor(avail / (2.6 * 1.1));
+    const lines = stack ? words : [title];
+    // Wrapped: as large as the title's area allows, no word wider than the cell (a word too long even at 2.6 breaks).
+    const longest = words.reduce((a, w) => (w.length > a.length ? w : a), ''), wordCap = textW(longest, 2.6) <= W ? W / textW(longest, 1) : Infinity;
+    const size = clamp(stack ? Math.min(avail / (lines.length * 1.1), W / Math.max(1, ...lines.map((l) => textW(l, 1))))
+      : Math.min(avail / 1.1, 0.9 * Math.sqrt(W * avail / (Math.max(1, textW(title, 1)) * 1.1)), wordCap), 2.6, 22);
+    // One line per word when they fit, else the title wraps in as many lines as the height allows.
+    const big = stack ? lines.map((l) => `<div class="mk-ell" style="padding-bottom:.2em;margin-bottom:-.2em">${esc(l)}</div>`).join('') // room for descenders
+      : `<div style="${clampLines(Math.max(1, Math.floor(avail / (size * 1.1))))};overflow-wrap:anywhere">${esc(title)}</div>`;
+    return out(`${band}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;${fs(size)};font-weight:600;line-height:1.1;letter-spacing:-.03em;min-height:0;min-width:0">${big}</div>
+      <div class="mk-row" style="gap:1.4vmin;min-width:0;margin-top:1vmin">${who(footSize)}${time}</div>`);
+  },
+
+  // The current cover large, the queue's and the recent covers as a grid beside it (a recent one plays on a tap);
+  // the title and play or pause under it when tall.
+  mosaic(s, box, view) {
+    const c = setup(box), { gh, W, H } = c;
+    if (!s || !s.connected || !s.track) return idle(c, s, view);
+    if (gh === 1) return out(line1(c, s, view, 'play'));
+    const g = 0.8, list = (x) => (Array.isArray(x) ? x : []);
+    const rest = [...list(view.queue).map((t) => [t, '']), ...list(view.recent).map((t) => [t, t.uri ? `recent:${t.uri}` : ''])];
+    if (!rest.length) return STYLES.now(s, box, view); // nothing queued or played yet: the current track only
+    const foot = gh >= 3 ? Math.max(TH(2.4), target(2.8, true)) + 1 : 0, Hc = H - foot;
+    const tile = ([t, act], v) => (act && v >= 4.4 ? tap(act, art(t, v, 0.8, false), `flex:none;width:${vm(v)};height:${vm(v)};display:block`) : art(t, v, 0.8, false));
+    const grid = (cols, rows, v) => `<div style="display:grid;grid-template-columns:repeat(${cols},${vm(v)});gap:${g}vmin">${rest.slice(0, cols * rows).map((x) => tile(x, v)).join('')}</div>`;
+    let body;
+    if (W >= Hc) { // the big cover on the left, two rows of half-size covers beside it
+      const big = Math.min(Hc, W * 0.5), v = (big - g) / 2, cols = Math.floor((W - big) / (v + g)), rows = Math.max(1, Math.floor((Hc + g) / (v + g)));
+      body = `<div class="mk-row" style="flex:1;gap:${g}vmin;align-items:flex-start;min-height:0">${art(s.track, big, 1.4)}${cols > 0 ? grid(cols, rows, v) : ''}</div>`;
+    } else { // tall: the big cover on top, the grid under it
+      const big = Math.min(W, Hc * 0.55), cols = W < 40 ? 2 : 3, v = (W - g * (cols - 1)) / cols, rows = Math.floor((Hc - big) / (v + g));
+      body = `<div style="flex:1;display:flex;flex-direction:column;gap:${g}vmin;min-height:0">${art(s.track, big, 1.4)}${rows > 0 ? grid(cols, rows, v) : ''}</div>`;
+    }
+    return out(`${body}${foot ? `<div class="mk-row" style="margin-top:1vmin;gap:1.4vmin;min-width:0">${titles(s, view, 2.4, { more: ';flex:1' })}${playBtn(s, 2.8)}</div>` : ''}`);
+  },
+
+  // Where Spotify can play, the active device in green with its volume; a tap on another moves playback there.
+  // Strip: device chips.
+  devices(s, box, view) {
+    const c = setup(box), { gw, gh, W, H } = c;
+    if (!s || !s.connected) return idle(c, s, view);
+    const cur = s.device, given = Array.isArray(view.devices) ? view.devices : [];
+    const list = given.length ? given : cur ? [{ ...cur, active: true }] : [];
+    const on = (d) => !!d.active || (!!cur && d.id === cur.id);
+    const act = (d) => (!on(d) && d.id ? `device:${d.id}` : '');
+    const mark = (d) => (on(d) ? ' aria-current="true"' : '');
+    const head = (v) => (W < 25 ? '' : s.track ? art(s.track, v, 0.8) : art(null, v, 0.8)) + (s.track
+      ? `<div style="flex:1;min-width:0">${titles(s, view, 2.4)}</div>`
+      : `<span class="mk-ell w-muted" style="flex:1;${fs(2.2)};font-weight:500">${esc(errorOf(s, view) || 'Nothing playing')}</span>`) + playBtn(s, 2.6);
+    if (!list.length) {
+      const none = 'No device found, open Spotify on a phone or computer';
+      if (gh === 1) return out(`<div class="mk-row" style="flex:1;min-width:0"><span class="mk-ell w-muted" style="flex:1;${fs(2.2)};font-weight:500">${esc(fitText([none, 'No device found'], W, 2.2))}</span></div>`);
+      return out(`<div class="mk-row" style="gap:1.4vmin;min-width:0">${head(gh >= 3 ? 6 : 4.4)}</div><div style="flex:1;display:flex;align-items:center;min-height:0">${listNote(none)}</div>`);
+    }
+    const chip = (d) => tap(act(d), `${ic(devIcon(d), 2.6, on(d) ? GREEN : '#fff')}<span class="mk-ell" style="${fs(2.2)};font-weight:600;line-height:1.2;color:${on(d) ? GREEN : '#fff'}">${esc(d.name || '')}</span>`,
+      `flex:1;min-width:0;height:4.4vmin;display:flex;align-items:center;gap:1vmin;padding:0 1.2vmin;border-radius:1.6vmin;background:${on(d) ? 'rgba(30,215,96,.18)' : 'rgba(255,255,255,.06)'}`).replace(/^<(button|div)/, `<$1${mark(d)}`);
+    // The active device first, so it shows however few chips fit.
+    const chips = () => { const k = clamp(Math.floor(W / 20), 1, 4); return `<div class="mk-row" style="gap:1.4vmin;min-width:0">${[...list.filter(on), ...list.filter((d) => !on(d))].slice(0, k).map(chip).join('')}</div>`; };
+    if (gh === 1) return out(`<div style="flex:1;display:flex;align-items:center;min-width:0">${chips()}</div>`);
+    if (gh === 2) return out(`<div class="mk-row" style="gap:1.4vmin;min-width:0">${head(6)}</div><div style="flex:1"></div>${chips()}`);
+    const rows = Math.max(1, Math.floor((H - 6 - 4.6 + 0.8) / 6.4));
+    const vol = (d) => (d.supportsVolume !== false && num(d.volumePercent) ? `${Math.round(clamp(d.volumePercent, 0, 100))}%` : '');
+    const row = (d) => tap(act(d), `<span style="flex:none;width:4.4vmin;height:4.4vmin;border-radius:1.2vmin;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center">${ic(devIcon(d), 2.6, on(d) ? GREEN : '#fff')}</span><span class="mk-ell" style="flex:1;${fs(2.4)};font-weight:600;line-height:1.2;color:${on(d) ? GREEN : '#fff'}">${esc(d.name || '')}</span>${gw >= 4 && (on(d) || vol(d)) ? `<span class="w-tertiary" style="${fs(2)};font-weight:500;white-space:nowrap">${[on(d) ? 'Playing' : '', vol(d)].filter(Boolean).join(' · ')}</span>` : ''}`,
+      `display:flex;align-items:center;gap:1.4vmin;min-width:0;width:100%;box-sizing:border-box;padding:.6vmin 1vmin;border-radius:1.6vmin;background:${on(d) ? 'rgba(30,215,96,.14)' : 'transparent'}`).replace(/^<(button|div)/, `<$1${mark(d)}`);
+    return out(`<div class="mk-row" style="gap:1.4vmin;min-width:0">${head(6)}</div><div class="w-muted" style="${fs(2.3)};font-weight:600;line-height:1.2;margin:1.4vmin 0 .4vmin">Play on</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:.8vmin;min-height:0">${[...list.filter(on), ...list.filter((d) => !on(d))].slice(0, rows).map(row).join('')}</div>`);
+  },
+
+  // The current track large with progress, and a card for the next queued track counting down to it. Without a next
+  // track (queue loading, empty or needing a reconnect): the current track only, as Now.
+  upNext(s, box, view) {
+    const c = setup(box), { gw, gh, W, H } = c;
+    if (!s || !s.connected || !s.track) return idle(c, s, view);
+    const nx = Array.isArray(view.queue) ? view.queue[0] : null;
+    if (!nx) return STYLES.now(s, box, view);
+    if (gh === 1) return STYLES.queue(s, box, view);
+    const left = formatMs(dur(s.track) - pos(s));
+    const card = (cv) => `<div class="mk-row" style="gap:1.4vmin;padding:1.2vmin;border-radius:2vmin;background:rgba(255,255,255,.08);min-width:0">${art(nx, cv, 0.8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <span class="mk-ell w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2">Up next · in ${left}</span><span class="mk-ell" style="${fs(2.3)};font-weight:600;line-height:1.2">${esc(nx.title || '')}</span>${cv >= 7 ? `<span class="mk-ell w-muted" style="${fs(2)};font-weight:500;line-height:1.2">${esc(nx.artists || '')}</span>` : ''}</div></div>`;
+    if (gh === 2) {
+      const now = gw >= 5 ? `${art(s.track, Math.min(H * 0.85, W * 0.2))}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s, { line: 0.5 })}</div>` : '';
+      return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${now}<div style="flex:1;min-width:0">${card(Math.min(H * 0.5, W * (gw >= 5 ? 0.12 : 0.3)))}</div>${now ? playBtn(s, 3) : ''}</div>`);
+    }
+    const cv = gw >= 4 ? 7 : 5, avail = H - (cv + 2.4) - 1.4, big = gw >= 6 ? 3.6 : 2.6;
+    const times = TH(big) + 1 + PH(true) <= avail, used = TH(big) + 1 + PH(times);
+    const ctl = gw >= 6 ? controls(s, 3.4, W * 0.55, avail - used - 1, false) : null, play = !ctl && used + 1 + 5.1 <= avail;
+    const col = `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1vmin">${titles(s, view, big)}${progress(s, { times })}${ctl ? ctl.html : play ? playBtn(s, 3) : ''}</div>`;
+    const a = Math.min(W * 0.42, avail, W - 18); // the column keeps room for the times
+    return out(`<div class="mk-row" style="gap:2vmin;align-items:flex-start;flex:1;min-height:0">${a >= 5 ? art(s.track, a) : ''}${col}</div>${card(cv)}`);
+  },
+
 };
 
 export const STYLE_NAMES = Object.keys(STYLES);
