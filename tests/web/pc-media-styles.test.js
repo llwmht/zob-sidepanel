@@ -52,6 +52,13 @@ test('the PC styles: knob, app, Live, accent', () => {
     assert.match(render('volume', withoutVolume(CASES.playing), gw, gh).html, /–/, `volume ${gw}x${gh} no volume`);
     assert.match(render('source', CASES.live, gw, gh).html, /Chrome/, `source ${gw}x${gh}`);
   }
+  for (const [gw, gh] of SIZES) {
+    assert.equal(count(render('strip', CASES.playing, gw, gh).html, 'pause'), 1, `strip ${gw}x${gh}`);
+    if (gh >= 2) assert.equal(count(render('source', CASES.playing, gw, gh).html, 'pause'), 1, `source ${gw}x${gh}`);
+  }
+  assert.match(render('source', CASES.playing, 4, 4).html, /64%/);
+  assert.doesNotMatch(render('source', CASES.playing, 2, 3).html, /64%/); // no room beside the times at 2 wide
+  assert.match(render('volume', withoutVolume(CASES.playing), 4, 4).html, /–/);
   assert.match(render('source', CASES.live, 4, 4).html, /Live/);
   assert.match(render('source', CASES.playing, 4, 4).html, /Playing on the PC/);
   assert.match(render('source', CASES.paused, 4, 4).html, /Paused on the PC/);

@@ -27,7 +27,7 @@ function knob(vol, S, col) {
   const arc = (f) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a0 + sweep * f); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${sweep * f > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
   const [kx, ky] = pt(a0 + sweep * p);
   const big = Math.max(2, S * 0.26), small = Math.max(2, big * 0.45), n = vol === null ? '–' : String(Math.round(vol));
-  const fits = textW(n, big) + (vol === null ? 0 : textW('%', small)) <= S * 0.62;
+  const fits = textW(vol === null ? n : '100', big) + (vol === null ? 0 : textW('%', small)) <= S * 0.62; // '100': the label stays while dragging
   const label = fits ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05">
       <span style="${fs(big)};font-weight:300;letter-spacing:-.02em">${n}${vol === null ? '' : `<span class="w-muted" style="${fs(small)};font-weight:500">%</span>`}</span>
       ${S >= 16 ? `<span class="w-muted" style="${fs(2)};font-weight:600">Volume</span>` : ''}</div>` : '';
@@ -83,16 +83,18 @@ export const STYLES = {
     const long = s.playing ? 'Playing on the PC' : 'Paused on the PC', head = textW(long, 2) + 3.4 <= W ? long : s.playing ? 'Playing' : 'Paused';
     const ctl = controls(s, view, gh >= 3 ? 3.6 : 2.8, W, gh >= 3 ? 6.12 : 4.76, false);
     const showSub = gh >= 3 && sub(t), thumbS = gh >= 4 && gw >= 4 ? Math.min(H * 0.28, 14) : 0;
-    const rowH = Math.max(thumbS, 2.6 * 1.2 + (showSub ? 2.1 * 1.2 : 0)), progH = gh >= 3 ? 0.6 + 0.8 + 2.4 : 0;
-    const rest = 2.4 + rowH + progH + (ctl ? ctl.h : 0) + 0.8 * (2 + (progH ? 2 : 0) + (ctl ? 1 : 0));
+    const rowH = Math.max(thumbS, 2.6 * 1.2 + (showSub ? 2.1 * 1.2 : 0)), progH = gh >= 3 ? 0.6 + 2.4 : 0;
+    const children = 4 + (progH ? 2 : 0) + (ctl ? 1 : 0), rest = 2.4 + rowH + progH + (ctl ? ctl.h : 0) + 0.8 * (children - 1);
     const big = clamp(Math.min((W / textW(app, 1)) * 0.95, (H - rest) / 1.05), 2, 9);
-    const volText = vol === null ? '' : `<span class="mk-row" style="gap:.6vmin;flex:none">${ic('speaker', 2, 'currentColor')}<span>${Math.round(vol)}%</span></span>`;
+    const full = dur(t) ? `${formatMs(pos(s))} / ${formatMs(dur(t))}` : 'Live', volW = vol === null ? 0 : 2 + 0.6 + textW('100%', 2) + 1.4;
+    const showVol = volW > 0 && textW(full, 2) + volW <= W, times = textW(full, 2) + (showVol ? volW : 0) <= W ? full : formatMs(pos(s));
+    const volText = !showVol ? '' : `<span class="mk-row" style="gap:.6vmin;flex:none">${ic('speaker', 2, 'currentColor')}<span>${Math.round(vol)}%</span></span>`;
     return out(`<div style="flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;gap:.8vmin">
       <div class="mk-row" style="gap:1vmin;color:${col};${fs(2)};font-weight:600;line-height:1.2;flex:none">${ic('computer', 2.4, col)}<span class="mk-ell">${head}</span></div>
       <div class="mk-ell" style="${fs(big)};font-weight:300;letter-spacing:-.02em;line-height:1.05;flex:none">${esc(app)}</div>
       <div class="mk-row" style="gap:1.6vmin;min-width:0;flex:none">${thumbS ? art(t, thumbS, 1.2) : ''}<div style="min-width:0;flex:1;display:flex;flex-direction:column">${ell(esc(t.title), 2.6, 600)}${showSub ? ell(esc(sub(t)), 2.1, 500, ';opacity:.6') : ''}</div></div>
       <div class="mk-fill"></div>
-      ${progH ? `${bar(s, 0.6)}<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2;white-space:nowrap;flex:none"><span>${dur(t) ? `${formatMs(pos(s))} / ${formatMs(dur(t))}` : 'Live'}</span><span class="mk-fill"></span>${volText}</div>` : ''}
+      ${progH ? `${bar(s, 0.6)}<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2;white-space:nowrap;flex:none"><span>${times}</span><span class="mk-fill"></span>${volText}</div>` : ''}
       ${ctl ? `<div style="display:flex;justify-content:center;flex:none">${ctl.html}</div>` : ''}</div>`);
   },
 
@@ -103,7 +105,7 @@ export const STYLES = {
     const t = s.track, vol = volOf(s), col = acc(view), app = s.device ? s.device.name : '', rows = gh >= 2;
     const second = [app, t.artists].filter(Boolean).join(' · ');
     const thumbS = gw >= 4 ? Math.min(rows ? 7 : 4.4, H) : 0, volW = gw >= 6 && vol !== null ? Math.min(22, W * 0.22) : 0;
-    const ctl = ctlOrPlay(s, view, 2.8, W - thumbS - 12 - volW - 1.8 * 3, Math.min(H, 4.76));
+    const gaps = (thumbS ? 1 : 0) + 1 + (volW ? 1 : 0), ctl = ctlOrPlay(s, view, 2.8, W - thumbS - 12 - volW - 1.8 * gaps, Math.min(H, 4.76));
     const text = rows
       ? `<div style="min-width:0;flex:1;display:flex;flex-direction:column">${ell(esc(t.title), 2.4, 600)}${second ? ell(esc(second), 2, 500, ';opacity:.6') : ''}</div>`
       : `<span class="mk-ell" style="flex:1;${fs(2.4)};line-height:1.2"><span style="font-weight:600">${esc(t.title)}</span>${second ? `<span class="w-muted" style="font-weight:500"> · ${esc(second)}</span>` : ''}</span>`;
