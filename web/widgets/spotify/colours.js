@@ -10,9 +10,12 @@ function hsl2hex(h, s, l) {
   return '#' + f(0) + f(8) + f(4);
 }
 
-/** rgba: flat RGBA bytes (canvas getImageData().data). The hue is the saturation-weighted circular mean. */
+const BINS = 24;
+
+/** rgba: flat RGBA bytes (canvas getImageData().data). The hue is the heaviest bin of a vivid-weighted histogram. */
 export function pickColours(rgba) {
-  let x = 0, y = 0, w = 0;
+  const bins = Array.from({ length: BINS }, () => ({ w: 0, x: 0, y: 0, s: 0, l: 0 }));
+  let total = 0;
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) continue;
     const r = rgba[i] / 255, g = rgba[i + 1] / 255, b = rgba[i + 2] / 255;
@@ -21,35 +24,43 @@ export function pickColours(rgba) {
     const s = d / (1 - Math.abs(2 * l - 1));
     const h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * Math.PI / 3;
     const wt = s * (1 - Math.abs(2 * l - 1)); // vivid mid-tones count most, near-black and near-white barely
-    x += wt * Math.cos(h); y += wt * Math.sin(h); w += wt;
+    const k = bins[Math.floor(h / (2 * Math.PI) * BINS) % BINS];
+    k.w += wt; k.x += wt * Math.cos(h); k.y += wt * Math.sin(h); k.s += wt * s; k.l += wt * l;
+    total += wt;
   }
-  if (w < 0.5) return GREY; // shortcut: absolute threshold, tune if real covers come out grey
-  const hue = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-  return [hsl2hex(hue, 0.85, 0.55), hsl2hex(hue, 0.6, 0.18), hsl2hex(hue, 0.7, 0.82)];
+  const pixels = rgba.length / 4;
+  if (!pixels || total / pixels < 0.06) return GREY; // shortcut: absolute cut-off, tune on real covers
+  const k = bins.reduce((m, c) => (c.w > m.w ? c : m));
+  const hue = (Math.atan2(k.y, k.x) * 180 / Math.PI + 360) % 360;
+  const s = Math.max(0.8, k.s / k.w), l = Math.min(0.65, Math.max(0.5, k.l / k.w));
+  return [hsl2hex(hue, s, l), hsl2hex(hue, 0.6, 0.18), hsl2hex(hue, 0.7, 0.82)];
 }
 
 const cache = new Map();
 
-/** Resolves the three colours of the cover at url; GREY on any error (CORS, decode, no canvas). */
+/** Resolves the three colours of the cover at url; GREY on any error (CORS, decode, no canvas), not cached. */
 export function coverColours(url) {
-  if (!cache.has(url)) {
-    cache.set(url, new Promise((resolve) => {
-      try {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          try {
-            const c = document.createElement('canvas');
-            c.width = c.height = 24;
-            const ctx = c.getContext('2d');
-            ctx.drawImage(img, 0, 0, 24, 24);
-            resolve(pickColours(ctx.getImageData(0, 0, 24, 24).data));
-          } catch { resolve(GREY); }
-        };
-        img.onerror = () => resolve(GREY);
-        img.src = url;
-      } catch { resolve(GREY); }
-    }));
-  }
-  return cache.get(url);
+  if (cache.has(url)) return cache.get(url);
+  const p = new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = c.height = 24;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, 24, 24);
+          resolve(pickColours(ctx.getImageData(0, 0, 24, 24).data));
+        } catch { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    } catch { resolve(null); }
+  }).then((c) => {
+    if (!c) cache.delete(url);
+    return c || GREY;
+  });
+  cache.set(url, p);
+  return p;
 }

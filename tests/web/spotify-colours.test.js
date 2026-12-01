@@ -7,6 +7,7 @@ const px = (r, g, b, n = 50) => Uint8ClampedArray.from(Array.from({ length: n },
 test('red pixels give a reddish main colour, a darker second and a light accent', () => {
   const [c0, c1, c2] = pickColours(px(220, 20, 20));
   assert.match(c0, /^#(e|f)/i);
+  assert.ok(parseInt(c0.slice(3, 5), 16) < 0x80 && parseInt(c0.slice(5, 7), 16) < 0x80);
   assert.ok(parseInt(c1.slice(1, 3), 16) < parseInt(c0.slice(1, 3), 16));
   assert.match(c2, /^#[0-9a-f]{6}$/i);
 });
@@ -14,4 +15,15 @@ test('red pixels give a reddish main colour, a darker second and a light accent'
 test('grey and empty input give GREY', () => {
   assert.deepEqual(pickColours(px(128, 128, 128)), GREY);
   assert.deepEqual(pickColours(new Uint8ClampedArray(0)), GREY);
+});
+
+test('grey with small noise stays GREY', () => {
+  const a = new Uint8ClampedArray(4 * 576);
+  for (let i = 0; i < a.length; i += 4) { a[i] = 128 + (i % 9) - 4; a[i + 1] = 128 + (i % 7) - 3; a[i + 2] = 128 - (i % 5) + 2; a[i + 3] = 255; }
+  assert.deepEqual(pickColours(a), GREY);
+});
+
+test('the most common hue wins', () => {
+  const [c0] = pickColours(Uint8ClampedArray.from([...px(20, 60, 220, 70), ...px(255, 140, 0, 30)]));
+  assert.ok(parseInt(c0.slice(5, 7), 16) > parseInt(c0.slice(1, 3), 16));
 });
