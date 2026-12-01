@@ -6,7 +6,7 @@ import { SAMPLE_FORECAST, SAMPLE_AIR, SAMPLE_NOW } from '../../web/widgets/weath
 import { boxFor } from '../../web/widgets/draw.js';
 
 const m = parseWeather(SAMPLE_FORECAST, SAMPLE_AIR, SAMPLE_NOW);
-const SIZES = [[2, 1], [3, 2], [4, 4], [3, 4], [6, 2], [9, 2], [8, 4], [12, 8], [2, 8]];
+const SIZES = [[2, 1], [3, 2], [4, 4], [3, 4], [6, 2], [9, 2], [8, 4], [12, 8], [2, 8], [2, 3], [3, 3], [4, 3], [6, 3], [12, 3], [4, 5], [3, 6], [5, 7]];
 const VIEW = { label: 'Paris', idPrefix: 'w0-' };
 const clean = (out, where) => { for (const s of [out.html, ...out.charts.map((c) => c(300, 120))]) assert.doesNotMatch(s, /NaN|undefined|null|Infinity/, where); };
 

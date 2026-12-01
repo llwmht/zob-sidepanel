@@ -99,7 +99,8 @@ export function skyOf(kind, isDay) {
 
 // One hour as a column: the hour, its icon, its temperature, optionally the rain chance.
 const hourCol = (x, i, u, o = {}) => col(`<span class="w-tertiary" style="${fs(2)}">${i === 0 && o.now ? 'Now' : x.label}</span>${wxIcon(x.kind, (o.ic || 4.4) * u)}<b style="font-weight:500">${T(x.t)}</b>${o.prob && num(x.prob) && x.prob >= 30 ? `<span style="${fs(2)};color:${BLUE};font-weight:600">${x.prob}%</span>` : ''}`, 0.6);
-const dayHL = (d) => `<span style="${fs(2)};white-space:nowrap"><b style="font-weight:600">${T(d.hi)}</b> <span class="w-tertiary">${T(d.lo)}</span></span>`;
+const hl = (d) => `${T(d.hi)} <span class="w-tertiary">${T(d.lo)}</span>`;
+const dayHL = (d) => `<span style="${fs(2)};white-space:nowrap;font-weight:600">${hl(d)}</span>`;
 
 export const STYLES = {
   // The temperature large, the sky, feels like and today's high and low; the next hours when tall.
@@ -171,7 +172,7 @@ export const STYLES = {
       ? `<i style="position:absolute;top:50%;left:${pc(m.now.t)}%;width:1.2vmin;height:1.2vmin;margin:-.6vmin;border-radius:50%;background:#fff;box-shadow:0 0 0 .3vmin rgba(0,0,0,.5)"></i>` : ''}</div>`;
     if (!days.length) return { html: `${head(c, view)}<div class="w-muted">—</div>`, charts: c.charts };
     if (gh === 1) {
-      const full = days.map((d) => inlineItem(d.name, d.kind, `${T(d.hi)} <span class="w-tertiary">${T(d.lo)}</span>`, u));
+      const full = days.map((d) => inlineItem(d.name, d.kind, hl(d), u));
       return { html: fitLine(c, full[0][1] <= w / u ? full : days.map((d) => inlineItem(d.name, d.kind, T(d.hi), u))), charts: c.charts };
     }
     if (gh <= 2) { // strip: one column per day
@@ -190,13 +191,13 @@ export const STYLES = {
   // When it starts and how hard, the next 3 hours in 15-minute steps (else 12 hours), then the chance per hour.
   rain(m, box, view) {
     const c = setup(box, 'rain', view), { gw, gh, w, u } = c, { line1, line2 } = rainSummary(m);
-    const quarters = !!m.min15, vals = (quarters ? m.min15 : m.hours.slice(0, 12).map((x) => x.mm)).map((v) => (num(v) ? v : 0));
+    const quarters = !!m.min15, vals = (quarters ? m.min15 : m.hours.slice(0, 12).map((x) => x.mm)).map((v) => (num(v) ? v : null));
     const marks = quarters ? ['Now', '+1 h', '+2 h', '+3 h'] : ['Now', '+4 h', '+8 h', '+12 h'];
-    const max = Math.max(...vals, 2), ic = line1.startsWith('Rain') ? 'rain' : m.now.kind;
-    const bars = (o = {}) => (!vals.length ? '' : c.chart((cw, ch) => {
+    const max = Math.max(...vals.filter(num), 2), ic = line1.startsWith('Rain') ? 'rain' : m.now.kind;
+    const bars = (o = {}) => (!vals.some(num) ? '' : c.chart((cw, ch) => {
       const fsz = 2 * u, labH = o.labels ? fsz * 1.5 : 0, n = vals.length, bw = (cw - (n - 1) * 3) / n;
       let s = `<path d="M0,${ch - labH}H${cw}" stroke="rgba(255,255,255,.2)"/>`;
-      vals.forEach((v, i) => { const bh = Math.max(2, (ch - labH - 2) * v / max);
+      vals.forEach((v, i) => { if (v === null) return; const bh = Math.max(2, (ch - labH - 2) * v / max);
         s += `<rect x="${i * (bw + 3)}" y="${ch - labH - bh}" width="${bw}" height="${bh}" rx="${Math.min(4, bw / 3)}" fill="${BLUE}" opacity="${v ? 0.45 + 0.55 * v / max : 0.2}"/>`; });
       if (labH) marks.forEach((t, i) => { s += `<text x="${i === 3 ? cw : i * cw / 3}" y="${ch - fsz * 0.2}" fill="${L3}" font-size="${fsz}" font-weight="600" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}">${t}</text>`; });
       return s;
@@ -274,7 +275,8 @@ export const STYLES = {
     ];
     if (gh === 1) return { html: fitLine(c, list1(TILES)), charts: c.charts };
     const strip = gh <= 2, cols = Math.max(1, Math.floor(w / (19 * u)));
-    const rows = strip ? 1 : clamp(Math.floor((h - 3 * u) / (12.5 * u)), 1, Math.ceil(TILES.length / cols)), list = TILES.slice(0, cols * rows);
+    // Full tiles only: a tile needs 12.5vmin, plus the 1vmin gap; the title row takes 4.2vmin.
+    const rows = strip ? 1 : clamp(Math.floor((h / u - 4.2 + 1) / 13.5), 1, Math.ceil(TILES.length / cols)), list = TILES.slice(0, cols * rows);
     const tile = ([k, v, sub, extra, foot]) => `<div style="background:var(--fill);border-radius:2vmin;padding:1.2vmin 1.4vmin;display:flex;flex-direction:column;min-width:0;min-height:0;gap:.3vmin">
       <div class="mk-row" style="gap:1vmin"><span class="w-muted" style="${fs(2)};font-weight:600;white-space:nowrap">${k}</span><span class="mk-fill"></span>${extra ? extra(2.8 * u) : ''}</div><b class="w-big" style="${fs(strip ? 3.4 : 4)};white-space:nowrap">${v}</b>
       ${foot || `<span class="w-tertiary mk-ell" style="${fs(2)};margin-top:auto">${sub}</span>`}</div>`;
@@ -308,17 +310,19 @@ export const STYLES = {
   // Now and the next 3 days, the widget as it was, tidied.
   compact(m, box, view) {
     const c = setup(box, 'compact', view), { gw, gh, w, h, u } = c, n = m.now, days = m.days.slice(1, 4);
-    if (gh === 1) return { html: fitLine(c, [icItem(n.kind, 3.4, u), tempItem(n.t), txt(esc(n.text), 2.2, ';font-weight:600'), ...days.map((d) => inlineItem(d.name, d.kind, `${T(d.hi)} <span class="w-tertiary">${T(d.lo)}</span>`, u))]), charts: c.charts };
+    if (gh === 1) return { html: fitLine(c, [icItem(n.kind, 3.4, u), tempItem(n.t), txt(esc(n.text), 2.2, ';font-weight:600'), ...days.map((d) => inlineItem(d.name, d.kind, hl(d), u))]), charts: c.charts };
     if (gh <= 2) {
       const k = Math.min(days.length, gw >= 8 ? 3 : gw >= 5 ? 2 : 0);
       return { html: `<div class="mk-row" style="flex:1;gap:2vmin">${wxIcon(n.kind, 5.4 * u)}<div style="display:flex;flex-direction:column;min-width:0"><b class="w-big" style="${fs(5)}">${T(n.t)}</b><span class="w-muted mk-ell" style="${fs(2)}">${esc(n.text)}</span></div>
         ${k ? '<span class="mk-fill"></span>' : ''}${days.slice(0, k).map((d) => `<div style="display:flex;flex-direction:column;align-items:center;gap:.4vmin;padding-left:2vmin;border-left:1px solid rgba(255,255,255,.1)"><span class="w-muted" style="${fs(2)};font-weight:600">${d.name}</span>${wxIcon(d.kind, 3.6 * u)}${dayHL(d)}</div>`).join('')}</div>`, charts: c.charts };
     }
-    const big = clamp(Math.min(h / u * 0.2, w / u * 0.24), 5, 10);
+    const big = clamp(Math.min(h / u * 0.2, w / u * 0.24), 5, 10), oneSub = gw >= 6 || textW(`${n.text} · ${hiLo(m)}`, 2) <= w / u;
+    // Day rows (5.2vmin each) in what the title (4.2), the temperature, the words and the 1vmin margin leave.
+    const k = clamp(Math.floor((h / u - 4.2 - big - (gw >= 6 ? 0 : oneSub ? 2.6 : 5.2) - 1) / 5.2), 0, days.length);
     return { html: `${head(c, view)}<div class="mk-row" style="gap:1.6vmin"><b class="w-big" style="${fs(big)}">${T(n.t)}</b>${wxIcon(n.kind, big * u)}<span class="mk-fill"></span>${gw >= 6 ? `<div style="display:flex;flex-direction:column;align-items:flex-end;min-width:0"><span class="mk-ell" style="font-weight:600">${esc(n.text)}</span><span class="w-muted" style="${fs(2)};white-space:nowrap">${hiLo(m)}</span></div>` : ''}</div>
-      ${gw >= 6 ? '' : textW(`${n.text} · ${hiLo(m)}`, 2) <= w / u ? `<span class="w-muted" style="${fs(2)};white-space:nowrap">${esc(n.text)} · ${hiLo(m)}</span>`
+      ${gw >= 6 ? '' : oneSub ? `<span class="w-muted" style="${fs(2)};white-space:nowrap">${esc(n.text)} · ${hiLo(m)}</span>`
     : `<span class="w-muted mk-ell" style="${fs(2)}">${esc(n.text)}</span><span class="w-muted" style="${fs(2)};white-space:nowrap">${hiLo(m)}</span>`}
-      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;margin-top:1vmin">${days.map((d) => `<div class="mk-row" style="padding:.7vmin 0;border-top:1px solid rgba(255,255,255,.08)"><span style="width:${Math.max(0, ...days.map((x) => textW(x.name, 2.2))).toFixed(2)}vmin;font-weight:600;flex:none">${d.name}</span>${wxIcon(d.kind, 3.6 * u)}<span class="mk-fill"></span>${gw <= 2 ? '' : `<span class="w-tertiary">${T(d.lo)}</span>`}<b style="font-weight:600;width:4.4vmin;text-align:right">${T(d.hi)}</b></div>`).join('')}</div>`, charts: c.charts };
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;margin-top:1vmin">${days.slice(0, k).map((d) => `<div class="mk-row" style="padding:.7vmin 0;border-top:1px solid rgba(255,255,255,.08)"><span style="width:${Math.max(0, ...days.map((x) => textW(x.name, 2.2))).toFixed(2)}vmin;font-weight:600;flex:none">${d.name}</span>${wxIcon(d.kind, 3.6 * u)}<span class="mk-fill"></span>${gw <= 2 ? '' : `<span class="w-tertiary">${T(d.lo)}</span>`}<b style="font-weight:600;width:4.4vmin;text-align:right">${T(d.hi)}</b></div>`).join('')}</div>`, charts: c.charts };
   },
 };
 
