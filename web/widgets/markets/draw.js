@@ -1,7 +1,7 @@
 // Pure drawing helpers for the Markets styles: they return strings and numbers, never touch the DOM.
 // The helpers every style shares live in ../draw.js and are re-exported here.
 export { esc, smooth, linePath, fitGrid, cells, boxFor, textW } from '../draw.js';
-import { textW } from '../draw.js';
+import { textW, smooth } from '../draw.js';
 
 // The symbol column: as wide as the longest symbol at fs, its font shrunk towards the 2vmin floor to fit
 // `avail` (vmin). Symbols are short, so they get their room instead of an ellipsis.
@@ -19,13 +19,6 @@ export function withPrice(series, price) {
   return s;
 }
 
-// Percent move of every point against the previous close (or the first point when there is none).
-export function pctSeries(q) {
-  const s = withPrice(q.series, q.price);
-  const base = typeof q.previousClose === 'number' && q.previousClose !== 0 ? q.previousClose : s[0];
-  return s.map((v) => (base ? (v - base) / base * 100 : 0));
-}
-
 export function dayRange(q) {
   const s = withPrice(q.series, q.price);
   const lo = Math.min(...s), hi = Math.max(...s);
@@ -41,3 +34,38 @@ const LABELS = {
   '1y': ['This year', 'This year', 'Year range', ''],
 };
 export const periodLabel = (period, kind) => (LABELS[period] || LABELS['1d'])[['tiles', 'compare', 'range', 'suffix'].indexOf(kind)];
+
+// Compare's rolling windows, per period: the bridge range, the window and Yahoo's interval in ms, the title.
+const WINDOWS = {
+  '1d': ['24h', 864e5, 9e5, 'Last 24 hours'],
+  '5d': ['7d', 7 * 864e5, 36e5, 'Last 7 days'],
+  '1mo': ['30d', 30 * 864e5, 864e5, 'Last 30 days'],
+  '1y': ['365d', 365 * 864e5, 864e5, 'Last 12 months'],
+};
+export function windowOf(period) {
+  const [range, ms, step, title] = WINDOWS[period] || WINDOWS['1d'];
+  return { range, ms, step, title };
+}
+
+// A quote's points inside [t0, t1] (ms) as [time ms, % from the first of them]; empty when it has none there.
+export function windowPct(q, t0, t1) {
+  const s = q.series || [], t = q.times || [], out = [];
+  let first;
+  for (let i = 0; i < Math.min(s.length, t.length); i++) {
+    const ms = t[i] * 1000;
+    if (ms < t0 || ms > t1 || typeof s[i] !== 'number') continue;
+    if (first === undefined) first = s[i];
+    out.push([ms, first ? (s[i] - first) / first * 100 : 0]);
+  }
+  return out;
+}
+
+// [x, y] points split where consecutive times are more than `gap` apart (a closed market), each run smoothed;
+// a run of one point is a dot. `pts[i]` belongs to `times[i]`.
+export function gappedPath(pts, times, gap) {
+  let d = '', run = [];
+  const flush = () => { if (run.length) d += run.length > 1 ? smooth(run) : `M${run[0][0]},${run[0][1]}h0`; run = []; };
+  pts.forEach((p, i) => { if (i && times[i] - times[i - 1] > gap) flush(); run.push(p); });
+  flush();
+  return d;
+}

@@ -2,6 +2,7 @@
 // (`markets.quotes`, docs/bridge.md); the widget only refreshes while it is on screen.
 import { groupResults, parseSymbols, MAX_SYMBOLS } from './format.js';
 import { STYLES, STYLE_NAMES } from './styles.js';
+import { windowOf } from './draw.js';
 
 const REFRESH_MS = 60000;
 const CHECK_MS = 5000;
@@ -28,6 +29,8 @@ export function mount(cell, ctx) {
   if (symbols.length === 0) { message('Add symbols in the editor'); return () => {}; }
   if (symbols.length > MAX_SYMBOLS) { message('At most ' + MAX_SYMBOLS + ' symbols'); return () => {}; }
 
+  // Compare asks for the rolling window (the last 24 hours…) so every symbol shares one clock.
+  const baseRange = style === 'compare' ? windowOf(period).range : period;
   const view = { period, tick: 0, focus: 0, chipPeriod: null, chipError: false, reduceMotion: false, idPrefix: 'mk' + mounted++ + '-' };
   const body = el('div');
   body.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;min-width:0';
@@ -43,6 +46,7 @@ export function mount(cell, ctx) {
     if (!rows.length) { body.replaceChildren(title()); return; }
     view.focus = Math.max(0, rows.findIndex((q) => q.symbol === focused));
     view.elapsed = (Date.now() - t0) / 1000;
+    view.now = Date.now();
     const spot = rows[view.tick % rows.length].symbol;
     view.fade = spot !== shown;
     shown = spot;
@@ -68,11 +72,11 @@ export function mount(cell, ctx) {
   const refresh = async () => {
     if (busy) return;
     busy = true;
-    const range = view.chipPeriod || period;
+    const range = view.chipPeriod || baseRange;
     try {
       const results = await ctx.bridge.call('markets.quotes', { symbols, range });
       if (dead) return;
-      if (range === (view.chipPeriod || period)) show(results); // a chip may have changed the range meanwhile
+      if (range === (view.chipPeriod || baseRange)) show(results); // a chip may have changed the range meanwhile
       fetchedAt = Date.now();
     } catch (e) {
       if (dead) return;

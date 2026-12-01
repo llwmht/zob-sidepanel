@@ -8,8 +8,9 @@ const now = new Date(2026, 11, 1, 10, 0); // Tue 1 Dec 2026
 test('parseWhen reads weekly and once strings', () => {
   assert.deepEqual(parseWhen('Fri 18:00', now), { mode: 'weekly', day: 'Fri', date: '2026-12-04', time: '18:00' });
   assert.deepEqual(parseWhen('monday 7:05', now), { mode: 'weekly', day: 'Mon', date: '2026-12-07', time: '07:05' });
-  assert.deepEqual(parseWhen(' 2026-12-24 9:30 ', now), { mode: 'once', day: 'Fri', date: '2026-12-24', time: '09:30' });
+  assert.deepEqual(parseWhen(' 2026-12-24 9:30 ', now), { mode: 'once', day: 'Thu', date: '2026-12-24', time: '09:30' });
   assert.deepEqual(parseWhen('2026-12-24T18:00', now).mode, 'once');
+  assert.equal(parseWhen('2026-12-27 18:00', now).day, 'Sun');
 });
 
 test('parseWhen: garbage and impossible values give Fri 18:00, weekly', () => {

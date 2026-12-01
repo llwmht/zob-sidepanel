@@ -8,7 +8,8 @@ const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.g
 
 /**
  * The parts of a countdown string: {mode: 'weekly' | 'once', day: 'Mon'…'Sun', date: 'YYYY-MM-DD', time: 'HH:MM'}.
- * Every part is filled in, so switching mode keeps a usable value: a weekly one's date is its next occurrence.
+ * Every part is filled in, so switching mode keeps the same moment: a weekly one's date is its next occurrence,
+ * a once one's day is its date's weekday.
  * Unreadable text gives Fri 18:00, weekly.
  */
 export function parseWhen(text, now = new Date()) {
@@ -17,7 +18,8 @@ export function parseWhen(text, now = new Date()) {
   const parts = { mode: 'weekly', day: 'Fri', date: ymd((cd || parseCountdown('Fri 18:00', now)).at), time: '18:00' };
   if (!cd) return parts;
   let m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$/);
-  if (m) return { ...parts, mode: 'once', date: m[1], time: pad(m[2]) + ':' + m[3] };
+  // "Every week" then starts on the date's own weekday.
+  if (m) return { ...parts, mode: 'once', day: DAYS[(cd.at.getDay() + 6) % 7], date: m[1], time: pad(m[2]) + ':' + m[3] };
   m = s.match(/^([a-z]{3})[a-z]*\.? +(\d{1,2}):(\d{2})$/i);
   return { ...parts, day: m[1][0].toUpperCase() + m[1].slice(1, 3).toLowerCase(), time: pad(m[2]) + ':' + m[3] };
 }

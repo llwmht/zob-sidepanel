@@ -94,3 +94,13 @@ test('sample Spotify answers the M12 methods', async () => {
   assert.equal(await sampleBridge.call('spotify.liked', { id: 'x' }), false);
   for (const m of ['shuffle', 'repeat', 'playUri', 'like']) assert.equal(await sampleBridge.call('spotify.' + m, {}), null);
 });
+
+test('markets.quotes rolling windows: times parallel to series, crypto around the clock, stocks in NYSE hours', async () => {
+  for (const range of ['24h', '7d', '30d', '365d']) {
+    const [btc, aapl] = await sampleBridge.call('markets.quotes', { symbols: ['BTC-USD', 'AAPL'], range });
+    for (const q of [btc, aapl]) assert.equal(q.series.length, q.times.length, range);
+    assert.ok(btc.times.length > aapl.times.length, range);
+    for (const t of aapl.times) assert.ok(new Date(t * 1000).getUTCDay() % 6 !== 0, range + ' no weekend');
+    assert.equal(btc.series[btc.series.length - 1], btc.price);
+  }
+});
