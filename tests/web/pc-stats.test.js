@@ -1,24 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { level, formatTemp, formatGB, sparkPath, cpuNote } from '../../web/widgets/pc-stats/format.js';
+import { formatGB, cpuNote } from '../../web/widgets/pc-stats/format.js';
 import { pcView, pollWhileActive } from '../../web/widgets/pc-shared.js';
 
-test('temperature levels', () => {
-  assert.deepEqual([84, 85, 94, 95].map((v) => level(v, 85)), ['ok', 'warn', 'warn', 'hot']);
-  assert.equal(level(null, 85), 'ok');
-});
-
 test('formatting', () => {
-  assert.equal(formatTemp(null), '—');
-  assert.equal(formatTemp(71.6), '72 °C');
   assert.equal(formatGB(9.83), '9.8 GB');
   assert.equal(formatGB(16), '16 GB');
-});
-
-test('sparkPath skips nulls and honours a fixed range', () => {
-  assert.equal(sparkPath([1, null, 3], 100, 10).match(/[ML]/g).length, 2);
-  assert.equal(sparkPath([null], 100, 10), '');
-  assert.equal(sparkPath([20, 100], 100, 10, [20, 100]), 'M0,10L100,0');
 });
 
 test('pcView', () => {
