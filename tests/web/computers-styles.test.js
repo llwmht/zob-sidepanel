@@ -72,6 +72,7 @@ test('the 5 styles at every size and set render clean, every PC drawn or counted
     for (const [, v] of html.matchAll(/font-size:([\d.]+)vmin/g)) assert.ok(+v >= 2, `${w}: ${v}vmin`);
     assert.doesNotMatch(html, /font-size:[\d.]+em/, `${w}: em sizes need a max(2vmin, …)`);
     for (const [, v] of html.matchAll(/font-weight:(\d+)/g)) assert.ok(+v >= 300 && +v <= 600, `${w}: weight ${v}`);
+    for (const [, st] of html.matchAll(/style="([^"]*)"/g)) assert.doesNotMatch(st, /\([^)]*;/, `${w}: a ; inside ( ) breaks the declaration: ${st}`);
     const drawn = new Set([...html.matchAll(/data-pc="([^"]*)"/g)].map((m) => m[1]));
     for (const id of drawn) assert.ok(list.some((pc) => pc.id === id), `${w}: ${id}`);
     const plus = [...html.matchAll(/>\+(\d+)/g)];
@@ -92,6 +93,7 @@ test('the load, the music and the error show where there is room', () => {
   assert.match(STYLES.list([DESK, LAPTOP], boxFor(8, 4), VIEW).html, /CPU[\s\S]*23%/);
   assert.match(STYLES.cards([DESK, LAPTOP], boxFor(8, 4), VIEW).html, /CPU[\s\S]*RAM[\s\S]*Midnight City[\s\S]*M83/);
   assert.match(STYLES.cards([EIGHT[0]], boxFor(8, 4), VIEW).html, /Song<\/span><\/span>/, 'no " · " without an artist');
+  assert.match(STYLES.cards([DESK, LAPTOP], boxFor(8, 4), VIEW).html, /data-pc="desk" style="[^"]*background:rgba\(255,255,255,\.12\);box-shadow:inset 0 0 0 1px rgba\(255,255,255,\.28\)/, 'the selected card filled and outlined');
   assert.match(STYLES.cards([LIVING, DESK], boxFor(8, 4), VIEW).html, /color:#ff9f0a[^>]*>Pair again \(Settings\)/);
   assert.match(STYLES.status(SETS.four, boxFor(4, 4), VIEW).html, />2<[\s\S]*computers online/);
   assert.match(STYLES.status([DESK, STUDIO], boxFor(4, 4), VIEW).html, /computer online/);
