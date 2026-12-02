@@ -1,8 +1,11 @@
 package io.github.llwmht.sidepanel
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -94,6 +97,16 @@ class App : Application() {
     }
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
+    val batteryHistory by lazy { BatteryHistory(filesDir) { background.execute(it) } }
+
+    /** Adds an `ACTION_BATTERY_CHANGED` intent's level and plugged state to [batteryHistory]. */
+    fun recordBattery(b: Intent?) {
+        if (b == null) return
+        batteryHistory.record(System.currentTimeMillis(),
+            batteryPercent(b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)),
+            pluggedWord(b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)))
+    }
+
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("start", Context.MODE_PRIVATE)
@@ -139,6 +152,11 @@ class App : Application() {
         )
         night = NightController(this)
         night.reschedule()
+        // For the whole process, so the history has no gap when the activity is recreated. The broadcast is
+        // sticky: registering also delivers the current value.
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = recordBattery(i)
+        }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         startServer()
     }
 
