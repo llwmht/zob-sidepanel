@@ -102,6 +102,8 @@ test('stateOf: under the charge limiter, charging only within 15 min of a rise, 
 test('stateOf: flat for hours, then climbing, gets a time from the climb only', () => {
   const b = { ...BATS.held, level: 63, history: hist([...Array(37).fill(57), 58, 59, 60, 61, 62, 63], 'ac') };
   assert.deepEqual(pick(stateOf(b, NOW)), { kind: 'charging', words: 'Charging · Plugged in', colour: GREEN, time: 'Full in 3 h 05' });
+  // 2 points in 10 min, counted from the point the climb rose from.
+  assert.equal(stateOf({ ...b, level: 57, history: hist([55, 55, 56, 57], 'ac') }, NOW).time, 'Full in 3 h 35');
   // A rise after a gap of hours is the climb's start, not part of its rate.
   const gap = [{ t: NOW - 4 * 60 * MIN, level: 57, plugged: 'ac' }, { t: NOW - 3 * 60 * MIN, level: 58, plugged: 'ac' }, ...hist([59, 60, 61, 62], 'ac')];
   assert.equal(stateOf({ ...b, level: 62, history: gap }, NOW).time, 'Full in 3 h 10');

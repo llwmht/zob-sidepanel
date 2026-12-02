@@ -298,4 +298,4 @@ Battery styles. Tablet with the debug build, editor open on the PC and paired; t
 2. [ ] Plugged in under the charge limiter: within 15 min of the limiter stopping the charge, and as long as the level stays flat or falls, the state reads "Plugged in · Held" (no bolt, no "Full in").
 3. [ ] When the limiter lets the tablet charge: "Charging" with a bolt while the level rises. "Full in" shows only once the climb has risen 2 points over at least 10 min; on the limiter's short 55 to 60 % climb it may show only near the top, or not at all.
 4. [ ] History fills over a few hours (one band per charging stretch) and survives an app restart.
-5. [ ] Bridge unavailable: open the panel outside the app, in a browser (`http://127.0.0.1:8770/panel/` in Chrome on the tablet, as in M1 check 5): the Battery widget reads "Battery unavailable".
+5. [ ] Bridge unavailable: open the panel outside the app, in a browser (a desktop browser, or `http://127.0.0.1:8770/panel/` in Chrome on the tablet as in M1 check 5): the Battery widget reads "Battery unavailable".
