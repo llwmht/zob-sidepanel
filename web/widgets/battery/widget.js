@@ -1,6 +1,10 @@
-import { fitText } from '../fit.js';
+// Battery: the tablet's charge in one of 8 styles (styles.js). Display only; the app's `battery` reply is polled
+// while the widget is on screen, and the redraw each minute keeps the time words current.
+import { pollWhileActive } from '../pc-shared.js';
+import { STYLES, STYLE_NAMES } from './styles.js';
 
-const REFRESH_MS = 60000;
+const POLL_MS = 60000;
+let mounted = 0; // gives each widget its own svg ids
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -10,35 +14,45 @@ function el(tag, cls, text) {
 }
 
 export function mount(cell, ctx) {
+  const style = STYLE_NAMES.includes(ctx.settings.style) ? ctx.settings.style : 'ring';
+  const idPrefix = 'bt' + mounted++ + '-';
   const root = el('div', 'w bt');
-  // The ring is drawn once; pathLength 100 lets the fill be a plain percentage.
-  const wrap = el('div', 'bt-ring');
-  wrap.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bt-track" cx="50" cy="50" r="44" pathLength="100"/>' +
-    '<circle class="bt-fill" cx="50" cy="50" r="44" pathLength="100" transform="rotate(-90 50 50)"/></svg>';
-  const fill = wrap.querySelector('.bt-fill');
-  const pct = el('div', 'bt-pct w-big');
-  wrap.appendChild(pct);
-  const state = el('div', 'bt-state w-muted');
-  root.append(wrap, state);
+  const body = el('div', 'bt-body');
   cell.appendChild(root);
+  const message = (text) => root.replaceChildren(el('div', 'w-muted', text));
 
-  const refresh = async () => {
-    try {
-      const b = await ctx.bridge.call('battery');
-      const low = !b.charging && b.level <= 20;
-      pct.textContent = b.level + '%';
-      // A style, not the attribute: the stylesheet's 0 100 would win over an attribute.
-      fill.style.strokeDasharray = Math.max(0, Math.min(100, b.level)) + ' 100';
-      wrap.classList.toggle('w-warn', low);
-      state.textContent = b.charging ? 'Charging' : low ? 'On battery · low' : 'On battery';
-    } catch (e) {
-      pct.textContent = '';
-      fill.style.strokeDasharray = '0 100';
-      state.textContent = 'Battery unavailable';
+  let dead = false;
+  let battery = null; // the last reply drawn
+  const render = () => {
+    if (dead || !battery) return;
+    if (body.parentNode !== root) root.replaceChildren(body);
+    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    const { html, charts } = STYLES[style](battery, box, { now: Date.now(), idPrefix });
+    body.innerHTML = html;
+    // Measure every chart before writing any, so the layout is computed once.
+    const sized = [...body.querySelectorAll('.mk-chart')].map((d) => [d, d.clientWidth, d.clientHeight]);
+    for (const [d, w, h] of sized) {
+      if (w && h) d.innerHTML = `<svg viewBox="0 0 ${w} ${h}">${charts[d.dataset.c](w, h)}</svg>`;
     }
   };
-  refresh();
-  const timer = setInterval(refresh, REFRESH_MS);
-  const unfit = fitText(cell, root, 0.2);
-  return () => { clearInterval(timer); unfit(); };
+
+  let frame = 0;
+  const ro = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); }); });
+  ro.observe(cell);
+
+  message('Loading…');
+  const poll = async () => {
+    try {
+      const b = await ctx.bridge.call('battery');
+      if (dead) return;
+      battery = b;
+      render();
+    } catch (e) {
+      if (dead) return;
+      battery = null;
+      message('Battery unavailable');
+    }
+  };
+  const stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
+  return () => { dead = true; stop(); cancelAnimationFrame(frame); ro.disconnect(); };
 }
