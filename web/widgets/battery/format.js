@@ -3,7 +3,7 @@
 
 export const GREEN = '#30d158', ORANGE = '#ff9f0a', RED = '#ff453a';
 const MIN = 60000;
-const SRC = { ac: 'Plugged in', usb: 'USB', wireless: 'Wireless' };
+export const SRC = { ac: 'Plugged in', usb: 'USB', wireless: 'Wireless' };
 
 // The valid points up to now, oldest first.
 export const pointsOf = (history, now) => (Array.isArray(history) ? history : [])
