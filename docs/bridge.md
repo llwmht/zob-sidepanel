@@ -48,7 +48,7 @@ The editor's Markets settings search symbols with `POST /api/symbols` (paired ed
 | method | params | result |
 |---|---|---|
 | `info` | – | `{appVersion: string, webviewMajor: number, sdk: number}` |
-| `battery` | – | `{level: number 0–100, charging: boolean}` |
+| `battery` | – | `{level: number 0–100, charging: boolean, status: "charging"\|"full"\|"discharging"\|"unknown", plugged: "ac"\|"usb"\|"wireless" or null, temperature: °C with one decimal or null, health: "good"\|"overheat"\|"dead"\|"overvoltage"\|"cold"\|"failure"\|"unknown", history: [{t, level, plugged}]}`; `status` is Android's as is ("not charging" → "discharging"); `history`: `t` in epoch ms, oldest first, the last 24 h, one point per 5 min or sooner when the level or `plugged` changed, recorded while the app runs and kept in `files/battery-history.json` |
 | `setBrightness` | `{level: number}` (−1 = system default, 0–255) | null |
 | `setKeepAwake` | `{on: boolean}` | null |
 | `listApps` | – | `[{label: string, package: string}]`, sorted by label, this app excluded |

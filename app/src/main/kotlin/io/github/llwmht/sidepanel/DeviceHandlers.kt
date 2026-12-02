@@ -18,12 +18,17 @@ fun deviceHandlers(a: PanelActivity): Map<String, (JSONObject) -> Any?> = mapOf(
     },
     "battery" to { _ ->
         val b = a.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = b?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = b?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        val status = b?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        JSONObject()
-            .put("level", if (level < 0 || scale <= 0) 0 else level * 100 / scale)
-            .put("charging", status == BatteryManager.BATTERY_STATUS_CHARGING)
+        val app = a.application as App
+        app.recordBattery(b)
+        batteryJson(
+            level = b?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1,
+            scale = b?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100,
+            status = b?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1,
+            plugged = b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0,
+            temperatureTenths = b?.takeIf { it.hasExtra(BatteryManager.EXTRA_TEMPERATURE) }?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0),
+            health = b?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1) ?: -1,
+            history = app.batteryHistory.points(System.currentTimeMillis()),
+        )
     },
     "setBrightness" to { p ->
         val lp = a.window.attributes
