@@ -74,3 +74,13 @@ test('messageHtml: two lines from 16vmin high, one under, a row under 9vmin; esc
   assert.doesNotMatch(messageHtml([], { w: 800, h: 160, u: 8 }), /undefined/);
   assert.doesNotMatch(messageHtml(['Only https pages can be shown'], { w: 800, h: 160, u: 8 }), /undefined/);
 });
+
+test('addressOf: https shows the page, http gets its own message, anything else none', async () => {
+  const { addressOf } = await import('../../web/widgets/web-page/widget.js');
+  assert.deepEqual(addressOf(' https://Garden.local:8443/x?y=1 '), { kind: 'https', url: 'https://garden.local:8443/x?y=1', host: 'garden.local:8443' });
+  assert.equal(addressOf('http://garden.local/').kind, 'http');
+  assert.equal(addressOf('HTTP://garden.local/').host, 'garden.local');
+  for (const v of ['', 'https://', 'garden.local', 'ftp://garden.local/', 'javascript:alert(1)', 'file:///c:/x', undefined, 42]) {
+    assert.deepEqual(addressOf(v), { kind: 'none', url: '', host: '' }, String(v));
+  }
+});

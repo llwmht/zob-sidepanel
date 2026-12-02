@@ -309,3 +309,16 @@ Computers styles. Tablet with the debug build, editor open on the PC and paired;
 3. [ ] Switch one PC off (or stop its agent): a PC that answered before reads "Offline · 1 min ago" at once (1-minute floor, then n min ago); the selected PC shows offline within about 5 s, another PC within about 30 s (background probe); its load and music go. It comes back "Online" when the agent restarts.
 4. [ ] Editor picker: open the Computers inspector; the 8 thumbnails show the 3 sample computers at once, draw once (each asks the sample once, nothing polls afterwards), and a tap on a thumbnail picks the style without selecting a PC.
 5. [ ] Bridge unavailable: open the panel outside the app, in a browser (as in M16 check 5): the Computers widget reads "Computers show on the tablet".
+
+## M18
+
+Web page frames. Tablet with the debug build, editor open on the PC and paired; a Web page widget with an https page that allows being framed (a desktop-sized page, e.g. a wiki article), and a second Web page widget for the other addresses.
+
+1. [ ] Each of the 4 frames (Bare, Card, Browser, Caption) at 4x4, 8x4, 3x4, 6x2, 3x2, 6x1, 3x1 and 9x1: pick each in the editor and Save. Bare fills the cell edge to edge with no glass; Card, Browser and Caption sit on glass with the page in a rounded card; the Browser bar (globe, host, reload button) and the Caption line (title or host) show from 2 cells high, Card below. Resizing the widget in the editor never reloads the page.
+2. [ ] Zoom 50 on the desktop page: the page is laid out twice as wide and tall and scaled down to fit, nothing cut; 150 enlarges it; an empty zoom acts as 100, 30 as 50, 200 as 150.
+3. [ ] Dark: a light page shows dark with its hues kept (photos invert too), with no white edge around the page.
+4. [ ] Locked: the page no longer scrolls or follows links and a swipe across it turns the panel page; in Browser the lock shows in the bar and the reload button still works.
+5. [ ] A site that refuses framing (e.g. a big search engine's home page): "Can't show <host>" with the blocked-circle icon, and "The site doesn't allow being framed" under it when there is room (one line at 6x1); the Browser bar and the Caption line stay.
+6. [ ] An http address: "Only https pages can be shown", no empty frame. An empty or non-web address: "Set an https address in the editor".
+7. [ ] Browser at 8x4: "Loaded HH:MM" shows after the first load; tap the reload button: the page reloads and the time updates. With "Reload every" at 1 min the time moves each minute; turn Wi-Fi off and on: the page reloads about 5 s after the network is back.
+8. [ ] Editor: switch the frame from Bare to Card: the glass pane comes back behind the widget at once; Card to Bare: it goes. Save, and the panel shows the same.

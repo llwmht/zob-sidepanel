@@ -186,8 +186,12 @@
 /* relative: Attention's glow is inset by minus the pane padding from here, so it covers the cell */
 .cc-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 
-/* Web page: the message shown without an address */
-.wp-empty { align-items: center; text-align: center; font-size: 2.2vmin; }
+/* Web page: the frames (web-page/frames.js) draw into .wp-body; the page sits in .wp-page, placed over the frame's
+   slot by the widget (an iframe taken out of the DOM reloads, so it never moves). relative: Bare's slot is inset by
+   minus the pane padding from .wp-body, and .wp is the holder's containing block */
+.wp { position: relative; }
+.wp-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.wp-page { position: absolute; overflow: hidden; }
 
 /* Shortcuts (macros): the styles (macros/styles.js) reuse .mk-row, .mk-fill and .mk-ell; the keys carry data-mac */
 .mac { justify-content: flex-start; font-size: 2.2vmin; }
