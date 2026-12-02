@@ -288,3 +288,14 @@ test('compare: a long symbol and its % never overlap at the line ends', () => {
   assert.ok(m, 'the label reads ASTER-USD');
   assert.ok(+m[1] + textW('ASTER-USD', 2) * u <= +m[2] - textW(m[3], 2) * u, `${m[1]} ${m[2]} ${m[3]}`);
 });
+
+test('compare: line-end labels stay inside the chart when every line ends at the bottom', () => {
+  const box = boxFor(8, 3), ch = box.h * 0.7;
+  const down = ['A', 'B', 'C', 'D', 'E'].map((s, k) => {
+    const q = mk(s + '-USD', s, 100, -20, k);
+    return { ...q, series: q.series.map((v, i) => v * (1 - i / 39 * 0.25)) }; // all fall together to the bottom
+  });
+  const ys = [...STYLES.compare(down, box, VIEW).charts[0](box.w, ch).matchAll(/<text x="[\d.]+" y="([\d.-]+)"[^>]*>[A-E]-USD</g)].map((m) => +m[1]);
+  assert.equal(ys.length, 5);
+  for (const y of ys) assert.ok(y > 0 && y <= ch, `label at y=${y}, chart ${ch} high`);
+});
