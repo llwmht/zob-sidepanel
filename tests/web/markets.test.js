@@ -78,3 +78,11 @@ test('shortSym drops the number Yahoo adds to newer coins, and nothing else', ()
   assert.equal(shortSym('ASTER36341-USD'), 'ASTER-USD');
   for (const s of ['BTC-USD', 'BRK-B', '^GSPC', 'EURUSD=X', 'MC.PA', 'SAP.DE']) assert.equal(shortSym(s), s);
 });
+
+test('swipeStep: a sideways swipe of 40 px or more moves one asset, anything else none', async () => {
+  const { swipeStep } = await import('../../web/widgets/markets/widget.js');
+  assert.equal(swipeStep(-120, 10), 1); // to the left: the next one
+  assert.equal(swipeStep(90, -20), -1); // to the right: the previous one
+  assert.equal(swipeStep(-39, 0), 0); // a tap or a small slip
+  assert.equal(swipeStep(-60, 80), 0); // more up or down than sideways
+});

@@ -17,6 +17,12 @@ function el(tag, cls, text) {
   return e;
 }
 
+// A sideways swipe of at least 40 px, more sideways than up or down: +1 (to the left, the next one), -1 (to the
+// right, the previous one), else 0.
+export function swipeStep(dx, dy) {
+  return Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) ? 0 : dx < 0 ? 1 : -1;
+}
+
 export function mount(cell, ctx) {
   const root = el('div', 'w mk');
   cell.appendChild(root);
@@ -109,6 +115,22 @@ export function mount(cell, ctx) {
     chipErrorTimer = setTimeout(() => { view.chipError = false; render(); }, CHIP_ERROR_MS);
   });
 
+  // Spotlight: a swipe shows the next or previous asset, and the 5 s turn waits a full turn from there.
+  let swipeX = null, swipeY = 0, swipedAt = 0;
+  if (style === 'spotlight') {
+    root.style.touchAction = 'pan-y';
+    root.addEventListener('pointerdown', (e) => { swipeX = e.clientX; swipeY = e.clientY; });
+    root.addEventListener('pointercancel', () => { swipeX = null; });
+    root.addEventListener('pointerup', (e) => {
+      const step = swipeX === null || !rows || !rows.length ? 0 : swipeStep(e.clientX - swipeX, e.clientY - swipeY);
+      swipeX = null;
+      if (!step) return;
+      view.tick = (((view.tick + step) % rows.length) + rows.length) % rows.length;
+      swipedAt = Date.now();
+      render();
+    });
+  }
+
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   view.reduceMotion = motion.matches;
   const onMotion = () => { view.reduceMotion = motion.matches; render(); };
@@ -123,7 +145,7 @@ export function mount(cell, ctx) {
     const on = ctx.active();
     root.classList.toggle('mk-paused', !on);
     if (!on) return;
-    if (style === 'spotlight' && rows) { view.tick++; render(); }
+    if (style === 'spotlight' && rows && Date.now() - swipedAt >= CHECK_MS) { view.tick++; render(); }
     if (Date.now() - fetchedAt >= REFRESH_MS) refresh();
   };
   message('Loading…');
