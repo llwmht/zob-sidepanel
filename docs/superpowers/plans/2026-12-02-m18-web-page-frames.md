@@ -27,8 +27,9 @@ tests/web/`).
 - Words: "Can't show <host>" + "The site doesn't allow being framed" (when room); "Only https pages can be shown";
   "Set an https address in the editor"; "Loaded HH:MM".
 - `web.framing {url}` → `{framing: "allowed" | "refused" | "unknown"}`; https only (else an error reply); CSP
-  `frame-ancestors` decides alone when present (refused unless it lists `*` or `http://127.0.0.1:8770`; several CSP
-  headers → refused if any excludes the panel); else any `X-Frame-Options` → refused; else allowed; network error,
+  `frame-ancestors` decides alone when present (refused unless it lists `*`, `http:`, `http://127.0.0.1:*` or
+  `http://127.0.0.1:8770`; several CSP headers → refused if any excludes the panel); else `X-Frame-Options` holding
+  `DENY` or `SAMEORIGIN` → refused (other values ignored, as in Chromium); else allowed; network error,
   status ≥ 400 or past the 4 s budget → unknown; up to 3 redirects; only allowed/refused cached 10 min.
 - The iframe keeps today's `sandbox="allow-scripts allow-same-origin allow-forms"` and `referrerpolicy="no-referrer"`;
   the native bridge is never injected into it.

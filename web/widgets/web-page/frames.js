@@ -26,12 +26,15 @@ export function pageStyle({ zoom, dark, locked } = {}) {
 }
 
 // A message in the slot: the icon and the first line; the second line from 16vmin high; one row under 9vmin.
-// In the column each line wraps to at most 2 lines (a 3-cell-wide slot is too narrow for one); in the row, one line.
+// In the column the first line wraps to as many lines as the height leaves (2 to 4: a 2-cell-wide slot needs 3), the
+// second to at most 2; in the row, one line.
 export function messageHtml(lines, box) {
-  const H = box.h / box.u, one = H < 9, [first = '', second] = lines;
-  const fit = one ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
-    : 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere';
-  return `<div style="position:absolute;inset:0;display:flex;flex-direction:${one ? 'row' : 'column'};align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:0 1.6vmin;overflow:hidden">${icon('blocked', one ? 2.4 : 3.6, L2)}<span style="${fs(2.2)};font-weight:600;max-width:100%;${fit}">${esc(first)}</span>${second && H >= 16 ? `<span style="${fs(2)};color:${L2};max-width:100%;${fit}">${esc(second)}</span>` : ''}</div>`;
+  const H = box.h / box.u, one = H < 9, [first = '', second] = lines, both = second && H >= 16;
+  // room under the icon and its gap (4.6), less the second line's 2 rows and gap (5.8), in 2.2vmin x 1.2 rows
+  const rows = Math.max(2, Math.min(4, Math.floor((H - 4.6 - (both ? 5.8 : 0)) / 2.64)));
+  const fit = (n) => (one ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
+    : `line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${n};overflow:hidden;overflow-wrap:anywhere`);
+  return `<div style="position:absolute;inset:0;display:flex;flex-direction:${one ? 'row' : 'column'};align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:0 1.6vmin;overflow:hidden">${icon('blocked', one ? 2.4 : 3.6, L2)}<span style="${fs(2.2)};font-weight:600;max-width:100%;${fit(rows)}">${esc(first)}</span>${both ? `<span style="${fs(2)};color:${L2};max-width:100%;${fit(2)}">${esc(second)}</span>` : ''}</div>`;
 }
 
 const slot = (radius, extra = '') => `<div data-slot style="position:absolute;inset:0;overflow:hidden;border-radius:${radius};background:rgba(255,255,255,.06)${extra}"></div>`;
