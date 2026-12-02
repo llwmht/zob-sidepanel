@@ -46,8 +46,15 @@ class App : Application() {
     /** The `pc.*` methods' own threads: a PC that stops answering must not hold up Spotify, markets or pairing. */
     val pcBackground: ExecutorService = Executors.newFixedThreadPool(3)
 
+    /** The `web.*` methods' own threads: a few slow sites must not hold up Spotify and markets. */
+    val webBackground: ExecutorService = Executors.newFixedThreadPool(2)
+
     /** Where a background bridge method runs. */
-    fun executorFor(method: String): ExecutorService = if (method.startsWith("pc.")) pcBackground else background
+    fun executorFor(method: String): ExecutorService = when {
+        method.startsWith("pc.") -> pcBackground
+        method.startsWith("web.") -> webBackground
+        else -> background
+    }
 
     /** Bridge methods answered from [background]. Table: docs/bridge.md. */
     fun backgroundHandlers(): Map<String, (JSONObject) -> Any?> = mapOf(
