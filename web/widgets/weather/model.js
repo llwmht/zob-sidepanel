@@ -85,6 +85,11 @@ export function parseWeather(forecast, air, nowMs) {
     const g0 = (h.time ?? []).indexOf(date + 'T00:00');
     return Array.from({ length: 24 }, (_, k) => (g0 < 0 ? null : at(h.temperature_2m, g0 + k)));
   });
+  // The same days' rain, hour by hour: mm and chance over each hour (Open-Meteo stamps them at the hour's end).
+  const rainGrid = days.map(({ date }) => {
+    const g0 = (h.time ?? []).indexOf(date + 'T00:00');
+    return Array.from({ length: 24 }, (_, k) => (g0 < 0 ? null : { mm: at(h.precipitation, g0 + k + 1), prob: at(h.precipitation_probability, g0 + k + 1) }));
+  });
 
   let airModel = null;
   if (air?.current) {
@@ -96,5 +101,5 @@ export function parseWeather(forecast, air, nowMs) {
     };
   }
 
-  return { place: { nowMin, offset }, now, hours, yesterday, min15, days, sun, grid, air: airModel };
+  return { place: { nowMin, offset }, now, hours, yesterday, min15, days, sun, grid, rainGrid, air: airModel };
 }

@@ -137,3 +137,13 @@ test('heatmap draws the now line; clock shades the night', () => {
   const dial = STYLES.clock(m, boxFor(4, 4), VIEW).html;
   assert.match(dial, /opacity="\.45"/);
 });
+test('heatmap: a blue dot in each wet hour, larger when it rains harder, and Rain in the key; none when dry', () => {
+  const day = (wet) => Array.from({ length: 24 }, (_, k) => ({ mm: wet[k] ?? 0, prob: wet[k] ? 80 : 10 }));
+  const rainy = { ...m, rainGrid: [day({ 9: 0.2, 18: 3 }), ...m.rainGrid.slice(1).map(() => day({}))] };
+  const out = STYLES.heatmap(rainy, boxFor(12, 4), VIEW), svg = out.charts[0](1200, 300);
+  const rs = [...svg.matchAll(/<circle [^>]*r="([\d.]+)"[^>]*fill="#64d2ff"/g)].map((x) => +x[1]);
+  assert.equal(rs.length, 2); assert.ok(rs[1] > rs[0], 'heavier rain, larger dot');
+  assert.match(out.html, />Rain</);
+  const dry = { ...m, rainGrid: m.rainGrid.map(() => day({})) }, d = STYLES.heatmap(dry, boxFor(12, 4), VIEW);
+  assert.doesNotMatch(d.charts[0](1200, 300), /<circle/); assert.doesNotMatch(d.html, />Rain</);
+});
