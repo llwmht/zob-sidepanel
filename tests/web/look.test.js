@@ -56,5 +56,5 @@ test('rngIsDeterministic', () => {
   assert.deepEqual(seqA, seqB);
   assert.notDeepEqual(seqA, seqC);
   assert.ok(seqA.every((v) => v >= 0 && v < 1));
-  assert.deepEqual(WALLPAPER_NAMES, ['strands', 'chrome', 'bloom', 'frames']);
+  assert.deepEqual(WALLPAPER_NAMES, ['strands', 'chrome', 'bloom', 'frames', 'orbs', 'dunes', 'rings', 'prism', 'waves', 'aurora', 'mesh', 'ribbon']);
 });

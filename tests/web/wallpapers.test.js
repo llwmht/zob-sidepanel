@@ -32,3 +32,9 @@ test('seed 7, the default, keeps the reference picture: no mirror, no hue change
     assert.ok(log.includes('["scale",1,1]'), `${name}: not mirrored`);
   }
 });
+
+test('the animated wallpapers move with the time, the others do not', async () => {
+  const { ANIMATED } = await import('../../web/shared/wallpapers.js');
+  const at = (name, t) => { const f = fakeDoc(); makeWallpaper(name, 64, 40, 4242, f.doc, t); return JSON.stringify(f.log); };
+  for (const name of WALLPAPER_NAMES) assert.equal(at(name, 0) !== at(name, 20), ANIMATED.includes(name), name);
+});
