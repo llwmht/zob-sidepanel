@@ -1,6 +1,11 @@
 {
   "name": "Computers",
-  "description": "Which of your PCs are online",
+  "description": "Your paired PCs, which ones answer and what they do, in 8 styles",
   "defaultSize": { "w": 3, "h": 3 },
-  "settings": {}
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "list", "preview": true,
+      "options": [["list", "List"], ["cards", "Cards"], ["tiles", "Tiles"], ["status", "Status"], ["switcher", "Switcher"], ["focus", "Focus"], ["dots", "Dots"], ["strip", "Strip"]]
+    }
+  }
 }

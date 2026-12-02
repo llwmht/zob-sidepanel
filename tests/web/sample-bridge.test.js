@@ -57,6 +57,9 @@ test('sample data has every field the widgets read', async () => {
   assert.ok(b.history.some((p) => p.plugged === 'ac') && b.history.every((p) => Number.isFinite(p.level)));
   assert.equal(stateOf(b, Date.now()).words, 'Charging · USB');
   assert.ok((await sampleBridge.call('pc.list')).some((c) => c.selected));
+  const pcs = await sampleBridge.call('pc.list');
+  assert.deepEqual(pcs.map((c) => [c.name, c.online]), [['Desk PC', true], ['Laptop', true], ['Studio', false]]);
+  assert.ok(Date.now() - pcs[2].seenAt >= 120 * 60000, 'Studio seen 2 h ago');
 });
 
 test('sample PC stats carry cores, clock, network and disks', async () => {
