@@ -195,6 +195,11 @@ class SpotifyPlayerTest {
         val first = r.getJSONObject(0)
         assertEquals("Song 1", first.getString("title")); assertEquals("2026-12-01T10:01:00.000Z", first.getString("playedAt"))
         assertEquals("spotify:track:t1", first.getString("uri")); assertEquals("img1", first.getString("imageUrl"))
+        assertTrue(first.isNull("context"))
+        f.http.then(200, """{"items":[{"track":${track(1)},"played_at":"x","context":{"type":"playlist","uri":"spotify:playlist:p1"}},
+            {"track":${track(2)},"played_at":"x","context":{"type":"artist","uri":"spotify:artist:a1"}}]}""")
+        val c = player.recent()
+        assertEquals("spotify:playlist:p1", c.getJSONObject(0).getString("context")); assertTrue(c.getJSONObject(1).isNull("context"))
     }
 
     @Test fun playUriSendsUris() {
@@ -204,6 +209,19 @@ class SpotifyPlayerTest {
         assertEquals("PUT https://api.spotify.com/v1/me/player/play", r.method + " " + r.url)
         assertEquals("spotify:track:t1", JSONObject(r.body!!).getJSONArray("uris").getString(0))
         assertThrows(IllegalArgumentException::class.java) { player.playUri("https://evil") }
+    }
+
+    @Test fun playUriInItsContextElseAlone() {
+        f.http.then(204).then(404, "{}").then(204).then(204)
+        player.playUri("spotify:track:t1", "spotify:playlist:p1")
+        val b = JSONObject(f.http.requests[0].body!!)
+        assertEquals("spotify:playlist:p1", b.getString("context_uri"))
+        assertEquals("spotify:track:t1", b.getJSONObject("offset").getString("uri"))
+        player.playUri("spotify:track:t1", "spotify:album:a1") // refused: the track alone
+        assertEquals("spotify:track:t1", JSONObject(f.http.requests[2].body!!).getJSONArray("uris").getString(0))
+        player.playUri("spotify:track:t1", "") // App passes "" when the widget sends none
+        assertTrue(JSONObject(f.http.requests[3].body!!).has("uris"))
+        assertThrows(IllegalArgumentException::class.java) { player.playUri("spotify:track:t1", "spotify:artist:x") }
     }
 
     // Library endpoints per the Web API reference (2026): GET /me/library/contains, PUT and DELETE /me/library, `uris` in the query.
