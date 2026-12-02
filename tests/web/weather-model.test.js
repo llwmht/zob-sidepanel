@@ -68,3 +68,8 @@ test('min15 null when minutely_15 has times but no precipitation', () => {
   assert.equal(parseWeather({ ...SAMPLE_FORECAST, minutely_15: { time: SAMPLE_FORECAST.minutely_15.time } }, null, SAMPLE_NOW).min15, null);
 });
 test('visibility in km', () => assert.equal(m.now.vis, 18));
+test('rainGrid: each day hour by hour, an hour\'s mm and chance from the entry stamped at its end', () => {
+  assert.equal(m.rainGrid.length, 7); assert.equal(m.rainGrid[0].length, 24);
+  const H = SAMPLE_FORECAST.hourly, g0 = H.time.indexOf(m.days[0].date + 'T00:00');
+  assert.deepEqual(m.rainGrid[0][14], { mm: H.precipitation[g0 + 15], prob: H.precipitation_probability[g0 + 15] });
+});

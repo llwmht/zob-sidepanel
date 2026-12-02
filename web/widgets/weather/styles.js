@@ -120,6 +120,16 @@ const hourCol = (x, i, u, o = {}) => col(`<span class="w-tertiary" style="${fs(2
 const hl = (d) => `${T(d.hi)} <span class="w-tertiary">${T(d.lo)}</span>`;
 const dayHL = (d) => `<span style="${fs(2)};white-space:nowrap;font-weight:600">${hl(d)}</span>`;
 
+// A blue dot for rain in a heatmap cell, larger as it rains harder; a light rim keeps it clear on cold (blue) cells.
+const rainDot = (x, y, w, h, q) => `<circle cx="${x + w / 2}" cy="${y + h / 2}" r="${(Math.min(w, h) * (0.14 + 0.2 * q)).toFixed(2)}" fill="${BLUE}" stroke="rgba(255,255,255,.85)" stroke-width="1.2"/>`;
+// Rain over a heatmap cell (one or two hours): null when dry, else its strength q in 0.2..1 (2.5 mm/h or more is 1;
+// a likely shower with almost no mm is light).
+function rainOf(row, k, span) {
+  const hs = (row ?? []).slice(k, k + span).filter(Boolean), mm = Math.max(0, ...hs.map((x) => (num(x.mm) ? x.mm : 0)));
+  if (!hs.some((x) => wetQ(x.mm) || (num(x.prob) && x.prob >= 50))) return null;
+  return { q: clamp(mm / 2.5, 0.2, 1) };
+}
+
 export const STYLES = {
   // The temperature large, the sky, feels like and today's high and low; the next hours when tall.
   now(m, box, view) {
@@ -394,6 +404,8 @@ export const STYLES = {
     const rows = gh === 1 ? 1 : clamp(Math.floor((h / u - (titled ? 4.2 : 0) - (legend ? 3 : 0) - top) / 3.2), 1, m.grid.length);
     const step = w < 40 * u ? 2 : 1, n = 24 / step;
     const name = (r) => { const d = m.days[r]?.date; return d ? DAY3[new Date(d + 'T00:00Z').getUTCDay()] : ''; };
+    const wetAt = (r, i) => rainOf(m.rainGrid?.[r], i * step, step);
+    const anyWet = m.grid.slice(0, rows).some((_, r) => Array.from({ length: n }, (_, i) => wetAt(r, i)).some(Boolean));
     const chart = c.chart((cw, ch) => {
       const fsz = 2 * u, labW = 5 * u, topH = top * u, cellW = (cw - labW) / n, cellH = (ch - topH) / rows;
       let s = '';
@@ -401,14 +413,17 @@ export const STYLES = {
       m.grid.slice(0, rows).forEach((row, r) => {
         s += `<text x="0" y="${topH + r * cellH + cellH / 2 + fsz * 0.35}" fill="rgba(235,235,245,.85)" font-size="${fsz}" font-weight="600">${name(r)}</text>`;
         for (let i = 0; i < n; i++) { const t = row[i * step];
-          s += `<rect x="${labW + i * cellW + 0.8}" y="${topH + r * cellH + 0.8}" width="${Math.max(0, cellW - 1.6)}" height="${Math.max(0, cellH - 1.6)}" rx="${Math.min(3, cellW / 4)}" fill="${num(t) ? heatCol(t, lo, hi) : 'rgba(255,255,255,.08)'}"/>`; }
+          const x0 = labW + i * cellW + 0.8, y0 = topH + r * cellH + 0.8, cw2 = Math.max(0, cellW - 1.6), ch2 = Math.max(0, cellH - 1.6);
+          s += `<rect x="${x0}" y="${y0}" width="${cw2}" height="${ch2}" rx="${Math.min(3, cellW / 4)}" fill="${num(t) ? heatCol(t, lo, hi) : 'rgba(255,255,255,.08)'}"/>`;
+          const wet = wetAt(r, i);
+          if (wet) s += rainDot(x0, y0, cw2, ch2, wet.q); }
       });
       const nx = labW + m.place.nowMin / 60 / step * cellW;
       return s + `<path d="M${nx},${Math.max(1, topH - 2)}V${topH + cellH}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`;
     });
     const long = `${rows} days, hour by hour`, said = rows === 1 ? 'Today, hour by hour' : long;
     const tag = fitText([said, rows === 1 ? 'Today' : `${rows} days`], w / u, 2);
-    const key = `<div class="mk-row" style="gap:1vmin;margin-top:.6vmin"><span class="w-tertiary" style="${fs(2)}">${T(lo)}</span><i style="flex:1;max-width:24vmin;height:.8vmin;border-radius:99px;background:linear-gradient(90deg,${heatCol(lo, lo, hi)},${heatCol((lo + hi) / 2, lo, hi)},${heatCol(hi, lo, hi)})"></i><span class="w-tertiary" style="${fs(2)}">${T(hi)}</span></div>`;
+    const key = `<div class="mk-row" style="gap:1vmin;margin-top:.6vmin"><span class="w-tertiary" style="${fs(2)}">${T(lo)}</span><i style="flex:1;max-width:24vmin;height:.8vmin;border-radius:99px;background:linear-gradient(90deg,${heatCol(lo, lo, hi)},${heatCol((lo + hi) / 2, lo, hi)},${heatCol(hi, lo, hi)})"></i><span class="w-tertiary" style="${fs(2)}">${T(hi)}</span>${anyWet ? `<span class="w-muted" style="${fs(2)};margin-left:2vmin;white-space:nowrap"><i style="display:inline-block;width:1.1vmin;height:1.1vmin;border-radius:50%;background:${BLUE};margin-right:.6vmin"></i>Rain</span>` : ''}</div>`;
     return { html: `${titled ? head(c, view, note(tag), textW(tag, 2)) : ''}${chart}${legend ? key : ''}`, charts: c.charts };
   },
 
