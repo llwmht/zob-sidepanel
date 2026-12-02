@@ -29,10 +29,15 @@ uniform int n;
 uniform vec4 rects[${MAX}];   // x, y, w, h in device px, origin top left
 uniform vec4 shape[${MAX}];   // radius, dim (0..1), unused, unused
 uniform float refr, bevel, aber, rim, shadowK;
+uniform vec4 warp;   // ripple reach x, y (device px), waves across, phase (radians); no reach: still
 
 float box(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - (h - r); return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 
-vec3 tex(sampler2D s, vec2 px){ return texture2D(s, vec2(px.x / res.x, 1. - px.y / res.y)).rgb; }
+vec3 tex(sampler2D s, vec2 px){
+  vec2 u = px / res;
+  px += vec2(sin(u.y * warp.z * 6.2832 + warp.w), sin(u.x * warp.z * 4.4 - warp.w * .8)) * warp.xy;
+  return texture2D(s, vec2(px.x / res.x, 1. - px.y / res.y)).rgb;
+}
 
 void main(){
   vec2 p = vec2(v.x, 1. - v.y) * res;
@@ -125,6 +130,9 @@ export class Glass {
     });
   }
 
+  /** An animated wallpaper's ripple (ANIMATED in wallpapers.js) at `t` seconds; null for a still one. */
+  setWarp(m, t) { this.warp = m ? [m.ax, m.ay, m.k, t * m.speed] : null; }
+
   /** panes: [{x, y, w, h, r, dim}] in CSS px relative to the canvas; dim defaults to the dim option. */
   draw(panes) {
     const gl = this.gl, dpr = this.canvas.width / (this.canvas.clientWidth || this.canvas.width), o = this.opts;
@@ -138,6 +146,8 @@ export class Glass {
     gl.uniform1i(this.u('n'), Math.min(panes.length, MAX));
     gl.uniform4fv(this.u('rects'), rects); gl.uniform4fv(this.u('shape'), shape);
     gl.uniform1f(this.u('refr'), o.refraction); gl.uniform1f(this.u('bevel'), o.edge * dpr);
+    const wp = this.warp || [0, 0, 0, 0];
+    gl.uniform4f(this.u('warp'), wp[0] * this.canvas.width, wp[1] * this.canvas.height, wp[2], wp[3]);
     gl.uniform1f(this.u('aber'), o.fringe); gl.uniform1f(this.u('rim'), o.highlight); gl.uniform1f(this.u('shadowK'), o.shadow);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
