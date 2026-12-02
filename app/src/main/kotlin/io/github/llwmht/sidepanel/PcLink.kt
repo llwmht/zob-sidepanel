@@ -31,6 +31,8 @@ class PcLink(
         @Volatile var at = -PROBE_MS // never answered: due for a probe at once
         @Volatile var online = false
         @Volatile var probedAt = -PROBE_MS
+        @Volatile var seenAt: Long? = null // epoch ms of the last answer with online true
+        @Volatile var netFailure = false // the last failure was an IOException: plain "offline", no error words
         val busy = AtomicBoolean(false)
     }
 
@@ -43,8 +45,10 @@ class PcLink(
     @Volatile private var claudeAt = -CLAUDE_MS
 
     /**
-     * `[{id, name, online, selected}]`; `online` from the latest answer, no network on this thread. PCs not asked
-     * for 30 s are probed on [background], one after another, so later calls see them.
+     * `[{id, name, online, selected, cpu?, ram?, playing?, seenAt?, error?}]`; from the latest answer, no network on
+     * this thread: `cpu`, `ram`, `playing` while online (see [summaryOf]), `seenAt` once it answered, `error` when
+     * offline for a reason other than the network. PCs not asked for 30 s are probed on [background], one after another,
+     * so later calls see them.
      */
     fun list(): JSONArray {
         val sel = store.selected()
@@ -57,8 +61,14 @@ class PcLink(
         }
         // Caught here: no bridge call wraps a probe, and an uncaught exception ends the app (App.onCreate).
         if (due.isNotEmpty()) background.execute { due.forEach { try { state(it) } catch (e: Exception) {} } }
-        return JSONArray(pcs.map {
-            JSONObject().put("id", it.id).put("name", it.name).put("online", links[it.id]?.online == true).put("selected", it.id == sel)
+        return JSONArray(pcs.map { pc ->
+            val l = links[pc.id]
+            val o = JSONObject().put("id", pc.id).put("name", pc.name).put("online", l?.online == true).put("selected", pc.id == sel)
+            val r = l?.result
+            if (l?.online == true && r != null) summaryOf(r).let { sum -> sum.keys().forEach { k -> o.put(k, sum.get(k)) } }
+            l?.seenAt?.let { o.put("seenAt", it) }
+            if (l != null && !l.online && !l.netFailure) r?.optString("error")?.takeIf { it.isNotEmpty() }?.let { o.put("error", it) }
+            o
         })
     }
 
@@ -78,6 +88,7 @@ class PcLink(
         try {
             cached(link)?.let { return it } // the request that just ended answered it
             var moved = false
+            var network = false
             val r = try {
                 val res = call(pc, "GET", if (now() - claudeAt < CLAUDE_MS) "/state?claude=1" else "/state", null)
                 when (res.status) {
@@ -87,9 +98,10 @@ class PcLink(
                 }
             } catch (e: Exception) {
                 moved = e is Moved
+                network = e is IOException
                 offline(errorOf(pc, e))
             }
-            record(link, r, moved)
+            record(link, r, moved, network)
             return r
         } finally {
             link.busy.set(false)
@@ -116,7 +128,7 @@ class PcLink(
             }
         } catch (e: Exception) {
             val error = errorOf(pc, e)
-            if (e !is JSONException) record(link, offline(error), e is Moved)
+            if (e !is JSONException) record(link, offline(error), e is Moved, e is IOException)
             failed(error)
         }
     }
@@ -131,7 +143,7 @@ class PcLink(
             call(pc, "GET", "/media/cover?v=$v", null)
         } catch (e: Exception) {
             val error = errorOf(pc, e)
-            record(link, offline(error), e is Moved)
+            record(link, offline(error), e is Moved, e is IOException)
             throw PcException(error)
         }
         if (r.status == 401) throw PcException(PinnedHttp.PAIR_AGAIN)
@@ -150,9 +162,11 @@ class PcLink(
         return if (!link.online && now() - link.at < RETRY_MS) r.optString("error") else null
     }
 
-    private fun record(link: Link, r: JSONObject, moved: Boolean) {
+    private fun record(link: Link, r: JSONObject, moved: Boolean, network: Boolean = false) {
         link.at = now()
         link.online = r.optBoolean("online")
+        link.netFailure = network
+        if (link.online) link.seenAt = link.at
         link.result = if (moved) null else r
     }
 
@@ -188,7 +202,24 @@ class PcLink(
     private fun offline(error: String?) = JSONObject().put("online", false).put("error", error)
     private fun failed(error: String?) = JSONObject().put("ok", false).put("error", error)
 
-    private companion object {
+    internal companion object {
+        /**
+         * `{cpu?, ram?, playing?}` from a `/state` body: CPU load and RAM use as rounded %, `playing: {title, artist}`
+         * while media plays with a title. A missing or unknown part is absent.
+         */
+        fun summaryOf(state: JSONObject): JSONObject {
+            val o = JSONObject()
+            val stats = state.optJSONObject("stats")
+            stats?.optJSONObject("cpu")?.takeIf { !it.isNull("load") }?.let { o.put("cpu", Math.round(it.optDouble("load")).toInt()) }
+            stats?.optJSONObject("ram")?.let {
+                val total = it.optDouble("totalGB", 0.0)
+                if (total > 0) o.put("ram", Math.round(it.optDouble("usedGB", 0.0) / total * 100).toInt())
+            }
+            state.optJSONObject("media")?.takeIf { it.optBoolean("playing") && it.optString("title").isNotEmpty() }
+                ?.let { o.put("playing", JSONObject().put("title", it.optString("title")).put("artist", it.optString("artist"))) }
+            return o
+        }
+
         const val NO_PC = "Pair a computer in Settings"
         const val CACHE_MS = 1000L
         const val RETRY_MS = 5000L

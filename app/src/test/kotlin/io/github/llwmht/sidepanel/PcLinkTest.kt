@@ -241,7 +241,7 @@ class PcLinkTest {
         link.state()
         val after = link.list()
         assertEquals(
-            JSONObject().put("id", "a1").put("name", "Desk").put("online", true).put("selected", true).toString(),
+            JSONObject().put("id", "a1").put("name", "Desk").put("online", true).put("selected", true).put("seenAt", 0L).toString(),
             after.getJSONObject(0).toString(),
         )
         assertEquals(
@@ -308,5 +308,78 @@ class PcLinkTest {
         t = 29_999
         link.list()
         assertTrue(queued.isEmpty())
+    }
+
+    private val full = """{"stats":{"cpu":{"load":22.6},"ram":{"usedGB":15.7,"totalGB":32}},
+        "media":{"title":"Song","artist":"Band","playing":true}}"""
+
+    @Test
+    fun summaryOfFullState() {
+        val s = PcLink.summaryOf(JSONObject(full))
+        assertEquals(23, s.getInt("cpu"))
+        assertEquals(49, s.getInt("ram"))
+        assertEquals("Song", s.getJSONObject("playing").getString("title"))
+        assertEquals("Band", s.getJSONObject("playing").getString("artist"))
+    }
+
+    @Test
+    fun summaryOfLeavesOutWhatIsUnknown() {
+        assertFalse(PcLink.summaryOf(JSONObject("""{"stats":{"cpu":{"load":null}}}""")).has("cpu"))
+        assertFalse(PcLink.summaryOf(JSONObject("""{"stats":{"ram":{"usedGB":0,"totalGB":0}}}""")).has("ram"))
+        assertTrue(PcLink.summaryOf(JSONObject("""{"stats":{},"media":null}""")).length() == 0)
+        assertFalse(PcLink.summaryOf(JSONObject("""{"media":{"title":"Song","artist":"B","playing":false}}""")).has("playing"))
+        assertFalse(PcLink.summaryOf(JSONObject("""{"media":{"title":"","artist":"B","playing":true}}""")).has("playing"))
+    }
+
+    @Test
+    fun summaryOfMissingArtistIsEmpty() {
+        val s = PcLink.summaryOf(JSONObject("""{"media":{"title":"Song","playing":true}}"""))
+        assertEquals("", s.getJSONObject("playing").getString("artist"))
+    }
+
+    @Test
+    fun listCarriesSummaryAndSeenAtWhileOnline() {
+        pair()
+        t = 1000
+        http.then(200, full)
+        link.state()
+        val o = link.list().getJSONObject(0)
+        assertEquals(23, o.getInt("cpu"))
+        assertEquals(49, o.getInt("ram"))
+        assertEquals("Song", o.getJSONObject("playing").getString("title"))
+        assertEquals(1000L, o.getLong("seenAt"))
+        assertFalse(o.has("error"))
+    }
+
+    @Test
+    fun listAfterNetworkFailureKeepsSeenAtWithoutSummaryOrError() {
+        pair()
+        t = 1000
+        http.then(200, full).thenOffline()
+        link.state()
+        t = 7000
+        link.state()
+        val o = link.list().getJSONObject(0)
+        assertFalse(o.getBoolean("online"))
+        assertFalse(o.has("cpu") || o.has("ram") || o.has("playing"))
+        assertEquals(1000L, o.getLong("seenAt"))
+        assertFalse(o.has("error"))
+    }
+
+    @Test
+    fun listShowsErrorWordsWhenPairingIsRejected() {
+        pair()
+        http.then(401)
+        link.state()
+        val o = link.list().getJSONObject(0)
+        assertEquals("Pair again (Settings)", o.getString("error"))
+        assertFalse(o.has("seenAt"))
+    }
+
+    @Test
+    fun listOfAPcThatNeverAnsweredHasNeitherSeenAtNorError() {
+        pair()
+        val o = link.list().getJSONObject(0)
+        assertFalse(o.has("seenAt") || o.has("error"))
     }
 }
