@@ -16,6 +16,7 @@ test('macroIconMapsToSet', () => {
     assert.ok(ICON_NAMES.includes(macroIcon(n)), n);
   }
   assert.equal(macroIcon('lock'), 'lock');
+  assert.equal(macroIcon('star'), 'star'); // every icon the agent's settings page offers has its own glyph
   assert.equal(macroIcon('nope'), 'keyboard');
   assert.equal(macroIcon('toString'), 'keyboard');
   assert.equal(macroIcon(undefined), 'keyboard');

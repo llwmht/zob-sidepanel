@@ -96,7 +96,11 @@ public sealed class SettingsApi(string secret, MacroStore macros, DeviceStore de
         "Missing id" or "Duplicate id" => "id",
         "Unknown macro type" => "kind",
         _ when error.StartsWith("Name", StringComparison.Ordinal) => "name",
-        _ => m.Kind switch { "program" => "path", "url" => "url", "keys" => "combo", _ => "deviceName" },
+        _ => m.Kind switch
+        {
+            "program" => "path", "url" => "url", "keys" => "combo",
+            "audioSwitch" when !string.IsNullOrWhiteSpace(m.DeviceName) => "deviceName2", _ => "deviceName",
+        },
     };
 
     // HttpRequest, not HttpContext: a HttpContext -> Task method binds as a RequestDelegate and its IResult is dropped.

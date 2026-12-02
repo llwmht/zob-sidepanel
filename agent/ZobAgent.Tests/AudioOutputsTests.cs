@@ -7,8 +7,25 @@ public class AudioOutputsTests
     class FakeEndpoints : IAudioEndpoints
     {
         public List<string> Set = [];
+        public string? Default;
         public IReadOnlyList<(string Id, string Name)> List() => [("{a}", "Speakers"), ("{b}", "Headphones")];
         public void SetDefault(string id) => Set.Add(id);
+        public string? DefaultId() => Default;
+    }
+
+    [Fact]
+    public void SwitchFlipsBetweenTheTwo()
+    {
+        var fake = new FakeEndpoints { Default = "{a}" };
+        var outputs = new AudioOutputs(fake);
+        Assert.Equal(new ActionResult(true), outputs.Switch("speakers", "Headphones")); // the first is on: to the second
+        fake.Default = "{b}";
+        Assert.True(outputs.Switch("Speakers", "Headphones").Ok); // the second is on: back to the first
+        fake.Default = null;
+        Assert.True(outputs.Switch("Speakers", "Headphones").Ok); // neither (or none): to the first
+        Assert.Equal(["{b}", "{a}", "{a}"], fake.Set);
+        fake.Default = "{a}";
+        Assert.Equal(new ActionResult(false, "Device not found"), outputs.Switch("Speakers", "TV")); // to a missing one
     }
 
     [Fact]

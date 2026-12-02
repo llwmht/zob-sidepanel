@@ -51,6 +51,8 @@ public class MacroStore(string path)
                 => "URL must start with http:// or https://",
             "keys" when KeyCombo.Parse(m.Combo) is null => "Unknown key combination",
             "audioOutput" when string.IsNullOrWhiteSpace(m.DeviceName) => "Pick an output device",
+            "audioSwitch" when string.IsNullOrWhiteSpace(m.DeviceName) || string.IsNullOrWhiteSpace(m.DeviceName2)
+                || string.Equals(m.DeviceName.Trim(), m.DeviceName2.Trim(), StringComparison.OrdinalIgnoreCase) => "Pick two different output devices",
             _ => null,
         };
     }

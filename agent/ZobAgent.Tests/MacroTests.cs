@@ -24,6 +24,7 @@ public class MacroTests : IDisposable
         public void ScreensOff() => Calls.Add("screensOff");
         public void MicToggle() => Calls.Add("micToggle");
         public void AudioOutput(string deviceName) => Calls.Add($"audioOutput {deviceName}");
+        public void AudioSwitch(string deviceName, string deviceName2) => Calls.Add($"audioSwitch {deviceName} {deviceName2}");
     }
 
     Macro[] All() =>
@@ -38,6 +39,7 @@ public class MacroTests : IDisposable
         new("o", "Screens", "screen", "screensOff"),
         new("m", "Mic", "mic", "micToggle"),
         new("a", "Output", "speaker", "audioOutput", DeviceName: "Speakers"),
+        new("w", "Switch", "speaker", "audioSwitch", DeviceName: "Speakers", DeviceName2: "Headset"),
     ];
 
     MacroStore Store()
@@ -51,13 +53,14 @@ public class MacroTests : IDisposable
     public void WireListHidesPathUrlAndCombo()
     {
         var wire = Store().WireList();
-        Assert.Equal(10, wire.Count);
+        Assert.Equal(11, wire.Count);
         foreach (var m in wire)
             Assert.Equal(["confirm", "icon", "id", "kind", "name"], m!.AsObject().Select(kv => kv.Key).Order());
         var text = wire.ToJsonString();
         Assert.DoesNotContain("secret", text);
         Assert.DoesNotContain("Ctrl", text);
         Assert.DoesNotContain("Speakers", text);
+        Assert.DoesNotContain("Headset", text);
     }
 
     [Fact]
@@ -97,8 +100,16 @@ public class MacroTests : IDisposable
         var runner = new MacroRunner(Store(), fake, () => t, log.Add);
         foreach (var m in All()) { Assert.True(runner.Run(m.Id, "Tab").Ok); t += TimeSpan.FromSeconds(1); }
         Assert.Equal([$"program {Exe} --secret-arg", "url https://secret.example/x", "keys Ctrl+Shift+M", "lock", "sleep", "restart",
-            "shutdown", "screensOff", "micToggle", "audioOutput Speakers"], fake.Calls);
-        Assert.Equal(10, log.Count(l => l.Contains(" run ")));
+            "shutdown", "screensOff", "micToggle", "audioOutput Speakers", "audioSwitch Speakers Headset"], fake.Calls);
+        Assert.Equal(11, log.Count(l => l.Contains(" run ")));
+    }
+
+    [Fact]
+    public void AudioSwitchNeedsTwoDifferentOutputs()
+    {
+        Assert.Null(MacroStore.Validate(new("w", "W", "speaker", "audioSwitch", DeviceName: "A", DeviceName2: "B")));
+        Assert.NotNull(MacroStore.Validate(new("w", "W", "speaker", "audioSwitch", DeviceName: "A")));
+        Assert.NotNull(MacroStore.Validate(new("w", "W", "speaker", "audioSwitch", DeviceName: "A", DeviceName2: "a ")));
     }
 
     [Fact]

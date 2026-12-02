@@ -93,6 +93,11 @@ public class WindowsActions(AudioControl audio, AudioOutputs outputs) : IWindows
         if (outputs.SetDefault(deviceName) is { Ok: false } r) throw new InvalidOperationException(r.Error);
     }
 
+    public void AudioSwitch(string deviceName, string deviceName2)
+    {
+        if (outputs.Switch(deviceName, deviceName2) is { Ok: false } r) throw new InvalidOperationException(r.Error);
+    }
+
     [DllImport("user32.dll", SetLastError = true)] static extern bool LockWorkStation();
     [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint count, INPUT[] inputs, int size);

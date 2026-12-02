@@ -21,6 +21,7 @@ const POWER = kind('Power', '#ff453a', 'Hold to run');
 export const KINDS = {
   program: kind('Apps', '#64d2ff', 'Program'), url: kind('Apps', '#bf5af2', 'Web page'), keys: kind('Apps', '#5e5ce6', 'Keys'),
   micToggle: kind('Audio', '#30d158', 'Mic on'), audioOutput: kind('Audio', '#30d158', 'Audio output'),
+  audioSwitch: kind('Audio', '#30d158', 'Switch output'),
   screensOff: kind('System', '#ff9f0a', 'Screens'), lock: kind('System', '#ff9f0a', 'Lock'),
   sleep: POWER, restart: POWER, shutdown: POWER,
 };
