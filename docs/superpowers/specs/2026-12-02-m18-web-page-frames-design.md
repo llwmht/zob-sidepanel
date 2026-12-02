@@ -45,7 +45,7 @@ Description: "A web page in a frame, with zoom, dark and locked options".
 |---|---|
 | **Bare** (default) | The page edge to edge, no glass (today). |
 | **Card** | Glass, the page in a card with rounded corners inside it (the glass shows as a margin). |
-| **Browser** | Glass; a thin bar on top: a globe, the host, a lock when `locked`, "Loaded 14:32" when wide, a round reload button; the page under it. Below 2 cells high: Card. |
+| **Browser** | Glass; a thin bar on top: a globe, the host, a lock when `locked`, "Loaded 14:32" when wide, a round reload button when there is an https page (not in thumbnails); the page under it. Below 2 cells high: Card. |
 | **Caption** | Glass; the page in a card, a caption under it: the title (600) and the host (muted), a lock when `locked`. Below 2 cells high: Card. |
 
 **Refused:** when the app says the site refuses framing, the frame shows, in place of the page, a blocked-circle icon

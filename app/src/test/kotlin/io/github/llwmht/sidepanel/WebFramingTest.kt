@@ -41,14 +41,21 @@ class WebFramingTest {
 
     @Test fun headFetchHardDeadline() {
         java.net.ServerSocket(0).use { server ->
-            val accepted = ArrayList<java.net.Socket>()
-            Thread { try { while (true) accepted += server.accept() } catch (e: Exception) { } }.apply { isDaemon = true }.start()
+            // A header trickled one byte per 100 ms: each read beats the 300 ms read timeout, only the hard deadline ends it.
+            Thread {
+                try {
+                    server.accept().use { s ->
+                        val out = s.getOutputStream()
+                        out.write("HTTP/1.1 200 OK\r\nX-Slow: ".toByteArray()); out.flush()
+                        repeat(30) { Thread.sleep(100); out.write('a'.code); out.flush() }
+                    }
+                } catch (e: Exception) { }
+            }.apply { isDaemon = true }.start()
             val start = System.nanoTime()
             val failed = try { headFetch("http://127.0.0.1:${server.localPort}/", 300); false } catch (e: Exception) { true }
             val ms = (System.nanoTime() - start) / 1_000_000
-            assertTrue("headFetch answered from a silent server", failed)
+            assertTrue("headFetch answered from a trickling server", failed)
             assertTrue("took $ms ms", ms < 1500)
-            accepted.forEach { it.close() }
         }
     }
 
