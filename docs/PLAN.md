@@ -206,17 +206,20 @@ Each milestone ends with something the owner can install and check on the tablet
 - Done when: stats update live, a macro button launches a program, and unplugging the PC leaves the
   standalone widgets working.
 
-**M7 — Alerts and presence**
-- Local push endpoint (`/api/notify`) so the owner's own services can make the panel speak or flash.
-- Text-to-speech and notification widget. Motion wake using the front camera.
-- Done when: an event from the owner's server is announced out loud and the screen wakes when someone walks up at night.
-
 **M8 — Root extras and device profiles**
 - Charge-limit and screen-off as optional root features; Shield K1 profile from `device/shield-k1/`.
 - Document how to contribute a profile for another device.
 
 Later, not planned: Linux and macOS agents, more widgets (calendar, RSS, Home Assistant, crypto
 prices), community widget folder.
+
+**M7 — Alerts and presence** (moved to the very end by the owner on 2026-12-03: not important now)
+- Local push endpoint (`/api/notify`) so the owner's own services can make the panel speak or flash.
+- Text-to-speech and notification widget. Motion wake using the front camera.
+- Done when: an event from the owner's server is announced out loud and the screen wakes when someone walks up at night.
+- Found on 2026-12-03, for whoever picks it up: zob-bot and zob-council run on a VPS, which cannot reach the
+  tablet behind the home router, so the tablet (or the PC agent) has to fetch their events, or a relay is needed.
+  zob-bot already sends every alert through one function (`bot/common.py`, Telegram today).
 
 ## 9. Testing
 
