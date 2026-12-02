@@ -66,8 +66,8 @@ Files: modify `app/src/main/kotlin/io/github/llwmht/sidepanel/PcLink.kt`, `docs/
 
 ### Task 2: Web — words, fitting and the List, Cards, Tiles and Status styles
 Files: create `web/widgets/computers/styles.js`; test `tests/web/computers-styles.test.js`.
-- Exports: `words(pc, now) → string`, `shortWords(pc, now) → string`, `fitGrid(n, W, H, gap, minW, minH) →
-  {cols, rows, w, h} | null`, `oneLine(pc, W, lead, tail, tailW, view, nameSize?) → html` (the prototype's `keep`
+- Exports: `words(pc, now) → string`, `shortWords(pc, now) → string`, `gridFor(n, W, H, gap, minW, minH) →
+  {cols, rows, w, h} | null` (the prototype's `fitGrid`, renamed: `draw.js` already has a different `fitGrid`), `oneLine(pc, W, lead, tail, tailW, view, nameSize?) → html` (the prototype's `keep`
   rule), and `STYLES` with `list`, `cards`, `tiles`, `status` ported from the prototype. `view = {now, idPrefix}`;
   box from `boxFor` (`{w, h, u}`), text widths with `textW` from `web/widgets/draw.js`.
 - Tests: `words` (selected online → "Connected"; online → "Online"; seenAt 2 h 10 min ago → "Offline · 2 h ago";
