@@ -322,3 +322,15 @@ Web page frames. Tablet with the debug build, editor open on the PC and paired; 
 6. [ ] An http address: "Only https pages can be shown", no empty frame. An empty or non-web address: "Set an https address in the editor".
 7. [ ] Browser at 8x4: "Loaded HH:MM" shows after the first load; tap the reload button: the page reloads and the time updates. With "Reload every" at 1 min the time moves each minute; turn Wi-Fi off and on: the page reloads about 5 s after the network is back.
 8. [ ] Editor: switch the frame from Bare to Card: the glass pane comes back behind the widget at once; Card to Bare: it goes. Save, and the panel shows the same.
+
+## Charge limit (PLAN M8)
+
+Tablet with the debug build, rooted, charger plugged in, battery below 95 %. On the Shield K1, `device/shield-k1/charge-limit.sh` removed from `/data/adb/service.d/` first. Switch path below: the one the Settings page shows.
+
+1. [ ] Settings → Charge limit → Find the charger switch; accept the root prompt once. After about 10 s per switch tried: "Found: TI bq2419x (Shield K1)" on the K1, and "Switch: …" shows its path. On a device without root: "Root not available".
+2. [ ] Stop at = the current level, Resume at = 5 below, tick Limit charging: within a minute the switch reads its off value (`su -c cat <path>`) and "Now: held (charger off)"; `current_now` changes sign.
+3. [ ] Unplug and replug the charger while held: it stays held.
+4. [ ] Stop at above the level: charging resumes within a minute ("Now: charging"). Resume at 58 with Stop at 60: refused, the old values come back.
+5. [ ] Untick Limit charging: the switch reads its on value at once, "Limit off".
+6. [ ] With the limit on and held, force-stop the app: it comes back as the home app and the switch is still off. Restart the tablet: it charges until the next battery change, then the limit holds again.
+7. [ ] One root grant: the Magisk log shows one `su` request for the app, not one per minute.

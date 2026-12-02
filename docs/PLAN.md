@@ -207,8 +207,11 @@ Each milestone ends with something the owner can install and check on the tablet
   standalone widgets working.
 
 **M8 — Root extras and device profiles**
-- Charge-limit and screen-off as optional root features; Shield K1 profile from `device/shield-k1/`.
-- Document how to contribute a profile for another device.
+- Design: [docs/superpowers/specs/2026-12-03-m8-charge-limit-design.md](superpowers/specs/2026-12-03-m8-charge-limit-design.md); user docs in `device/README.md`.
+- Charge limit as an optional root feature, for other people's devices: the app finds the charger switch itself
+  from a list of known switches (the K1's is one line), so the "device profiles" are that list.
+- Screen-off with root is dropped: the device-admin permission (M4) does it on any device, rooted or not.
+- Document how to add a device's switch.
 
 Later, not planned: Linux and macOS agents, more widgets (calendar, RSS, Home Assistant, crypto
 prices), community widget folder.
