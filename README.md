@@ -58,7 +58,7 @@ For scripted setups, a layout file can also be pushed to a debug build:
 ```
 
 Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`longitude`),
-`web-page` (any page that allows being framed).
+`web-page` (a web page in a frame, with zoom, dark and locked options).
 
 ## The look
 
