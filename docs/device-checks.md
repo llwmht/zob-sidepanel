@@ -289,3 +289,13 @@ Shortcuts styles. Tablet with the debug build, editor open on the PC and paired;
 3. [ ] Owner only: toggle the mic on the PC (its own shortcut or the Windows mic setting): within 5 s the mic key turns red "Muted" (green "Mic on" in Mic, red in every style that shows the mic key), and back.
 4. [ ] States: stop the agent: "Computer is offline" or "PC unavailable" within 5 s, the keys come back when it restarts. A PC with no macros: "No macros on this computer".
 5. [ ] Editor picker: open the Shortcuts inspector; the 8 thumbnails show the sample macros at once, draw once (each asks the sample once, nothing polls afterwards), do not move, and scrolling and picking do not lag.
+
+## M16
+
+Battery styles. Tablet with the debug build, editor open on the PC and paired; the tablet unplugged, then on the charger.
+
+1. [ ] Each of the 8 styles (Ring, Cell, Big, Gauge, History, Details, Segments, Strip): pick each in the editor and Save. Text never clips from 2x1 to 12x8, the level and the state words are right.
+2. [ ] Plugged in under the charge limiter: after 30 min the state reads "Plugged in · Held" (no bolt, no "Full in").
+3. [ ] When the limiter lets the tablet charge: "Charging" with a bolt, and a "Full in" estimate.
+4. [ ] History fills over a few hours (one band per charging stretch) and survives an app restart.
+5. [ ] Bridge unavailable (agent or app stopped): "Battery unavailable".
