@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { sampleBridge } from '../../web/editor/sample-bridge.js';
 import { pcView } from '../../web/widgets/pc-shared.js';
+import { stateOf } from '../../web/widgets/battery/format.js';
 
 function files(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -50,6 +51,11 @@ test('sample data has every field the widgets read', async () => {
   assert.ok(rows.every((r) => typeof r.price === 'number' && r.series.length > 1));
   const b = await sampleBridge.call('battery');
   assert.ok(b.level >= 0 && b.level <= 100);
+  // 24 h, one point per 5 min ending now, with a charge on the mains, and charging over USB now.
+  assert.equal(b.history.length, 289);
+  assert.ok(Date.now() - b.history.at(-1).t < 1000 && b.history.at(-1).t - b.history[0].t === 24 * 3600000);
+  assert.ok(b.history.some((p) => p.plugged === 'ac') && b.history.every((p) => Number.isFinite(p.level)));
+  assert.equal(stateOf(b, Date.now()).words, 'Charging · USB');
   assert.ok((await sampleBridge.call('pc.list')).some((c) => c.selected));
 });
 

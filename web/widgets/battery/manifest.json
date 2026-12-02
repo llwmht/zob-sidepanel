@@ -1,6 +1,11 @@
 {
   "name": "Battery",
-  "description": "Tablet battery level and charging state",
+  "description": "Tablet battery level, charging and history, in 8 styles",
   "defaultSize": { "w": 4, "h": 2 },
-  "settings": {}
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "ring", "preview": true,
+      "options": [["ring", "Ring"], ["cell", "Cell"], ["big", "Big"], ["gauge", "Gauge"], ["history", "History"], ["details", "Details"], ["segments", "Segments"], ["strip", "Strip"]]
+    }
+  }
 }

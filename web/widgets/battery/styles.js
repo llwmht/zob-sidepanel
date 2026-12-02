@@ -3,8 +3,9 @@
 // {html, charts} as the other styled widgets. Words, colour and time come from stateOf. Text is sized with textW so
 // nothing clips from 2×1 to 12×8; one cell high, rings and dials become a small mark with the % beside it.
 import { cells, textW } from '../draw.js';
-import { stateOf, GREEN } from './format.js';
+import { stateOf, pointsOf, GREEN, ORANGE } from './format.js';
 
+const MIN = 60000, DAY = 24 * 60 * MIN;
 const L2 = 'var(--label-2)', TRACK = 'rgba(255,255,255,.14)';
 const vm = (v) => `${v.toFixed(2)}vmin`, fs = (v) => `font-size:${Math.max(2, v).toFixed(2)}vmin`;
 const SHORT = { full: 'Full', charging: 'Charging', held: 'Held', plugged: 'Plugged in' };
@@ -89,6 +90,29 @@ function cellSvg(c, W, H, vertical) {
     ${c.bolt ? `<div style="position:absolute;inset:0;display:grid;place-items:center">${bolt(Math.min(W, H) * 0.55, '#fff')}</div>` : ''}</div>`;
 }
 
+// The 24 h chart, ch vmin high: x by time over now − 24 h … now, the line and its area broken at gaps over 15 min
+// (the app not running), green bands where the level rose while plugged.
+function historySvg(c, pts, now, ch) {
+  const x = (t) => ((t - now + DAY) / DAY * 100).toFixed(2), y = (v) => (40 - v * 0.4).toFixed(2);
+  const runs = [];
+  pts.forEach((p, i) => (i && p.t - pts[i - 1].t <= 15 * MIN ? runs[runs.length - 1].push(p) : runs.push([p])));
+  let d = '', area = '', bands = '';
+  for (const run of runs) {
+    const seg = run.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${y(p.level)}`).join('');
+    d += seg;
+    area += `${seg}L${x(run[run.length - 1].t)} 40L${x(run[0].t)} 40Z`;
+    let s = null, e = null;
+    run.forEach((p, i) => {
+      const up = i > 0 && p.plugged && p.level > run[i - 1].level;
+      if (up) { if (s === null) s = run[i - 1].t; e = p.t; }
+      if ((!up || i === run.length - 1) && s !== null) { bands += `<rect x="${x(s)}" y="0" width="${(x(e) - x(s)).toFixed(2)}" height="40" fill="${GREEN}" opacity=".12"/>`; s = null; }
+    });
+  }
+  return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="flex:none;width:100%;height:${vm(ch)};display:block;overflow:visible">${bands}<line x1="0" x2="100" y1="${y(20)}" y2="${y(20)}" stroke="rgba(255,255,255,.12)" stroke-dasharray="1 1.5" vector-effect="non-scaling-stroke"/><path d="${area}" fill="${c.st.colour}" opacity=".18"/><path d="${d}" fill="none" stroke="${c.st.colour}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+const SRC = { ac: 'Plugged in', usb: 'USB', wireless: 'Wireless' };
+const STATUS = { full: 'Full', charging: 'Charging', held: 'Held', plugged: 'Not charging', battery: 'Discharging' };
+
 export const STYLES = {
   // Today's ring: the level round, the % inside (bolt while charging), the state and time under it or beside it.
   ring(b, box, view) {
@@ -136,4 +160,49 @@ export const STYLES = {
     const extra = word ? span(word, ns, `${BOLD};color:${L2};margin-top:.4vmin`) : '';
     return out(layout(side, holder(S, S * 0.86, dialSvg(c) + inside(c, S * 0.55, S * 0.24, extra, S * 0.06)), side ? texts(c, W - S - 2.6, grow(S * 0.07, 2.4)) : texts(c, W, ts, timed, true)));
   },
+
+  // The level over the last 24 h, the area under it, charging shaded green, a dotted 20 % line; the % and state on
+  // top, "24 h ago … Now" under it. Big when there is no room or under 1 h of history.
+  history(b, box, view) {
+    const c = setup(b, box, view), { gh, W, H } = c, now = (view && +view.now) || Date.now();
+    const pts = pointsOf(b && b.history, now).filter((p) => p.t >= now - DAY), ch = H - 7 - (gh >= 3 ? 3 : 0);
+    if (gh === 1 || ch < 4 || pts.length < 2 || pts[pts.length - 1].t - pts[0].t < 60 * MIN) return STYLES.big(b, box, view);
+    const head = line(c, [[pct(c, 4.6, 400), pctW(c, 4.6)], { list: c.words, size: 2.2, more: BOLD + wordsColour(c) }, ['<span class="mk-fill"></span>', 0], { list: c.time, size: 2.1, more: MUTED }], 1.4, 'flex:none;margin-bottom:1vmin');
+    const foot = gh >= 3 ? `<div class="mk-row" style="flex:none;margin-top:.6vmin">${span('24 h ago', 2, MUTED)}<span class="mk-fill"></span>${span('Now', 2, MUTED)}</div>` : '';
+    return out(`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">${head}${historySvg(c, pts, now, ch)}${foot}</div>`);
+  },
+
+  // Level, power, status, time, temperature and health as label / value rows, 2 columns when wide, as many as fit.
+  details(b, box, view) {
+    const c = setup(b, box, view), { W, H } = c, k = c.st.kind;
+    b = b || {};
+    const health = typeof b.health === 'string' && b.health ? b.health.replace(/\b\w/g, (x) => x.toUpperCase()) : '—';
+    const rows = [['Level', `${c.st.level}%`, c.st.colour], ['Power', SRC[b.plugged] || (k === 'battery' ? 'Battery' : 'Plugged in')], ['Status', STATUS[k]],
+      [k === 'charging' ? 'Full in' : 'Time left', c.time[1] || '—'], ['Temperature', Number.isFinite(b.temperature) ? `${b.temperature.toFixed(1)} °C` : '—'],
+      ['Health', health, health === '—' || health === 'Good' ? '' : ORANGE]];
+    const per = Math.max(1, Math.floor((H + 0.6) / 4.4)), cols = W > 52 && rows.length > per ? 2 : 1, shown = rows.slice(0, per * cols);
+    return out(`<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(${Math.min(per, Math.ceil(shown.length / cols))},4.4vmin);column-gap:3vmin;align-content:center;min-height:0">${shown.map(([key, v, col]) => `<div class="mk-row" style="gap:1vmin;border-bottom:1px solid rgba(255,255,255,.07)"><span class="mk-ell mk-fill" style="${fs(2.2)}${MUTED}">${key}</span>${span(v, 2.4, BOLD + (col ? `;color:${col}` : ''))}</div>`).join('')}</div>`);
+  },
+
+  // Ten bars lighting up to the level (the last one paler while charging), the % and state beside or under.
+  segments(b, box, view) {
+    const c = setup(b, box, view), { gh, W, H } = c, on = Math.round(c.st.level / 10);
+    const bars = (w, h) => `<div style="display:flex;flex:none;gap:${vm(Math.min(0.6, w * 0.03))};width:${vm(w)};height:${vm(h)}">${Array.from({ length: 10 }, (_, i) => `<i style="flex:1;border-radius:${vm(Math.min(0.6, w * 0.03))};background:${i < on ? c.st.colour : TRACK}${c.bolt && i === on - 1 ? ';opacity:.55' : ''}"></i>`).join('')}</div>`;
+    if (gh === 1) { const bw = Math.min(W * 0.4, 24); return out(strip(c, bars(bw, H * 0.6), bw, { boltToo: false })); }
+    if (W / H > 1.5) {
+      const tw = Math.min(20, W * 0.35), ps = fit((s) => pctW(c, s), tw, Math.min(H * 0.45, 7)) || 2;
+      return out(`<div class="mk-row" style="flex:1;justify-content:center;gap:2.4vmin">${bars(W - tw - 2.4, Math.max(3, Math.min(H * 0.7, 16)))}<div style="display:flex;flex-direction:column;gap:.6vmin;width:${vm(tw)}">${pct(c, ps)}${texts(c, tw, 2.1, H >= ps + 1.6 + textsH(c, 2.1, true))}</div></div>`);
+    }
+    const ps = fit((s) => pctW(c, s), W, 5) || 2, timed = H - ps - 2.6 - textsH(c, 2.1, true) >= 6, bh = Math.max(3, Math.min(30, H - ps - 2.6 - textsH(c, 2.1, timed)));
+    return out(`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin;min-height:0">${bars(W, bh)}<div style="display:flex;flex-direction:column;align-items:center;gap:.6vmin">${pct(c, ps)}${texts(c, W, 2.1, timed, true)}</div></div>`);
+  },
+
+  // One line: a small battery, the %, the state, the time and the temperature, as many as fit.
+  strip(b, box, view) {
+    const c = setup(b, box, view), { H } = c, h = Math.min(4, H * 0.6), ps = Math.min(3.4, H * 0.7), t = b && b.temperature;
+    return out(line(c, [[cellSvg(c, h * 2, h, false), h * 2.1], [pct(c, ps, 500), pctW(c, ps)], { list: c.words, size: 2.2, more: BOLD + wordsColour(c) },
+      ['<span class="mk-fill"></span>', 0], { list: c.time, size: 2.1, more: MUTED }, { list: Number.isFinite(t) ? [`${Math.round(t)} °C`] : [], size: 2, more: MUTED }]));
+  },
 };
+
+export const STYLE_NAMES = Object.keys(STYLES);
