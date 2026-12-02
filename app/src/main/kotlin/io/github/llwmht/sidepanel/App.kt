@@ -112,6 +112,23 @@ class App : Application() {
 
     val batteryHistory by lazy { BatteryHistory(filesDir) { background.execute(it) } }
 
+    /** The charge limit's own thread: root calls stay off the UI thread, and a switch test does not hold up the bridge. */
+    val chargeThread: ExecutorService = Executors.newSingleThreadExecutor()
+
+    val charge by lazy {
+        ChargeController(RootShell(), PrefsKeyValue(getSharedPreferences("charge", Context.MODE_PRIVATE)), {
+            getSystemService(BatteryManager::class.java)?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+                ?.takeIf { it != Long.MIN_VALUE && it != 0L }
+        }, Thread::sleep)
+    }
+
+    private val chargeTick = object : Runnable {
+        override fun run() {
+            chargeThread.execute { charge.tick() }
+            main.postDelayed(this, 60_000)
+        }
+    }
+
     /** Adds an `ACTION_BATTERY_CHANGED` intent's level and plugged state to [batteryHistory]. */
     fun recordBattery(b: Intent?) {
         if (b == null) return
@@ -168,8 +185,15 @@ class App : Application() {
         // For the whole process, so the history has no gap when the activity is recreated. The broadcast is
         // sticky: registering also delivers the current value.
         registerReceiver(object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) = recordBattery(i)
+            override fun onReceive(c: Context, i: Intent) {
+                recordBattery(i)
+                val level = batteryPercent(i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), i.getIntExtra(BatteryManager.EXTRA_SCALE, 100))
+                val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                if (i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) >= 0) chargeThread.execute { charge.onBattery(level, plugged) }
+            }
         }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        chargeThread.execute { charge.onStart() }
+        main.postDelayed(chargeTick, 60_000)
         startServer()
     }
 
