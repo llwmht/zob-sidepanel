@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stateOf, estimate } from '../../web/widgets/battery/format.js';
+import { STYLES } from '../../web/widgets/battery/styles.js';
+import { boxFor, textW } from '../../web/widgets/draw.js';
+
+const NOW = Date.parse('2026-12-02T12:00:00Z');
+const MIN = 60000;
+const GREEN = '#30d158', ORANGE = '#ff9f0a', RED = '#ff453a';
+// One point every `step` minutes, the last one at NOW, oldest first.
+const hist = (levels, plugged = null, step = 5) => levels.map((level, i) => ({ t: NOW - (levels.length - 1 - i) * step * MIN, level, plugged }));
+const flat = (level, minutes, plugged) => hist(Array(minutes / 5 + 1).fill(level), plugged);
+const ramp = (from, to, minutes, plugged) => hist(Array.from({ length: minutes / 5 + 1 }, (_, i) => +(from + (to - from) * i / (minutes / 5)).toFixed(1)), plugged);
+
+const BATS = {
+  full: { level: 100, charging: true, status: 'full', plugged: 'ac', temperature: 31.5, health: 'good', history: flat(100, 120, 'ac') },
+  charging: { level: 62, charging: true, status: 'charging', plugged: 'usb', temperature: 34.2, health: 'good', history: ramp(50, 62, 60, 'usb') },
+  held: { level: 57, charging: true, status: 'charging', plugged: 'ac', temperature: 30.1, health: 'good', history: flat(57, 120, 'ac') },
+  low: { level: 18, charging: false, status: 'discharging', plugged: null, temperature: 28.9, health: 'good', history: ramp(27, 18, 60, null) },
+  critical: { level: 7, charging: false, status: 'discharging', plugged: null, temperature: 27.4, health: 'overheat', history: ramp(13, 7, 60, null) },
+  unknown: { level: 50, charging: false, status: 'unknown', plugged: null, temperature: null, health: 'unknown', history: [] },
+  old: { level: 62, charging: true },
+};
+const SIZES = [[2, 1], [3, 1], [6, 1], [9, 1], [2, 2], [3, 2], [6, 2], [3, 4], [4, 4], [8, 4], [12, 8], [2, 8]];
+const VIEW = { now: NOW, idPrefix: 'b0-' };
+
+test('estimate: null with too little history', () => {
+  assert.equal(estimate(undefined, NOW), null);
+  assert.equal(estimate([], NOW), null);
+  assert.equal(estimate([{ t: NOW, level: 50, plugged: null }], NOW), null);
+  assert.equal(estimate(ramp(55, 50, 15, null), NOW), null, 'under 20 minutes');
+  assert.equal(estimate(ramp(51, 50, 60, null), NOW), null, 'moved under 2 points');
+  assert.equal(estimate([{ t: NOW - 3 * 60 * MIN, level: 90, plugged: null }, ...flat(50, 30, null)], NOW), null, 'older points are left out');
+});
+
+test('estimate: only the points since the last plug change count', () => {
+  const h = [...ramp(80, 60, 50, 'ac').map((p) => ({ ...p, t: p.t - 10 * MIN })), ...ramp(60, 59, 10, null)];
+  assert.equal(estimate(h, NOW), null);
+});
+
+test('estimate: minutes to 0 % falling, to 100 % rising', () => {
+  assert.equal(estimate(ramp(50, 44, 60, null), NOW), 440); // 0.1 point a minute, 44 left
+  assert.equal(estimate(ramp(40, 52, 60, 'usb'), NOW), 240); // 0.2 a minute, 48 to go
+});
+
+test('stateOf: the owner\'s tablet, plugged and flat at 57 % for 2 h, is held', () => {
+  assert.deepEqual(pick(stateOf(BATS.held, NOW)), { kind: 'held', words: 'Plugged in · Held', colour: GREEN, time: '' });
+});
+
+test('stateOf: rising while plugged is charging, with the time to full', () => {
+  const b = { ...BATS.charging, level: 52, history: ramp(40, 52, 60, 'usb') };
+  assert.deepEqual(pick(stateOf(b, NOW)), { kind: 'charging', words: 'Charging · USB', colour: GREEN, time: 'Full in 4 h 00' });
+  assert.equal(stateOf({ ...b, plugged: 'wireless', history: ramp(40, 52, 60, 'wireless') }, NOW).words, 'Charging · Wireless');
+  assert.equal(stateOf({ ...b, level: 92, history: ramp(80, 92, 60, 'ac'), plugged: 'ac' }, NOW).time, 'Full in 40 min');
+});
+
+test('stateOf: with under 30 minutes of plugged history, Android\'s status as is', () => {
+  const b = { ...BATS.held, history: flat(57, 20, 'ac') };
+  assert.deepEqual(pick(stateOf(b, NOW)), { kind: 'charging', words: 'Charging · Plugged in', colour: GREEN, time: '' });
+  // Plugged 10 minutes ago after an hour on battery: not enough plugged history to call it held.
+  const just = [...ramp(70, 60, 50, null).map((p) => ({ ...p, t: p.t - 10 * MIN })), ...flat(60, 10, 'ac')];
+  assert.equal(stateOf({ ...b, level: 60, history: just }, NOW).kind, 'charging');
+  assert.deepEqual(pick(stateOf({ ...b, status: 'discharging', charging: false }, NOW)), { kind: 'plugged', words: 'Plugged in', colour: GREEN, time: '' });
+  // After hours with the app off, a point from before the gap is no base.
+  const gap = [{ t: NOW - 3 * 60 * MIN, level: 80, plugged: 'ac' }, ...ramp(40, 44, 10, 'ac')];
+  assert.equal(stateOf({ ...b, level: 44, history: gap }, NOW).kind, 'charging');
+});
+
+test('stateOf: 100 % while plugged reads full, whatever Android says', () => {
+  assert.deepEqual(pick(stateOf({ ...BATS.full, status: 'charging' }, NOW)), { kind: 'full', words: 'Plugged in · Full', colour: GREEN, time: '' });
+  assert.equal(stateOf({ level: 100, charging: true }, NOW).kind, 'full');
+});
+
+test('stateOf: on battery, low and critical with the time left', () => {
+  assert.deepEqual(pick(stateOf(BATS.low, NOW)), { kind: 'battery', words: 'On battery · Low', colour: ORANGE, time: '2 h 00 left' });
+  assert.deepEqual(pick(stateOf(BATS.critical, NOW)), { kind: 'battery', words: 'On battery · Low', colour: RED, time: '1 h 10 left' });
+  assert.deepEqual(pick(stateOf({ ...BATS.unknown, level: 21 }, NOW)), { kind: 'battery', words: 'On battery', colour: GREEN, time: '' });
+  // A rising level on battery is noise: no "left" from it.
+  assert.equal(stateOf({ ...BATS.low, history: ramp(10, 18, 60, null) }, NOW).time, '');
+});
+
+test('stateOf: an older page\'s {level, charging} only', () => {
+  assert.deepEqual(pick(stateOf(BATS.old, NOW)), { kind: 'charging', words: 'Charging', colour: GREEN, time: '' });
+  assert.deepEqual(pick(stateOf({ level: 18, charging: false }, NOW)), { kind: 'battery', words: 'On battery · Low', colour: ORANGE, time: '' });
+});
+
+const pick = ({ kind, words, colour, time }) => ({ kind, words, colour, time });
+const all = (out) => [out.html, ...out.charts.map((c) => c(300, 120))].join('');
+
+test('the four styles at every size and state render clean, text at 2vmin or more, weights 300-600', () => {
+  for (const s of ['ring', 'cell', 'big', 'gauge']) for (const [gw, gh] of SIZES) for (const [k, b] of Object.entries(BATS)) {
+    const out = STYLES[s](b, boxFor(gw, gh), VIEW), html = all(out), where = `${s} ${gw}x${gh} ${k}`;
+    assert.deepEqual(out.charts, [], where);
+    assert.doesNotMatch(html, /NaN|undefined|null|Infinity/, where);
+    for (const [, v] of html.matchAll(/font-size:([\d.]+)vmin/g)) assert.ok(+v >= 2, `${where}: ${v}vmin`);
+    assert.doesNotMatch(html, /font-size:[\d.]+em/, `${where}: em sizes need a max(2vmin, …)`);
+    for (const [, v] of html.matchAll(/font-weight:(\d+)/g)) assert.ok(+v >= 300 && +v <= 600, `${where}: weight ${v}`);
+    assert.match(html, new RegExp(`>${stateOf(b, NOW).level}<`), `${where}: the %`);
+  }
+});
+
+test('no line of text is wider than the cell', () => {
+  for (const s of ['ring', 'cell', 'big', 'gauge']) for (const [gw, gh] of SIZES) for (const [k, b] of Object.entries(BATS)) {
+    const box = boxFor(gw, gh), W = box.w / box.u, html = STYLES[s](b, box, VIEW).html;
+    for (const [, size, text] of html.matchAll(/font-size:([\d.]+)vmin[^>]*>([^<]+)</g)) assert.ok(textW(text, +size) <= W, `${s} ${gw}x${gh} ${k}: "${text}" at ${size}`);
+  }
+});
+
+test('the state words show from 2 high, and the bolt only while charging', () => {
+  for (const s of ['ring', 'cell', 'big', 'gauge']) {
+    assert.match(STYLES[s](BATS.held, boxFor(4, 4), VIEW).html, /Plugged in · Held/, s);
+    assert.match(STYLES[s](BATS.low, boxFor(8, 4), VIEW).html, /On battery · Low[\s\S]*2 h 00 left/, s);
+    assert.match(STYLES[s](BATS.full, boxFor(3, 2), VIEW).html, /Full/, s);
+    assert.doesNotMatch(STYLES[s](BATS.held, boxFor(4, 4), VIEW).html, /M13 2/, `${s}: no bolt while held`);
+    assert.match(STYLES[s]({ ...BATS.charging, level: 52, history: ramp(40, 52, 60, 'usb') }, boxFor(4, 4), VIEW).html, /M13 2/, `${s}: bolt`);
+  }
+});
+
+test('one cell high: rings and dials are a small mark with the % beside it', () => {
+  for (const s of ['ring', 'gauge']) for (const gw of [2, 3, 6, 9]) {
+    const html = STYLES[s](BATS.low, boxFor(gw, 1), VIEW).html;
+    assert.ok(html.indexOf('</svg>') < html.indexOf('>18<'), `${s} ${gw}x1`);
+  }
+});
+
+test('low and critical colour the %, the ring and the dial', () => {
+  for (const s of ['ring', 'cell', 'big', 'gauge']) {
+    assert.match(STYLES[s](BATS.low, boxFor(4, 4), VIEW).html, /#ff9f0a/, s);
+    assert.match(STYLES[s](BATS.critical, boxFor(4, 4), VIEW).html, /#ff453a/, s);
+  }
+});
