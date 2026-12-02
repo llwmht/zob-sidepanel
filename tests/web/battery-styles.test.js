@@ -67,6 +67,46 @@ test('stateOf: with under 30 minutes of plugged history, Android\'s status as is
   assert.equal(stateOf({ ...b, level: 44, history: gap }, NOW).kind, 'charging');
 });
 
+// The owner's charge limiter from NOW - 12 h, minute by minute: plugged at 55 %, up a point every 5 min to 60 %, then
+// down a point every `fall` min to 55 %, again and again. The history as BatteryHistory keeps it: a point on a change
+// or after 5 min, after an hour on battery. at(m) is the reply at minute m, true the minute's ground truth.
+function limiter(fall) {
+  const levels = [];
+  for (let m = 0, l = 55, up = true, since = 0; m <= 12 * 60; m++) {
+    levels.push(l);
+    if (++since === (up ? 5 : fall)) { l += up ? 1 : -1; since = 0; if (l === 60 || l === 55) up = l === 55; }
+  }
+  const t = (m) => NOW - (levels.length - 1 - m) * MIN;
+  const history = [{ t: t(0) - 60 * MIN, level: 58, plugged: null }];
+  levels.forEach((level, m) => { if (!m || level !== levels[m - 1] || t(m) - history[history.length - 1].t >= 5 * MIN) history.push({ t: t(m), level, plugged: 'ac' }); });
+  const at = (m) => ({ level: levels[m], charging: true, status: 'charging', plugged: 'ac', temperature: 30, health: 'good', history });
+  const truth = (m) => { let c = m; while (c > 0 && levels[c] === levels[c - 1]) c--; return { rose: c > 0 && levels[c] > levels[c - 1], ago: m - c }; };
+  return { levels, t, at, truth };
+}
+const minutesOf = (time) => { const [, h, mm, m] = time.match(/^Full in (?:(\d+) h (\d+)|(\d+) min)$/); return h ? h * 60 + +mm : +m; };
+
+test('stateOf: under the charge limiter, charging only within 15 min of a rise, held otherwise, never a made-up time', () => {
+  for (const fall of [8, 40]) {
+    const { levels, t, at, truth } = limiter(fall);
+    let timed = 0;
+    for (let m = 60; m < levels.length; m++) {
+      const st = stateOf(at(m), t(m)), { rose, ago } = truth(m), where = `fall 1/${fall} min, minute ${m}, ${levels[m]} %`;
+      assert.equal(st.kind, rose && ago <= 15 ? 'charging' : 'held', where);
+      if (st.kind === 'held') assert.equal(st.time, '', where);
+      else if (st.time) { timed++; assert.ok(minutesOf(st.time) <= 24 * 60, `${where}: ${st.time}`); }
+    }
+    assert.ok(timed > 0, `fall 1/${fall} min: a "Full in" on the climbs`);
+  }
+});
+
+test('stateOf: flat for hours, then climbing, gets a time from the climb only', () => {
+  const b = { ...BATS.held, level: 63, history: hist([...Array(37).fill(57), 58, 59, 60, 61, 62, 63], 'ac') };
+  assert.deepEqual(pick(stateOf(b, NOW)), { kind: 'charging', words: 'Charging · Plugged in', colour: GREEN, time: 'Full in 3 h 05' });
+  // A rise after a gap of hours is the climb's start, not part of its rate.
+  const gap = [{ t: NOW - 4 * 60 * MIN, level: 57, plugged: 'ac' }, { t: NOW - 3 * 60 * MIN, level: 58, plugged: 'ac' }, ...hist([59, 60, 61, 62], 'ac')];
+  assert.equal(stateOf({ ...b, level: 62, history: gap }, NOW).time, 'Full in 3 h 10');
+});
+
 test('stateOf: 100 % while plugged reads full, whatever Android says', () => {
   assert.deepEqual(pick(stateOf({ ...BATS.full, status: 'charging' }, NOW)), { kind: 'full', words: 'Plugged in · Full', colour: GREEN, time: '' });
   assert.equal(stateOf({ level: 100, charging: true }, NOW).kind, 'full');
@@ -183,6 +223,16 @@ test('Details: the rows, health in orange when not good, a dash for missing valu
   assert.deepEqual(got(BATS.unknown).slice(4), [['Temperature', '—', ''], ['Health', 'Unknown', ORANGE]]);
   assert.deepEqual(got({ ...BATS.low, plugged: 'toString', health: '<b>' }).slice(1, 2), [['Power', 'Battery', '']], 'no inherited key as a source');
   assert.match(STYLES.details({ ...BATS.low, health: '<b>' }, boxFor(4, 4), VIEW).html, /&lt;B&gt;/, 'escaped');
+});
+
+test('Details: the Status and time rows follow the state under the charge limiter', () => {
+  const got = (b, now = NOW) => rowsOf(STYLES.details(b, boxFor(4, 4), { ...VIEW, now }).html).map(([k, v]) => [k, v]).slice(2, 4);
+  const { levels, t, at, truth } = limiter(40);
+  const falling = levels.findIndex((l, m) => m > 60 && !truth(m).rose && truth(m).ago > 0), climbing = levels.findIndex((l, m) => m > 60 && truth(m).rose && truth(m).ago === 0 && l === 59);
+  assert.deepEqual(got(at(falling), t(falling)), [['Status', 'Held'], ['Time left', '—']]);
+  assert.equal(got(at(climbing), t(climbing))[0][1], 'Charging');
+  assert.match(got(at(climbing), t(climbing))[1].join(' '), /^Full in \d/);
+  assert.deepEqual(got({ ...BATS.held, status: 'discharging', charging: false, history: flat(57, 20, 'ac') }), [['Status', 'Plugged in'], ['Time left', '—']]);
 });
 
 test('Details: as many rows as fit, the value always fits its column', () => {
