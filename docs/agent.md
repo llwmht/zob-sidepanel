@@ -95,6 +95,7 @@ tablet in the order set there. Each has a name, an icon and a kind:
 | `sleep`, `restart`, `shutdown` | – | `confirm`: the widget asks for a 1 s press-and-hold |
 | `micToggle` | – | the button shows the mic state, red when muted |
 | `audioOutput` | `deviceName` | default output device, picked from the current outputs; fragile (Windows has no documented API) |
+| `audioSwitch` | `deviceName`, `deviceName2` | flips the default output: to the second when the first is the default, else to the first |
 
 The tablet sends only a macro id, never a path, URL or key combo. An unknown id is refused and logged; at
 most one run per second (`Too fast`). Every run is logged.

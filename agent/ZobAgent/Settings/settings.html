@@ -99,7 +99,8 @@
 "use strict";
 const SECRET = new URLSearchParams(location.search).get("s") || "";
 const KINDS = { program: "Program", url: "Web page", keys: "Key combination", lock: "Lock", sleep: "Sleep", restart: "Restart",
-  shutdown: "Shut down", screensOff: "Screens off", micToggle: "Microphone on/off", audioOutput: "Audio output" };
+  shutdown: "Shut down", screensOff: "Screens off", micToggle: "Microphone on/off", audioOutput: "Audio output",
+  audioSwitch: "Switch between two outputs" };
 const ICONS = ["app", "web", "keys", "lock", "moon", "restart", "power", "screen", "mic", "speaker", "folder", "music", "star"];
 let state = null, macros = [], errors = {};
 
@@ -208,10 +209,12 @@ function renderMacros() {
     if (m.kind === "program") kindFields.push(text(i, "path", "Program, file or folder (full path)", "C:\\Windows\\notepad.exe"), text(i, "args", "Arguments (optional)"));
     if (m.kind === "url") kindFields.push(text(i, "url", "URL", "https://"));
     if (m.kind === "keys") kindFields.push(text(i, "combo", "Keys", "Ctrl+Shift+M"));
-    if (m.kind === "audioOutput") {
+    if (m.kind === "audioOutput" || m.kind === "audioSwitch") {
       const names = [...state.audioOutputs];
-      if (m.deviceName && !names.includes(m.deviceName)) names.push(m.deviceName);
-      kindFields.push(select(i, "deviceName", "Output device", [["", "Pick an output…"], ...names.map(n => [n, n])]));
+      for (const k of ["deviceName", "deviceName2"]) if (m[k] && !names.includes(m[k])) names.push(m[k]);
+      const pick = (k, labelText) => select(i, k, labelText, [["", "Pick an output…"], ...names.map(n => [n, n])]);
+      if (m.kind === "audioOutput") kindFields.push(pick("deviceName", "Output device"));
+      else kindFields.push(pick("deviceName", "First output"), pick("deviceName2", "Second output"));
     }
     const tools = el("div", { className: "tools" });
     const move = (label, d) => {
@@ -240,7 +243,7 @@ $("add").onclick = () => { macros.push({ id: newId(), name: "", icon: "app", kin
 
 $("save-macros").onclick = async () => {
   // Send only the fields the chosen type uses.
-  const keep = { program: ["path", "args"], url: ["url"], keys: ["combo"], audioOutput: ["deviceName"] };
+  const keep = { program: ["path", "args"], url: ["url"], keys: ["combo"], audioOutput: ["deviceName"], audioSwitch: ["deviceName", "deviceName2"] };
   const body = macros.map(m => {
     const o = { id: m.id, name: m.name, icon: m.icon, kind: m.kind };
     for (const k of keep[m.kind] || []) if (m[k]) o[k] = m[k];

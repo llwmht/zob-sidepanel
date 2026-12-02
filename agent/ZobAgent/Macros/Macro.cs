@@ -4,10 +4,10 @@ using System.Windows.Forms;
 namespace ZobAgent;
 
 public record Macro(string Id, string Name, string Icon, string Kind, string? Path = null, string? Args = null,
-    string? Url = null, string? Combo = null, string? DeviceName = null)
+    string? Url = null, string? Combo = null, string? DeviceName = null, string? DeviceName2 = null)
 {
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string>
-        { "program", "url", "keys", "lock", "sleep", "restart", "shutdown", "screensOff", "micToggle", "audioOutput" };
+        { "program", "url", "keys", "lock", "sleep", "restart", "shutdown", "screensOff", "micToggle", "audioOutput", "audioSwitch" };
 
     [JsonIgnore] public bool Confirm => Kind is "sleep" or "restart" or "shutdown";
 }

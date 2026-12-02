@@ -8,6 +8,8 @@ public interface IAudioEndpoints
 {
     IReadOnlyList<(string Id, string Name)> List();
     void SetDefault(string id);
+    /// <summary>The current default output's id, or null when there is none.</summary>
+    string? DefaultId();
 }
 
 /// <summary>Default audio output by name, for the audioOutput macro and the settings page picker.</summary>
@@ -16,6 +18,21 @@ public class AudioOutputs(IAudioEndpoints endpoints)
     public AudioOutputs() : this(new CoreAudioEndpoints()) { }
 
     public IReadOnlyList<(string Id, string Name)> List() => endpoints.List();
+
+    /// <summary>To [b] when [a] is the default output, else to [a]: one button flips between the two.</summary>
+    public ActionResult Switch(string a, string b)
+    {
+        try
+        {
+            var current = endpoints.DefaultId();
+            var isA = current != null && endpoints.List().Any(o => o.Id == current && string.Equals(o.Name, a, StringComparison.OrdinalIgnoreCase));
+            return SetDefault(isA ? b : a);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            return new(false, "Could not switch the audio output");
+        }
+    }
 
     public ActionResult SetDefault(string name)
     {
@@ -78,6 +95,23 @@ public class CoreAudioEndpoints : IAudioEndpoints
             finally { PropVariantClear(ref v); }
         }
         finally { Marshal.ReleaseComObject(store); }
+    }
+
+    public string? DefaultId()
+    {
+        var e = NewEnumerator();
+        try
+        {
+            // Fails with E_NOTFOUND when there is no output at all.
+            if (e.GetDefaultAudioEndpoint(ERender, 0 /* eConsole */, out var d) != 0 || d == null) return null;
+            try
+            {
+                Marshal.ThrowExceptionForHR(d.GetId(out var id));
+                return id;
+            }
+            finally { Marshal.ReleaseComObject(d); }
+        }
+        finally { Marshal.ReleaseComObject(e); }
     }
 
     public void SetDefault(string id)

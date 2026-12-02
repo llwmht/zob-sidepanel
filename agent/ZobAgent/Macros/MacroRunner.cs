@@ -13,6 +13,7 @@ public interface IWindowsActions
     void ScreensOff();
     void MicToggle();
     void AudioOutput(string deviceName);
+    void AudioSwitch(string deviceName, string deviceName2);
 }
 
 /// <summary>Runs a macro by id: at most one run per second, every run and refusal logged.</summary>
@@ -62,6 +63,7 @@ public class MacroRunner(MacroStore store, IWindowsActions actions, Func<DateTim
                 case "screensOff": actions.ScreensOff(); break;
                 case "micToggle": actions.MicToggle(); break;
                 case "audioOutput": actions.AudioOutput(m.DeviceName!); break;
+                case "audioSwitch": actions.AudioSwitch(m.DeviceName!, m.DeviceName2!); break;
             }
             return new(true);
         }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { icon, ICON_NAMES } from '../../web/shared/icons.js';
 
 test('everyNameReturnsSvg', () => {
-  assert.equal(ICON_NAMES.length, 33);
+  assert.equal(ICON_NAMES.length, 34);
   for (const n of ICON_NAMES) {
     const s = icon(n);
     assert.match(s, /^<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">.*<\/svg>$/, n);
