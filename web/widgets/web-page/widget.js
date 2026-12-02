@@ -91,7 +91,11 @@ export function mount(cell, ctx) {
     let framing = 'unknown';
     try { framing = (await ctx.bridge.call('web.framing', fresh ? { url, fresh: true } : { url })).framing; } catch (e) { /* unknown */ }
     if (dead || n !== asked) return false;
-    if (refused && framing !== 'refused') reloading = true; // reload() sets the src next
+    if (refused && framing !== 'refused') {
+      reloading = true; // reload() sets the src next
+      // A load that never fires (same-page #fragment, a stalled page) must not hide the page for good.
+      setTimeout(() => { if (reloading && !dead) { reloading = false; draw(); } }, RETRY_MS);
+    }
     refused = framing === 'refused';
     if (refused) opts.loaded = ''; // a load seen before the answer was the browser's error page
     answered = true;

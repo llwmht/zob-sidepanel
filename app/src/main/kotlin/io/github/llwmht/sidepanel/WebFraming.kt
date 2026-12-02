@@ -23,7 +23,7 @@ internal fun framingOf(headers: Map<String, List<String>>): String {
 }
 
 /** The `frame-ancestors` sources that match the panel's origin. */
-private val PANEL_SOURCES = setOf("*", PANEL_ORIGIN, "http:", "http://*", "http://127.0.0.1:*")
+private val PANEL_SOURCES = setOf("*", PANEL_ORIGIN, "http:", "http://127.0.0.1:*")
 
 data class HeadReply(val status: Int, val headers: Map<String, List<String>>)
 

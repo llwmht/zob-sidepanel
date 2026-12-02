@@ -33,7 +33,7 @@ class WebFramingTest {
     }
 
     @Test fun frameAncestorsHttpWildcardsAllowed() {
-        for (v in listOf("http:", "http://*", "http://127.0.0.1:*", "HTTP://127.0.0.1:*")) {
+        for (v in listOf("http:", "http://127.0.0.1:*", "HTTP://127.0.0.1:*")) {
             assertEquals(v, "allowed", framingOf(h("Content-Security-Policy" to "frame-ancestors $v")))
         }
         assertEquals("refused", framingOf(h("Content-Security-Policy" to "frame-ancestors https:")))
