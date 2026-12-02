@@ -156,7 +156,7 @@ export const STYLES = {
     const shown = new Set([p, ...others.slice(0, k)]), rest = list.length - shown.size, segH = Math.min(5.4, H);
     const seg = (pc) => {
       const bareSeg = many && pc !== p, on = pc === p;
-      return `<div class="mk-row" ${tap(pc)} style="flex:${bareSeg ? 'none' : 1};justify-content:center;gap:.8vmin;min-width:0;padding:0 ${bareSeg ? 1.2 : 1}vmin;border-radius:99px${on ? ';background:rgba(255,255,255,.9);color:#000;text-shadow:none' : ''}">${dot(pc, 1.1)}${bareSeg ? '' : `<span class="mk-ell" style="${fs(2.1)};font-weight:600${on ? '' : nameCol(pc)}">${esc(pc.name)}</span>`}</div>`;
+      return `<div class="mk-row" ${tap(pc)} style="flex:${bareSeg ? 'none' : 1};align-self:stretch;justify-content:center;gap:.8vmin;min-width:0;padding:0 ${bareSeg ? 1.2 : 1}vmin;border-radius:99px${on ? ';background:rgba(255,255,255,.9);color:#000;text-shadow:none' : ''}">${dot(pc, 1.1)}${bareSeg ? '' : `<span class="mk-ell" style="${fs(2.1)};font-weight:600${on ? '' : nameCol(pc)}">${esc(pc.name)}</span>`}</div>`;
     };
     const bar1 = `<div class="mk-row" style="gap:.4vmin;padding:.4vmin;border-radius:99px;background:rgba(255,255,255,.08);height:${vm(segH)};flex:none;min-width:0">${list.filter((pc) => shown.has(pc)).map(seg).join('')}${rest ? `<span style="padding:0 .8vmin;display:flex">${more(rest)}</span>` : ''}</div>`;
     const left = H - segH - 1.4, state = words(p, now), lt = loadText(p);
