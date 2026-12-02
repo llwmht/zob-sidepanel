@@ -1,5 +1,5 @@
 // The Web page frames, ported from protos/liquid-glass/web-page.html. Pure markup: each frame takes the options
-// {host, title, locked, loaded}, the body box {w, h, u} (px, u = 1vmin) and returns {html, glass}. The html holds one
+// {host, title, locked, loaded, reload}, the body box {w, h, u} (px, u = 1vmin) and returns {html, glass}. The html holds one
 // empty element marked data-slot, where the widget puts its single iframe or a message (messageHtml), plus the chrome
 // (the Browser bar with its data-reload button, the Caption line). The widget redraws the frame and places its iframe
 // holder over the slot (the iframe never moves in the DOM), so a resize never reloads the page.
@@ -26,9 +26,12 @@ export function pageStyle({ zoom, dark, locked } = {}) {
 }
 
 // A message in the slot: the icon and the first line; the second line from 16vmin high; one row under 9vmin.
+// In the column each line wraps to at most 2 lines (a 3-cell-wide slot is too narrow for one); in the row, one line.
 export function messageHtml(lines, box) {
   const H = box.h / box.u, one = H < 9, [first = '', second] = lines;
-  return `<div style="position:absolute;inset:0;display:flex;flex-direction:${one ? 'row' : 'column'};align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:0 1.6vmin;overflow:hidden">${icon('blocked', one ? 2.4 : 3.6, L2)}<span style="${fs(2.2)};font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(first)}</span>${second && H >= 16 ? `<span style="${fs(2)};color:${L2};max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(second)}</span>` : ''}</div>`;
+  const fit = one ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
+    : 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere';
+  return `<div style="position:absolute;inset:0;display:flex;flex-direction:${one ? 'row' : 'column'};align-items:center;justify-content:center;gap:1vmin;text-align:center;padding:0 1.6vmin;overflow:hidden">${icon('blocked', one ? 2.4 : 3.6, L2)}<span style="${fs(2.2)};font-weight:600;max-width:100%;${fit}">${esc(first)}</span>${second && H >= 16 ? `<span style="${fs(2)};color:${L2};max-width:100%;${fit}">${esc(second)}</span>` : ''}</div>`;
 }
 
 const slot = (radius, extra = '') => `<div data-slot style="position:absolute;inset:0;overflow:hidden;border-radius:${radius};background:rgba(255,255,255,.06)${extra}"></div>`;
@@ -42,11 +45,11 @@ export const FRAMES = {
   bare: () => ({ glass: false, html: `<div data-slot style="position:absolute;inset:calc(var(--pane-pad) * -1);overflow:hidden;border-radius:var(--pane-r);background:rgba(255,255,255,.06)"></div>` }),
   // The page in a rounded card on glass, the glass showing as a margin around it.
   card: (o, box) => ({ glass: true, html: holder(vm(Math.min(2.2, (box.h / box.u) * 0.2))) }),
-  // A thin bar on top: the site, a lock when taps are off, when it was last loaded, and a reload button.
+  // A thin bar on top: the site, a lock when taps are off, when it was last loaded, and a reload button when o.reload.
   browser(o, box, view) {
     const W = box.w / box.u, H = box.h / box.u;
     if (H < 12) return FRAMES.card(o, box, view);
-    const bar = row(4.4, 1, '0 .4vmin 0 .8vmin', `<span style="color:${L2};display:flex">${icon('globe', 2.2)}</span><span style="${ell(2.1, ';font-weight:600')}">${esc(o.host)}</span>${o.locked ? `<span style="color:${L2};display:flex">${icon('lock', 2)}</span>` : ''}<span style="flex:1"></span>${W > 30 && o.loaded ? `<span style="${fs(2)};white-space:nowrap;color:${L2}">Loaded ${esc(o.loaded)}</span>` : ''}<button data-reload aria-label="Reload" style="border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center;flex:none;width:4vmin;height:4vmin;border-radius:50%;background:rgba(255,255,255,.1)">${icon('reload', 2.1)}</button>`);
+    const bar = row(4.4, 1, '0 .4vmin 0 .8vmin', `<span style="color:${L2};display:flex">${icon('globe', 2.2)}</span><span style="${ell(2.1, ';font-weight:600')}">${esc(o.host)}</span>${o.locked ? `<span style="color:${L2};display:flex">${icon('lock', 2)}</span>` : ''}<span style="flex:1"></span>${W > 30 && o.loaded ? `<span style="${fs(2)};white-space:nowrap;color:${L2}">Loaded ${esc(o.loaded)}</span>` : ''}${o.reload ? `<button data-reload aria-label="Reload" style="border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center;flex:none;width:4vmin;height:4vmin;border-radius:50%;background:rgba(255,255,255,.1)">${icon('reload', 2.1)}</button>` : ''}`);
     return { glass: true, html: col(1, bar + holder('1.6vmin')) };
   },
   // The page in a card with a caption under it: the title you set (or the site), the site beside it.
