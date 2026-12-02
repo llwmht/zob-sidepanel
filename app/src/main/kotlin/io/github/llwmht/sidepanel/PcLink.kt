@@ -162,7 +162,7 @@ class PcLink(
         return if (!link.online && now() - link.at < RETRY_MS) r.optString("error") else null
     }
 
-    private fun record(link: Link, r: JSONObject, moved: Boolean, network: Boolean = false) {
+    private fun record(link: Link, r: JSONObject, moved: Boolean, network: Boolean) {
         link.at = now()
         link.online = r.optBoolean("online")
         link.netFailure = network
