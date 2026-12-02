@@ -77,6 +77,11 @@ class App : Application() {
         "pc.state" to { p -> pcLink.state(p.optBoolean("claude")) },
         "pc.action" to { p -> pcLink.action(p) },
         "pc.cover" to { p -> pcLink.cover(p.optString("v")) },
+        "web.framing" to { p ->
+            val url = p.optString("url")
+            require(url.startsWith("https://", true)) { "Only https pages can be shown" }
+            JSONObject().put("framing", webFraming.framing(url, p.optBoolean("fresh")))
+        },
     )
 
     /** The Spotify client id from the saved layout (`settings.spotify.clientId`), null when unset or malformed. */
@@ -95,6 +100,7 @@ class App : Application() {
         PcLink(pcStore, httpFor = { pc -> PinnedHttp(pc.fingerprint) }, resolve = pcDiscovery::resolve,
             rediscover = pcDiscovery::burst, now = System::currentTimeMillis, background = pcBackground)
     }
+    private val webFraming = WebFraming(::headFetch, System::currentTimeMillis)
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     val batteryHistory by lazy { BatteryHistory(filesDir) { background.execute(it) } }
