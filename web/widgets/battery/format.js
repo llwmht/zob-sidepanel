@@ -6,7 +6,7 @@ const MIN = 60000;
 const SRC = { ac: 'Plugged in', usb: 'USB', wireless: 'Wireless' };
 
 // The valid points up to now, oldest first.
-const pointsOf = (history, now) => (Array.isArray(history) ? history : [])
+export const pointsOf = (history, now) => (Array.isArray(history) ? history : [])
   .filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.level) && p.t <= now)
   .sort((a, b) => a.t - b.t);
 // The last points with the plugged state of the last one (since the last plug change).

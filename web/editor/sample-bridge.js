@@ -137,8 +137,21 @@ function pcState() {
   };
 }
 
+// 24 h of battery levels, one point per 5 min ending now: on battery, charged on the mains in the afternoon, on
+// battery again, and charging over USB for the last 2 h.
+function battery() {
+  const now = Date.now(), history = [];
+  let level = 92;
+  for (let i = 0; i <= 288; i++) {
+    const plugged = i >= 120 && i < 180 ? 'ac' : i >= 264 ? 'usb' : null;
+    if (i) level += plugged ? (plugged === 'ac' ? 0.7 : 0.75) : -0.35 - (i > 180 ? 0.05 : 0);
+    history.push({ t: now - (288 - i) * 5 * MIN, level: Math.round(level), plugged });
+  }
+  return { level: history[288].level, charging: true, status: 'charging', plugged: 'usb', temperature: 33.4, health: 'good', history };
+}
+
 const ANSWERS = {
-  battery: () => ({ level: 76, charging: true }),
+  battery,
   'markets.quotes': (p) => ((p && p.symbols) || []).map((s) => quote(s, p && p.range)),
   'spotify.state': () => ({
     connected: true, playing: true, shuffle: true, repeat: 'context',

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { stateOf, estimate } from '../../web/widgets/battery/format.js';
-import { STYLES } from '../../web/widgets/battery/styles.js';
+import { STYLES, STYLE_NAMES } from '../../web/widgets/battery/styles.js';
 import { boxFor, textW } from '../../web/widgets/draw.js';
 
 const NOW = Date.parse('2026-12-02T12:00:00Z');
@@ -87,31 +88,42 @@ test('stateOf: an older page\'s {level, charging} only', () => {
 const pick = ({ kind, words, colour, time }) => ({ kind, words, colour, time });
 const all = (out) => [out.html, ...out.charts.map((c) => c(300, 120))].join('');
 
-test('the four styles at every size and state render clean, text at 2vmin or more, weights 300-600', () => {
-  for (const s of ['ring', 'cell', 'big', 'gauge']) for (const [gw, gh] of SIZES) for (const [k, b] of Object.entries(BATS)) {
+test('STYLE_NAMES matches the manifest options, in order; default ring', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../web/widgets/battery/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(STYLE_NAMES, manifest.settings.style.options.map(([v]) => v));
+  assert.deepEqual(manifest.settings.style.options, [['ring', 'Ring'], ['cell', 'Cell'], ['big', 'Big'], ['gauge', 'Gauge'], ['history', 'History'], ['details', 'Details'], ['segments', 'Segments'], ['strip', 'Strip']]);
+  assert.equal(manifest.settings.style.default, 'ring');
+  assert.equal(manifest.settings.style.preview, true);
+  assert.equal(manifest.description, 'Tablet battery level, charging and history, in 8 styles');
+});
+
+test('the 8 styles at every size and state render clean, text at 2vmin or more, weights 300-600', () => {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) for (const [k, b] of Object.entries(BATS)) {
     const out = STYLES[s](b, boxFor(gw, gh), VIEW), html = all(out), where = `${s} ${gw}x${gh} ${k}`;
     assert.deepEqual(out.charts, [], where);
     assert.doesNotMatch(html, /NaN|undefined|null|Infinity/, where);
     for (const [, v] of html.matchAll(/font-size:([\d.]+)vmin/g)) assert.ok(+v >= 2, `${where}: ${v}vmin`);
     assert.doesNotMatch(html, /font-size:[\d.]+em/, `${where}: em sizes need a max(2vmin, …)`);
     for (const [, v] of html.matchAll(/font-weight:(\d+)/g)) assert.ok(+v >= 300 && +v <= 600, `${where}: weight ${v}`);
-    assert.match(html, new RegExp(`>${stateOf(b, NOW).level}<`), `${where}: the %`);
+    assert.match(html, new RegExp(`>${stateOf(b, NOW).level}%?<`), `${where}: the %`); // Details: "62%" in one node
   }
 });
 
 test('no line of text is wider than the cell', () => {
-  for (const s of ['ring', 'cell', 'big', 'gauge']) for (const [gw, gh] of SIZES) for (const [k, b] of Object.entries(BATS)) {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) for (const [k, b] of Object.entries(BATS)) {
     const box = boxFor(gw, gh), W = box.w / box.u, html = STYLES[s](b, box, VIEW).html;
     for (const [, size, text] of html.matchAll(/font-size:([\d.]+)vmin[^>]*>([^<]+)</g)) assert.ok(textW(text, +size) <= W, `${s} ${gw}x${gh} ${k}: "${text}" at ${size}`);
   }
 });
 
 test('the state words show from 2 high, and the bolt only while charging', () => {
-  for (const s of ['ring', 'cell', 'big', 'gauge']) {
+  for (const s of STYLE_NAMES.filter((x) => x !== 'details')) {
     assert.match(STYLES[s](BATS.held, boxFor(4, 4), VIEW).html, /Plugged in · Held/, s);
     assert.match(STYLES[s](BATS.low, boxFor(8, 4), VIEW).html, /On battery · Low[\s\S]*2 h 00 left/, s);
     assert.match(STYLES[s](BATS.full, boxFor(3, 2), VIEW).html, /Full/, s);
-    assert.doesNotMatch(STYLES[s](BATS.held, boxFor(4, 4), VIEW).html, /M13 2/, `${s}: no bolt while held`);
+  }
+  for (const s of STYLE_NAMES) assert.doesNotMatch(STYLES[s](BATS.held, boxFor(4, 4), VIEW).html, /M13 2/, `${s}: no bolt while held`);
+  for (const s of ['ring', 'cell', 'big', 'gauge', 'strip']) {
     assert.match(STYLES[s]({ ...BATS.charging, level: 52, history: ramp(40, 52, 60, 'usb') }, boxFor(4, 4), VIEW).html, /M13 2/, `${s}: bolt`);
   }
 });
@@ -124,8 +136,64 @@ test('one cell high: rings and dials are a small mark with the % beside it', () 
 });
 
 test('low and critical colour the %, the ring and the dial', () => {
-  for (const s of ['ring', 'cell', 'big', 'gauge']) {
+  for (const s of STYLE_NAMES) {
     assert.match(STYLES[s](BATS.low, boxFor(4, 4), VIEW).html, /#ff9f0a/, s);
     assert.match(STYLES[s](BATS.critical, boxFor(4, 4), VIEW).html, /#ff453a/, s);
   }
+});
+
+// The stroke path of the History chart (the area and the bolt also hold an M).
+const line24 = (html) => (html.match(/<path d="([^"]+)" fill="none" stroke="#/) || [])[1];
+
+test('History: the line breaks at a gap over 15 minutes, not at 15', () => {
+  const gapped = [...ramp(90, 80, 120, null).map((p) => ({ ...p, t: p.t - 5 * 60 * MIN })), ...ramp(60, 55, 60, null)];
+  assert.equal(line24(STYLES.history({ ...BATS.low, history: gapped }, boxFor(4, 4), VIEW).html).match(/M/g).length, 2);
+  const steady = hist(Array.from({ length: 9 }, (_, i) => 60 - i), null, 15);
+  assert.equal(line24(STYLES.history({ ...BATS.low, history: steady }, boxFor(4, 4), VIEW).html).match(/M/g).length, 1);
+});
+
+test('History: green bands only where the level rose while plugged', () => {
+  assert.match(STYLES.history(BATS.charging, boxFor(4, 4), VIEW).html, /<rect /);
+  assert.doesNotMatch(STYLES.history(BATS.held, boxFor(4, 4), VIEW).html, /<rect /, 'held flat: no band');
+  assert.match(STYLES.history(BATS.low, boxFor(4, 3), VIEW).html, /24 h ago[\s\S]*Now/);
+});
+
+test('History is Big under 1 h of history, one cell high, or without room', () => {
+  for (const [b, box] of [[{ ...BATS.low, history: ramp(27, 18, 55, null) }, boxFor(4, 4)], [BATS.old, boxFor(4, 4)], [BATS.low, boxFor(6, 1)], [BATS.unknown, boxFor(8, 4)]]) {
+    assert.deepEqual(STYLES.history(b, box, VIEW), STYLES.big(b, box, VIEW));
+  }
+  assert.notDeepEqual(STYLES.history(BATS.low, boxFor(4, 2), VIEW), STYLES.big(BATS.low, boxFor(4, 2), VIEW));
+});
+
+const rowsOf = (html) => [...html.matchAll(/>([^<]+)<\/span><span style="font-size:([\d.]+)vmin[^"]*?(?:;color:(#\w+))?">([^<]+)</g)].map(([, k, size, col, v]) => [k, v, col || '', +size]);
+
+test('Details: the rows, health in orange when not good, a dash for missing values', () => {
+  const got = (b) => rowsOf(STYLES.details(b, boxFor(4, 4), VIEW).html).map(([k, v, col]) => [k, v, col]);
+  assert.deepEqual(got(BATS.critical), [['Level', '7%', RED], ['Power', 'Battery', ''], ['Status', 'Discharging', ''], ['Time left', '1 h 10', ''], ['Temperature', '27.4 °C', ''], ['Health', 'Overheat', ORANGE]]);
+  assert.deepEqual(got(BATS.held).slice(1, 4), [['Power', 'Plugged in', ''], ['Status', 'Held', ''], ['Time left', '—', '']]);
+  assert.deepEqual(got({ ...BATS.charging, level: 52, history: ramp(40, 52, 60, 'usb') })[3], ['Full in', '4 h 00', '']);
+  assert.deepEqual(got(BATS.old).slice(1), [['Power', 'Plugged in', ''], ['Status', 'Charging', ''], ['Full in', '—', ''], ['Temperature', '—', ''], ['Health', '—', '']]);
+  assert.deepEqual(got(BATS.unknown).slice(4), [['Temperature', '—', ''], ['Health', 'Unknown', ORANGE]]);
+});
+
+test('Details: as many rows as fit, the value always fits its column', () => {
+  assert.equal(rowsOf(STYLES.details(BATS.full, boxFor(4, 1), VIEW).html).length, 1);
+  assert.equal(rowsOf(STYLES.details(BATS.full, boxFor(4, 2), VIEW).html).length, 3);
+  assert.equal(rowsOf(STYLES.details(BATS.full, boxFor(6, 2), VIEW).html).length, 6, 'two columns when wide');
+  for (const [gw, gh] of SIZES) for (const b of Object.values(BATS)) {
+    const box = boxFor(gw, gh), W = box.w / box.u, html = STYLES.details(b, box, VIEW).html, cols = +html.match(/repeat\((\d)/)[1];
+    for (const [, v, , size] of rowsOf(html)) assert.ok(textW(v, size) <= (W - (cols - 1) * 3) / cols - 4, `${gw}x${gh}: ${v}`);
+  }
+});
+
+test('Segments: lit to the level, the last one paler only while charging', () => {
+  const lit = (html) => (html.match(/<i [^>]*#30d158/g) || []).length;
+  assert.equal(lit(STYLES.segments(BATS.held, boxFor(4, 4), VIEW).html), 6);
+  assert.doesNotMatch(STYLES.segments(BATS.held, boxFor(4, 4), VIEW).html, /opacity:\.55/);
+  assert.match(STYLES.segments({ ...BATS.charging, level: 52, history: ramp(40, 52, 60, 'usb') }, boxFor(4, 4), VIEW).html, /opacity:\.55/);
+});
+
+test('Strip: the temperature when wide', () => {
+  assert.match(STYLES.strip(BATS.full, boxFor(9, 1), VIEW).html, /32 °C/);
+  assert.doesNotMatch(STYLES.strip(BATS.full, boxFor(2, 1), VIEW).html, /°C/);
 });
