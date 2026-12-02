@@ -31,8 +31,8 @@ tests/web/`).
   bolt, no time). No change yet and plugged < 30 min, or no history → Android's status as is. Full = status full or
   level 100 while plugged.
 - Estimate: on battery, last 60 min of history with no plugged change, span ≥ 20 min, level moved ≥ 2 points →
-  minutes to 0 %. "Full in" only from the current climb (rises ≤ 15 min apart back from the latest, no fall), its rises
-  spanning ≥ 10 min and ≥ 2 points; else no text.
+  minutes to 0 %. "Full in" only from the current climb (rises ≤ 15 min apart back from the latest, no fall, from the
+  point the first rose from), spanning ≥ 10 min and ≥ 2 points; else no text.
 - Colours: battery green `#30d158`, ≤ 20 % orange `#ff9f0a`, ≤ 10 % red `#ff453a`; plugged/charging/full/held green;
   health not good in orange.
 - Text ≥ 2vmin, weights 300–600; one cell high: rings/dials become a small mark with the % beside it.

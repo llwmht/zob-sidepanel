@@ -33,15 +33,19 @@ export const estimate = (history, now) => { const t = trend(history, now); retur
 // 48 → "48 min", 95 → "1 h 35".
 const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
 
-// The points where the level went up in the climb going on now: back from the latest level change while each change
-// is a rise at most 15 min before the next one (a fall, a stall or a gap ends it); [] when the latest change is no rise.
+// The climb going on now: the points where the level went up, back from the latest level change while each change is
+// a rise at most 15 min before the next one (a fall, a stall or a gap ends it), after the point it rose from when that
+// is at most 15 min before too; [] when the latest change is no rise.
 function climb(run) {
   const ups = [];
+  let foot = null;
   for (let i = run.length - 1; i > 0; i--) {
     if (run[i].level === run[i - 1].level) continue;
     if (run[i].level < run[i - 1].level || (ups.length && ups[0].t - run[i].t > 15 * MIN)) break;
     ups.unshift(run[i]);
+    foot = run[i - 1];
   }
+  if (foot && ups[0].t - foot.t <= 15 * MIN) ups.unshift(foot);
   return ups;
 }
 
@@ -50,7 +54,7 @@ function climb(run) {
  * estimate) and the level (0-100). The owner's charge limiter keeps Android saying "charging" while it holds the level
  * at 55-60 %, so plugged and not full is charging only while the level rises: the latest level change since the plug
  * was a rise ≤ 15 min ago. Any other change, or none in ≥ 30 min plugged → held. No change yet, plugged < 30 min or
- * no history → Android's status. "Full in" only from the current climb (≥ 10 min, ≥ 2 points between its rises).
+ * no history → Android's status. "Full in" only from the current climb (≥ 10 min and ≥ 2 points).
  */
 export function stateOf(b, now) {
   b = b || {};

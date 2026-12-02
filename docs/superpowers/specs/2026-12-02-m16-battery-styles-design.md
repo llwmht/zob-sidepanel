@@ -115,9 +115,9 @@ slowly with the charger off. Android keeps reporting `Charging` throughout. The 
 - Charging: the latest level change was a rise, ≤ 15 min ago.
 - Held: any other latest change (a fall, or a rise over 15 min ago), or no change in ≥ 30 min plugged.
 - No change yet and plugged < 30 min, or no history: Android's status as is.
-- "Full in": only from the current climb (the rises back from the latest one, each ≤ 15 min after the one before; a
-  fall, a stall or a gap ends it), when its rises span ≥ 10 min and ≥ 2 points; otherwise no time. On the limiter's
-  short climb it may not appear.
+- "Full in": only from the current climb (the rises back from the latest one, each ≤ 15 min after the one before, a
+  fall, a stall or a gap ending it, and the point the first one rose from when that is ≤ 15 min before too), when it
+  spans ≥ 10 min and ≥ 2 points; otherwise no time. On the limiter's short climb it may appear only near the top.
 - Full is unchanged: status full, or level 100 while plugged.
 
 This is decided in the web layer (`stateOf(b, now)`), so the app keeps sending Android's raw `status`.
