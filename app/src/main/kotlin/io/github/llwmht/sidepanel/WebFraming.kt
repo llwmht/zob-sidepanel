@@ -15,10 +15,15 @@ internal fun framingOf(headers: Map<String, List<String>>): String {
             .firstOrNull { it[0].equals("frame-ancestors", true) }?.drop(1)
     }
     if (ancestors.isNotEmpty()) {
-        return if (ancestors.all { src -> src.any { it == "*" || it.equals(PANEL_ORIGIN, true) } }) "allowed" else "refused"
+        return if (ancestors.all { src -> src.any { it.lowercase() in PANEL_SOURCES } }) "allowed" else "refused"
     }
-    return if (values("X-Frame-Options").isNotEmpty()) "refused" else "allowed"
+    // Chromium ignores values it does not know (ALLOWALL, ALLOW-FROM, empty).
+    val xfo = values("X-Frame-Options").flatMap { it.split(',') }.map { it.trim().lowercase() }
+    return if (xfo.any { it == "deny" || it == "sameorigin" }) "refused" else "allowed"
 }
+
+/** The `frame-ancestors` sources that match the panel's origin. */
+private val PANEL_SOURCES = setOf("*", PANEL_ORIGIN, "http:", "http://*", "http://127.0.0.1:*")
 
 data class HeadReply(val status: Int, val headers: Map<String, List<String>>)
 
@@ -61,7 +66,9 @@ class WebFraming(private val fetch: (url: String, timeoutMs: Int) -> HeadReply, 
     }
 }
 
-private val fetchPool = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+// At most 4 checks at once; one more is rejected at submit, which WebFraming.check turns into "unknown".
+private val fetchPool = java.util.concurrent.ThreadPoolExecutor(0, 4, 30, java.util.concurrent.TimeUnit.SECONDS,
+    java.util.concurrent.SynchronousQueue()) { r -> Thread(r).apply { isDaemon = true } }
 
 /** The production fetch: one cookie-less GET, status and headers only, answered or failed within [timeoutMs] in all (timeouts alone are per phase). */
 fun headFetch(url: String, timeoutMs: Int): HeadReply {

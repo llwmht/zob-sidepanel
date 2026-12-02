@@ -1,6 +1,7 @@
 package io.github.llwmht.sidepanel
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WebFramingTest {
@@ -21,6 +22,34 @@ class WebFramingTest {
         assertEquals("allowed", framingOf(h("Content-Security-Policy" to "frame-ancestors *")))
         assertEquals("allowed", framingOf(h("Content-Security-Policy" to "FRAME-ANCESTORS http://127.0.0.1:8770")))
         assertEquals("allowed", framingOf(h("X-Frame-Options" to "DENY", "Content-Security-Policy" to "frame-ancestors *")))
+    }
+
+    @Test fun unknownXFrameOptionsIgnored() {
+        assertEquals("allowed", framingOf(h("X-Frame-Options" to "ALLOWALL")))
+        assertEquals("allowed", framingOf(h("X-Frame-Options" to "ALLOW-FROM https://x")))
+        assertEquals("allowed", framingOf(h("X-Frame-Options" to "")))
+        assertEquals("refused", framingOf(h("X-Frame-Options" to "DENY, SAMEORIGIN")))
+        assertEquals("refused", framingOf(h("X-Frame-Options" to "ALLOWALL, sameorigin")))
+    }
+
+    @Test fun frameAncestorsHttpWildcardsAllowed() {
+        for (v in listOf("http:", "http://*", "http://127.0.0.1:*", "HTTP://127.0.0.1:*")) {
+            assertEquals(v, "allowed", framingOf(h("Content-Security-Policy" to "frame-ancestors $v")))
+        }
+        assertEquals("refused", framingOf(h("Content-Security-Policy" to "frame-ancestors https:")))
+    }
+
+    @Test fun headFetchHardDeadline() {
+        java.net.ServerSocket(0).use { server ->
+            val accepted = ArrayList<java.net.Socket>()
+            Thread { try { while (true) accepted += server.accept() } catch (e: Exception) { } }.apply { isDaemon = true }.start()
+            val start = System.nanoTime()
+            val failed = try { headFetch("http://127.0.0.1:${server.localPort}/", 300); false } catch (e: Exception) { true }
+            val ms = (System.nanoTime() - start) / 1_000_000
+            assertTrue("headFetch answered from a silent server", failed)
+            assertTrue("took $ms ms", ms < 1500)
+            accepted.forEach { it.close() }
+        }
     }
 
     @Test fun severalCspHeadersAnyExcludingRefuses() {
