@@ -2,8 +2,8 @@
 // older page's {level, charging}), the body box {w, h, u} (px, u = 1vmin) and the view {now, idPrefix}, and returns
 // {html, charts} as the other styled widgets. Words, colour and time come from stateOf. Text is sized with textW so
 // nothing clips from 2×1 to 12×8; one cell high, rings and dials become a small mark with the % beside it.
-import { cells, textW } from '../draw.js';
-import { stateOf, pointsOf, GREEN, ORANGE } from './format.js';
+import { cells, textW, esc } from '../draw.js';
+import { stateOf, pointsOf, SRC, GREEN, ORANGE } from './format.js';
 
 const MIN = 60000, DAY = 24 * 60 * MIN;
 const L2 = 'var(--label-2)', TRACK = 'rgba(255,255,255,.14)';
@@ -101,16 +101,15 @@ function historySvg(c, pts, now, ch) {
     const seg = run.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${y(p.level)}`).join('');
     d += seg;
     area += `${seg}L${x(run[run.length - 1].t)} 40L${x(run[0].t)} 40Z`;
+    // One band per plugged stretch whose level rose, from its first rise to its last (flat steps inside don't split it).
     let s = null, e = null;
     run.forEach((p, i) => {
-      const up = i > 0 && p.plugged && p.level > run[i - 1].level;
-      if (up) { if (s === null) s = run[i - 1].t; e = p.t; }
-      if ((!up || i === run.length - 1) && s !== null) { bands += `<rect x="${x(s)}" y="0" width="${(x(e) - x(s)).toFixed(2)}" height="40" fill="${GREEN}" opacity=".12"/>`; s = null; }
+      if (i && p.plugged && run[i - 1].plugged && p.level > run[i - 1].level) { if (s === null) s = run[i - 1].t; e = p.t; }
+      if ((!p.plugged || i === run.length - 1) && s !== null) { bands += `<rect x="${x(s)}" y="0" width="${(x(e) - x(s)).toFixed(2)}" height="40" fill="${GREEN}" opacity=".12"/>`; s = null; }
     });
   }
   return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="flex:none;width:100%;height:${vm(ch)};display:block;overflow:visible">${bands}<line x1="0" x2="100" y1="${y(20)}" y2="${y(20)}" stroke="rgba(255,255,255,.12)" stroke-dasharray="1 1.5" vector-effect="non-scaling-stroke"/><path d="${area}" fill="${c.st.colour}" opacity=".18"/><path d="${d}" fill="none" stroke="${c.st.colour}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
-const SRC = { ac: 'Plugged in', usb: 'USB', wireless: 'Wireless' };
 const STATUS = { full: 'Full', charging: 'Charging', held: 'Held', plugged: 'Not charging', battery: 'Discharging' };
 
 export const STYLES = {
@@ -177,11 +176,11 @@ export const STYLES = {
     const c = setup(b, box, view), { W, H } = c, k = c.st.kind;
     b = b || {};
     const health = typeof b.health === 'string' && b.health ? b.health.replace(/\b\w/g, (x) => x.toUpperCase()) : '—';
-    const rows = [['Level', `${c.st.level}%`, c.st.colour], ['Power', SRC[b.plugged] || (k === 'battery' ? 'Battery' : 'Plugged in')], ['Status', STATUS[k]],
+    const rows = [['Level', `${c.st.level}%`, c.st.colour], ['Power', Object.hasOwn(SRC, b.plugged) ? SRC[b.plugged] : k === 'battery' ? 'Battery' : 'Plugged in'], ['Status', STATUS[k]],
       [k === 'charging' ? 'Full in' : 'Time left', c.time[1] || '—'], ['Temperature', Number.isFinite(b.temperature) ? `${b.temperature.toFixed(1)} °C` : '—'],
       ['Health', health, health === '—' || health === 'Good' ? '' : ORANGE]];
     const per = Math.max(1, Math.floor((H + 0.6) / 4.4)), cols = W > 52 && rows.length > per ? 2 : 1, shown = rows.slice(0, per * cols);
-    return out(`<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(${Math.min(per, Math.ceil(shown.length / cols))},4.4vmin);column-gap:3vmin;align-content:center;min-height:0">${shown.map(([key, v, col]) => `<div class="mk-row" style="gap:1vmin;border-bottom:1px solid rgba(255,255,255,.07)"><span class="mk-ell mk-fill" style="${fs(2.2)}${MUTED}">${key}</span>${span(v, 2.4, BOLD + (col ? `;color:${col}` : ''))}</div>`).join('')}</div>`);
+    return out(`<div style="flex:1;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(${Math.min(per, Math.ceil(shown.length / cols))},4.4vmin);column-gap:3vmin;align-content:center;min-height:0">${shown.map(([key, v, col]) => `<div class="mk-row" style="gap:1vmin;border-bottom:1px solid rgba(255,255,255,.07)"><span class="mk-ell mk-fill" style="${fs(2.2)}${MUTED}">${key}</span>${span(esc(v), 2.4, BOLD + (col ? `;color:${col}` : ''))}</div>`).join('')}</div>`);
   },
 
   // Ten bars lighting up to the level (the last one paler while charging), the % and state beside or under.

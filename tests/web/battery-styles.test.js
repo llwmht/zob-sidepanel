@@ -6,7 +6,7 @@ import { STYLES, STYLE_NAMES } from '../../web/widgets/battery/styles.js';
 import { boxFor, textW } from '../../web/widgets/draw.js';
 
 const NOW = Date.parse('2026-12-02T12:00:00Z');
-const MIN = 60000;
+const MIN = 60000, DAY = 24 * 60 * MIN;
 const GREEN = '#30d158', ORANGE = '#ff9f0a', RED = '#ff453a';
 // One point every `step` minutes, the last one at NOW, oldest first.
 const hist = (levels, plugged = null, step = 5) => levels.map((level, i) => ({ t: NOW - (levels.length - 1 - i) * step * MIN, level, plugged }));
@@ -155,6 +155,13 @@ test('History: the line breaks at a gap over 15 minutes, not at 15', () => {
 test('History: green bands only where the level rose while plugged', () => {
   assert.match(STYLES.history(BATS.charging, boxFor(4, 4), VIEW).html, /<rect /);
   assert.doesNotMatch(STYLES.history(BATS.held, boxFor(4, 4), VIEW).html, /<rect /, 'held flat: no band');
+  // A slow charge, +1 % every 10 min over 2 h with a flat 5-min point between each rise: one band, not 12.
+  const slow = hist(Array.from({ length: 25 }, (_, i) => 50 + Math.floor(i / 2)), 'ac');
+  assert.equal(STYLES.history({ ...BATS.charging, level: 62, history: slow }, boxFor(4, 4), VIEW).html.match(/<rect /g).length, 1);
+  // On battery, then plugged and rising: the band starts at the first rise, ends at the last.
+  const [b] = STYLES.history({ ...BATS.charging, level: 54, history: [...hist([60, 58, 56, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54], null).map((p) => ({ ...p, t: p.t - 30 * MIN })), ...hist([54, 54, 56, 57, 57], 'ac').map((p) => ({ ...p, t: p.t - 10 * MIN })), { t: NOW, level: 57, plugged: 'ac' }] }, boxFor(4, 4), VIEW).html.match(/<rect [^>]+>/g);
+  const x = (ago) => ((DAY - ago * MIN) / DAY * 100).toFixed(2);
+  assert.match(b, new RegExp(`x="${x(25)}" y="0" width="${(x(15) - x(25)).toFixed(2)}"`), 'from 25 to 15 min ago');
   assert.match(STYLES.history(BATS.low, boxFor(4, 3), VIEW).html, /24 h ago[\s\S]*Now/);
 });
 
@@ -174,6 +181,8 @@ test('Details: the rows, health in orange when not good, a dash for missing valu
   assert.deepEqual(got({ ...BATS.charging, level: 52, history: ramp(40, 52, 60, 'usb') })[3], ['Full in', '4 h 00', '']);
   assert.deepEqual(got(BATS.old).slice(1), [['Power', 'Plugged in', ''], ['Status', 'Charging', ''], ['Full in', '—', ''], ['Temperature', '—', ''], ['Health', '—', '']]);
   assert.deepEqual(got(BATS.unknown).slice(4), [['Temperature', '—', ''], ['Health', 'Unknown', ORANGE]]);
+  assert.deepEqual(got({ ...BATS.low, plugged: 'toString', health: '<b>' }).slice(1, 2), [['Power', 'Battery', '']], 'no inherited key as a source');
+  assert.match(STYLES.details({ ...BATS.low, health: '<b>' }, boxFor(4, 4), VIEW).html, /&lt;B&gt;/, 'escaped');
 });
 
 test('Details: as many rows as fit, the value always fits its column', () => {
