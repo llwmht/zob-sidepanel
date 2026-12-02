@@ -2,10 +2,13 @@
 // Without WebGL (or with look.solid) the host gets the class `solid` and the wallpaper as a CSS background.
 // Used by the panel and, later, by the editor's stage.
 import { Glass } from './glass.js';
-import { makeWallpaper } from './wallpapers.js';
+import { makeWallpaper, ANIMATED } from './wallpapers.js';
 import { autoDim, percentile, relativeLuminance } from './look.js';
 
 const LUM_SCALE = 1 / 8;
+// Animated wallpapers: soft, so drawn 480 px wide and stretched; 5 frames a second, enough for their slow motion
+// (measured on the tablet: about 25 % CPU at 5, 33 % at 10, near 0 for a still one); auto dim every 5 s.
+const ANIM_W = 480, ANIM_FPS = 5, ANIM_MEASURE = 5 * ANIM_FPS;
 
 export function createGlassLayer(host, opts) {
   const doc = host.ownerDocument;
@@ -19,6 +22,7 @@ export function createGlassLayer(host, opts) {
   let cells = [];
   let wallKey = '';
   let destroyed = false;
+  let anim = 0;         // the animated wallpaper's timer
 
   const canvas = doc.createElement('canvas');
   canvas.className = 'glass';
@@ -88,10 +92,13 @@ export function createGlassLayer(host, opts) {
     wallKey = JSON.stringify(wp);
     const key = wallKey;
     // Drawn at the host's device resolution.
-    const generate = (name, seed) => {
-      const dpr = win.devicePixelRatio || 1;
-      return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed, doc);
+    const moving = wp.kind === 'generated' && ANIMATED.includes(wp.name) && !win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const size = () => {
+      const dpr = win.devicePixelRatio || 1, W = (host.clientWidth || 960) * dpr, H = (host.clientHeight || 600) * dpr;
+      return moving ? [ANIM_W, Math.round(ANIM_W * H / W)] : [Math.round(W), Math.round(H)];
     };
+    const generate = (name, seed, t = 0) => makeWallpaper(name, ...size(), seed, doc, t);
+    clearInterval(anim);
     // An image without a stored file falls back to the last generated wallpaper (name and seed are kept).
     const pending = wp.kind === 'image'
       ? loadImage().then((img) => img || generate(wp.name, wp.seed))
@@ -102,7 +109,21 @@ export function createGlassLayer(host, opts) {
       upload();
       applyMode();
       redraw(cells);
+      if (moving) animate(wp.name, wp.seed, generate);
     }).catch(() => { /* no wallpaper: the panes stay on black */ });
+  }
+
+  // Redraws the wallpaper with the time, the glass over it; idle while hidden (another app, night) or solid.
+  function animate(name, seed, generate) {
+    const t0 = Date.now();
+    let n = 0;
+    anim = setInterval(() => {
+      if (destroyed || doc.hidden || host.style.visibility === 'hidden' || isSolid()) return;
+      wall = generate(name, seed, (Date.now() - t0) / 1000);
+      glass.setWallpaper(wall);
+      if (++n % ANIM_MEASURE === 0) measure();
+      redraw(cells);
+    }, 1000 / ANIM_FPS);
   }
 
   function redraw(cellEls) {
@@ -153,6 +174,7 @@ export function createGlassLayer(host, opts) {
     reload: loadWallpaper,
     destroy() {
       destroyed = true;
+      clearInterval(anim);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       // Browsers cap live contexts; give this one back now instead of at garbage collection.

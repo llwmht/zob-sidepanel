@@ -24,11 +24,12 @@ function fakeGl(gl) {
 // The canvases record their listeners (`canvas.on`) and WebGL use (`gl.made`, `gl.lost`).
 function fakeHost(webgl) {
   const gl = { made: 0, lost: 0 };
+  const made = []; // every canvas created, to see the wallpapers drawn
   const doc = {
     defaultView: { devicePixelRatio: 1 },
     createElement: () => {
       const on = {};
-      return {
+      const el = {
         style: {},
         on,
         ownerDocument: doc,
@@ -37,11 +38,14 @@ function fakeHost(webgl) {
         addEventListener(type, fn) { on[type] = fn; },
         removeEventListener(type) { delete on[type]; },
       };
+      made.push(el);
+      return el;
     },
   };
   const classes = new Set();
   return {
     gl,
+    made,
     ownerDocument: doc,
     style: {},
     clientWidth: 960,
@@ -108,4 +112,21 @@ test('Reduce Transparency builds no WebGL context until it is turned off', async
   layer.setLook(Object.assign({}, DEFAULT_LOOK, { solid: false }));
   assert.equal(host.gl.made, 1);
   assert.equal(host.classList.contains('solid'), false);
+});
+
+test('an animated wallpaper is drawn again, small, until the layer is destroyed; a still one once', async () => {
+  const wide = (host) => host.made.filter((c) => c.width === 480).length;
+  const host = fakeHost(true);
+  const look = Object.assign({}, DEFAULT_LOOK, { wallpaper: { kind: 'generated', name: 'aurora', seed: 7 } });
+  const layer = createGlassLayer(host, { look, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 300));
+  const drawn = wide(host);
+  assert.ok(drawn >= 3, `${drawn} frames in 300 ms`);
+  layer.destroy();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(wide(host), drawn, 'no frame after destroy');
+  const still = fakeHost(true);
+  createGlassLayer(still, { look: DEFAULT_LOOK, loadImage: async () => null }).destroy();
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(wide(still), 0);
 });
