@@ -87,6 +87,11 @@ test('Queue lists the next tracks, Recent the last ones with when and a tap to p
   assert.ok(r.includes(R[0].title) && r.includes('3 min ago'));
   assert.ok(r.includes(`data-sp="recent:${R[0].uri}"`));
   assert.ok(!STYLES.recent(S, boxFor(4, 6), VIEWS.local).html.includes('data-sp="recent:'));
+  // A queued track skips to it: the first is one track forward, the second two.
+  assert.ok(q.includes('data-sp="skip:1"') && q.includes('data-sp="skip:2"'));
+  assert.ok(STYLES.queue(S, boxFor(6, 2), VIEW).html.includes('data-sp="skip:1"'));
+  assert.ok(STYLES.upNext(S, boxFor(6, 4), VIEW).html.includes('data-sp="skip:1"'));
+  assert.ok(STYLES.mosaic(S, boxFor(6, 4), VIEW).html.includes('data-sp="skip:1"'));
   // Recent still lists when nothing plays.
   assert.ok(STYLES.recent({ ...S, track: null }, boxFor(4, 6), VIEW).html.includes(R[0].title));
 });

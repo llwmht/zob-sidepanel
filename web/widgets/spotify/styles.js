@@ -88,7 +88,7 @@ function btn(icon, action, v, o = {}) {
 // Previous or next, dimmed and dead when the state says the player cannot (only PC players send canPrevious / canNext).
 const nav = (s, action, v) => btn(action, action, v, { disabled: s[action === 'next' ? 'canNext' : 'canPrevious'] === false });
 const playBtn = (s, v) => btn(s.playing ? 'pause' : 'play', s.playing ? 'pause' : 'play', v, { primary: true });
-// A tappable block (a Recent track) when there is an action, else a plain one.
+// A tappable block (a Recent or queued track, a device) when there is an action, else a plain one.
 const tap = (action, inner, style) => (action
   ? `<button type="button" data-sp="${esc(action)}" style="${RESET};${style}">${inner}</button>`
   : `<div style="${style}">${inner}</div>`);
@@ -236,29 +236,29 @@ export const STYLES = {
     return out(`<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-bottom:1vmin">${rec(S)}</div><div class="mk-row" style="gap:1.4vmin;min-width:0">${titles(s, view, 2.6, { more: ';flex:1' })}${playBtn(s, 3)}</div>${withBar ? progress(s, view, { more: ';margin-top:1vmin' }) : ''}`);
   },
 
-  // What plays, then what comes next as many as fit. Strip: Now, Next, Then. Rows are not tappable (Spotify
-  // cannot jump into the queue without dropping it).
+  // What plays, then what comes next as many as fit. Strip: Now, Next, Then. A tap on a queued track skips to it
+  // (skip:N, N tracks forward), which keeps the queue.
   queue(s, box, view) {
     const c = setup(box), { gw, gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     const q = view.queue, list = Array.isArray(q) ? q : [];
     const note = q === 'reconnect' ? HINT : Array.isArray(q) && !q.length ? 'Queue is empty' : '';
-    const item = (t, cv, d) => `<div class="mk-row" style="gap:1.4vmin;min-width:0">${trackRow(t, cv, d && dur(t) ? formatMs(dur(t)) : '')}</div>`;
+    const item = (t, cv, d, i) => tap(i ? `skip:${i}` : '', trackRow(t, cv, d && dur(t) ? formatMs(dur(t)) : ''), 'display:flex;align-items:center;gap:1.4vmin;min-width:0;width:100%');
     if (gh === 1) {
       const next = W >= 50 && (list[0] || note);
-      const nx = !next ? '' : list[0] ? `<span class="mk-ell" style="flex:1;${fs(2.2)};font-weight:600"><span class="w-tertiary">Next </span>${esc(list[0].title || '')}</span>`
+      const nx = !next ? '' : list[0] ? tap('skip:1', `<span class="mk-ell" style="flex:1;${fs(2.2)};font-weight:600"><span class="w-tertiary">Next </span>${esc(list[0].title || '')}</span>`, 'flex:1;min-width:0;display:flex;align-items:center;height:100%')
         : `<span class="mk-ell w-muted" style="flex:1;${fs(2.2)};font-weight:500">${esc(note === HINT ? fitText(HINTS, W / 2 - 2, 2.2) : note)}</span>`;
       return out(`<div class="mk-row" style="flex:1;gap:1.4vmin;min-width:0">${art(s.track, Math.min(H, 4.4), 0.8, false)}${oneLine(s, view)}${nx}</div>`);
     }
     if (gh === 2) {
       const k = clamp(Math.floor(W / 28), note && W >= 30 ? 2 : 1, 4), cv = Math.min(H * 0.55, H - 3.4, (W - 2 * (k - 1)) / k * 0.35);
       const head = (i) => `<span style="${fs(2)};font-weight:600;line-height:1.2;color:${i ? 'var(--label-3)' : GREEN}">${i ? (i === 1 ? 'Next' : 'Then') : 'Now'}</span>`;
-      const cols = [s.track, ...list].slice(0, k).map((t, i) => `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.4vmin">${head(i)}${item(t, cv, gw >= 4)}</div>`);
+      const cols = [s.track, ...list].slice(0, k).map((t, i) => `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.4vmin">${head(i)}${item(t, cv, gw >= 4, i)}</div>`);
       if (note && cols.length < k) cols.push(`<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.4vmin">${head(1)}${listNote(note, 2)}</div>`);
       return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${cols.join('')}</div>`);
     }
     const k = Math.floor((H - 8.7 - 4.6) / 7.4), shown = list.slice(0, Math.max(0, k));
-    const rest = note ? listNote(note) : shown.length ? shown.map((t) => item(t, 4.6, gw >= 4)).join('') : '';
+    const rest = note ? listNote(note) : shown.length ? shown.map((t, i) => item(t, 4.6, gw >= 4, i + 1)).join('') : '';
     return out(`<div class="mk-row" style="gap:1.4vmin;min-width:0">${art(s.track, 8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s, view)}</div>${gw >= 3 ? playBtn(s, 3) : ''}</div>
       ${rest ? `<div class="w-muted" style="${fs(2.3)};font-weight:600;margin:1.4vmin 0 .4vmin;line-height:1.2">Next up</div><div style="flex:1;display:flex;flex-direction:column;justify-content:${note ? 'flex-start' : 'space-between'};min-height:0">${rest}</div>` : ''}`);
   },
@@ -408,14 +408,15 @@ export const STYLES = {
       <div class="mk-row" style="gap:1.4vmin;min-width:0;margin-top:1vmin">${who(footSize)}${time}</div>`);
   },
 
-  // The current cover large, the queue's and the recent covers as a grid beside it (a recent one plays on a tap);
+  // The current cover large, the queue's and the recent covers as a grid beside it (a queued one skips to it, a recent
+  // one plays on a tap);
   // the title and play or pause under it when tall.
   mosaic(s, box, view) {
     const c = setup(box), { gh, W, H } = c;
     if (!s || !s.connected || !s.track) return idle(c, s, view);
     if (gh === 1) return out(line1(c, s, view, 'play'));
     const g = 0.8, list = (x) => (Array.isArray(x) ? x : []);
-    const rest = [...list(view.queue).map((t) => [t, '']), ...list(view.recent).map((t) => [t, t.uri ? `recent:${t.uri}` : ''])];
+    const rest = [...list(view.queue).map((t, i) => [t, `skip:${i + 1}`]), ...list(view.recent).map((t) => [t, t.uri ? `recent:${t.uri}` : ''])];
     if (!rest.length) { // nothing queued or played: the current track, then the note once a list has answered
       if (view.queue == null && view.recent == null) return STYLES.now(s, box, view);
       return STYLES.queue(s, box, { ...view, queue: view.queue === 'reconnect' || view.recent === 'reconnect' ? 'reconnect' : [] });
@@ -475,8 +476,8 @@ export const STYLES = {
     if (!nx) return view.queue == null ? STYLES.now(s, box, view) : STYLES.queue(s, box, view); // loading, else the note
     if (gh === 1) return STYLES.queue(s, box, view);
     const left = formatMs(dur(s.track) - pos(s));
-    const card = (cv) => `<div class="mk-row" style="gap:1.4vmin;padding:1.2vmin;border-radius:2vmin;background:rgba(255,255,255,.08);min-width:0">${art(nx, cv, 0.8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <span class="mk-ell w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2">Up next · in ${left}</span><span class="mk-ell" style="${fs(2.3)};font-weight:600;line-height:1.2">${esc(nx.title || '')}</span>${cv >= 7 ? `<span class="mk-ell w-muted" style="${fs(2)};font-weight:500;line-height:1.2">${esc(nx.artists || '')}</span>` : ''}</div></div>`;
+    const card = (cv) => tap('skip:1', `${art(nx, cv, 0.8)}<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <span class="mk-ell w-tertiary" style="${fs(2)};font-weight:600;line-height:1.2">Up next · in ${left}</span><span class="mk-ell" style="${fs(2.3)};font-weight:600;line-height:1.2">${esc(nx.title || '')}</span>${cv >= 7 ? `<span class="mk-ell w-muted" style="${fs(2)};font-weight:500;line-height:1.2">${esc(nx.artists || '')}</span>` : ''}</div>`, 'display:flex;align-items:center;gap:1.4vmin;padding:1.2vmin;border-radius:2vmin;background:rgba(255,255,255,.08);min-width:0;width:100%;box-sizing:border-box');
     if (gh === 2) {
       const now = gw >= 5 ? `${art(s.track, Math.min(H * 0.85, W * 0.2))}<div style="flex:1;min-width:0;display:flex;flex-direction:column">${titles(s, view, 2.6)}${progress(s, view, { line: 0.5 })}</div>` : '';
       return out(`<div class="mk-row" style="flex:1;gap:2vmin;min-width:0">${now}<div style="flex:1;min-width:0">${card(Math.min(H * 0.5, W * (gw >= 5 ? 0.12 : 0.3)))}</div>${now ? playBtn(s, 3) : ''}</div>`);

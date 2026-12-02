@@ -175,6 +175,21 @@ export function mount(cell, ctx) {
     }
     await poll();
   };
+  // Spotify cannot jump into the queue: skip forward n tracks, one call at a time so none is lost, then reload it.
+  let skipping = false;
+  const skip = async (n) => {
+    if (skipping || !(n >= 1 && n <= 10)) return;
+    skipping = true;
+    try {
+      for (let i = 0; i < n; i++) await ctx.bridge.call('spotify.next');
+    } catch (e) {
+      if (!dead) flash(message(e));
+    } finally {
+      skipping = false;
+    }
+    await poll();
+    refreshLists();
+  };
   const like = async () => {
     const id = state.track && state.track.id, k = key;
     if (likeBusy || !id || typeof view.liked !== 'boolean') return;
@@ -213,7 +228,11 @@ export function mount(cell, ctx) {
       local({ progressMs: positionMs });
       act('spotify.seek', { positionMs });
     } else if (a.startsWith('device:')) act('spotify.transfer', { deviceId: a.slice(7), play: true }).then(refreshLists);
-    else if (a.startsWith('recent:')) act('spotify.playUri', { uri: a.slice(7) });
+    else if (a.startsWith('recent:')) {
+      const uri = a.slice(7), t = Array.isArray(view.recent) ? view.recent.find((x) => x.uri === uri) : null;
+      act('spotify.playUri', t && t.context ? { uri, context: t.context } : { uri }).then(refreshLists);
+    }
+    else if (a.startsWith('skip:')) skip(Number(a.slice(5)));
     // volume: pointer events below
   };
 
