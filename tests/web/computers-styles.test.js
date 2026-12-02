@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { words, shortWords, gridFor, oneLine, STYLES } from '../../web/widgets/computers/styles.js';
+import { readFile } from 'node:fs/promises';
+import { words, shortWords, gridFor, oneLine, STYLES, STYLE_NAMES } from '../../web/widgets/computers/styles.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
 const NOW = Date.parse('2026-12-02T12:00:00Z');
 const MIN = 60000;
 const VIEW = { now: NOW, idPrefix: 'c0-' };
-const NAMES = ['list', 'cards', 'tiles', 'status', 'dots'];
 const SIZES = [[2, 1], [3, 1], [6, 1], [9, 1], [2, 2], [3, 2], [6, 2], [3, 4], [4, 4], [8, 4], [12, 8], [2, 8]];
 
 const DESK = { id: 'desk', name: 'Desk PC', online: true, selected: true, cpu: 23, ram: 58, playing: { title: 'Midnight City', artist: 'M83' } };
@@ -64,8 +64,18 @@ test('oneLine: the name first, then the state (short when long does not fit), th
 
 const where = (s, gw, gh, k) => `${s} ${gw}x${gh} ${k}`;
 
-test('the 5 styles at every size and set render clean, every PC drawn or counted in "+N"', () => {
-  for (const s of NAMES) for (const [gw, gh] of SIZES) for (const [k, list] of Object.entries(SETS)) {
+test('STYLE_NAMES matches the manifest options, in order; default list', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../../web/widgets/computers/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(STYLE_NAMES, manifest.settings.style.options.map(([v]) => v));
+  assert.deepEqual(manifest.settings.style.options, [['list', 'List'], ['cards', 'Cards'], ['tiles', 'Tiles'], ['status', 'Status'], ['switcher', 'Switcher'], ['focus', 'Focus'], ['dots', 'Dots'], ['strip', 'Strip']]);
+  assert.equal(manifest.settings.style.default, 'list');
+  assert.equal(manifest.settings.style.preview, true);
+  assert.equal(manifest.description, 'Your paired PCs, which ones answer and what they do, in 8 styles');
+  assert.equal(manifest.name, 'Computers');
+});
+
+test('the 8 styles at every size and set render clean, every PC drawn or counted in "+N"', () => {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) for (const [k, list] of Object.entries(SETS)) {
     const out = STYLES[s](list, boxFor(gw, gh), VIEW), html = out.html, w = where(s, gw, gh, k);
     assert.deepEqual(out.charts, [], w);
     assert.doesNotMatch(html, /NaN|undefined|null|Infinity/, w);
@@ -77,12 +87,15 @@ test('the 5 styles at every size and set render clean, every PC drawn or counted
     for (const id of drawn) assert.ok(list.some((pc) => pc.id === id), `${w}: ${id}`);
     const plus = [...html.matchAll(/>\+(\d+)/g)];
     assert.ok(plus.length <= 1, `${w}: one "+N"`);
+    // Strip draws the selected PC alone; its "2 of 3 online" counts them all, or a "+N" when that does not fit.
+    const of = html.match(/ of (\d+) online/);
+    if (s === 'strip' && of) { assert.equal(plus.length, 0, w); assert.equal(+of[1], list.length, w); continue; }
     assert.equal(drawn.size + (plus.length ? +plus[0][1] : 0), list.length, `${w}: drawn ${[...drawn]} + ${plus.map((m) => m[1])}`);
   }
 });
 
 test('no load or music for an offline PC or an older app', () => {
-  for (const s of NAMES) for (const [gw, gh] of SIZES) {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
     const stale = STYLES[s]([STALE], boxFor(gw, gh), VIEW).html, old = STYLES[s](OLD, boxFor(gw, gh), VIEW).html;
     assert.doesNotMatch(stale, /CPU|RAM|99%|Stale song/, where(s, gw, gh, 'stale'));
     assert.doesNotMatch(old, /CPU|RAM|\d%</, where(s, gw, gh, 'old'));
@@ -114,7 +127,7 @@ test('one cell high, List shows the selected PC with "+N"', () => {
 test('names, ids, errors and music are escaped', () => {
   const pc = { id: 'a<"&b', name: 'Mine <"&>', online: false, selected: true, error: '<b>' };
   const song = { ...DESK, id: 'x', selected: false, playing: { title: '<t>', artist: '<a>' } };
-  for (const s of NAMES) for (const [gw, gh] of SIZES) {
+  for (const s of STYLE_NAMES) for (const [gw, gh] of SIZES) {
     const html = STYLES[s]([pc], boxFor(gw, gh), VIEW).html, w = where(s, gw, gh, 'escape');
     assert.match(html, /data-pc="a&lt;&quot;&amp;b"/, w);
     assert.match(html, /Mine &lt;&quot;&amp;&gt;/, w);
@@ -122,4 +135,32 @@ test('names, ids, errors and music are escaped', () => {
     assert.doesNotMatch(STYLES[s]([pc, song], boxFor(gw, gh), VIEW).html, /<t>|<a>/, w);
   }
   assert.match(STYLES.cards([song], boxFor(8, 4), VIEW).html, /&lt;t&gt;[\s\S]*&lt;a&gt;/);
+});
+
+test('Strip: the selected PC, its state in green, how many answer', () => {
+  const html = STYLES.strip([DESK, LAPTOP, STUDIO], boxFor(9, 1), VIEW).html;
+  assert.match(html, /Desk PC[\s\S]*color:#30d158[^>]*>Connected[\s\S]*2 of 3 online/);
+  assert.match(html, /Midnight City/, 'the music when very wide');
+  assert.match(STYLES.strip(EIGHT, boxFor(2, 1), VIEW).html, />\+7</, '"+N" when the count does not fit');
+});
+
+test('Switcher: the selected segment white with black text, the others collapse to a "+N" when narrow', () => {
+  const html = STYLES.switcher([DESK, LAPTOP, STUDIO], boxFor(6, 2), VIEW).html;
+  assert.match(html, /data-pc="desk"[^>]*background:rgba\(255,255,255,\.9\);color:#000/);
+  assert.doesNotMatch(html, /data-pc="laptop"[^>]*color:#000/);
+  assert.match(html, /Connected/);
+  const narrow = STYLES.switcher(EIGHT, boxFor(2, 1), VIEW).html;
+  assert.match(narrow, /data-pc="pc5"/);
+  assert.match(narrow, />\+\d+</);
+});
+
+test('Focus: the selected PC large, the others as chips or counted', () => {
+  const html = STYLES.focus([DESK, LAPTOP, STUDIO], boxFor(8, 4), VIEW).html;
+  assert.match(html, /Desk PC[\s\S]*color:#30d158[^>]*>Connected[\s\S]*CPU[\s\S]*RAM[\s\S]*Midnight City/);
+  assert.match(html, /data-pc="laptop"[\s\S]*data-pc="studio"/);
+  assert.match(STYLES.focus(EIGHT, boxFor(6, 1), VIEW).html, />\+7</, 'one cell high: one line with "+N"');
+  // Between one line and a chip line: the others still counted.
+  const mid = STYLES.focus([DESK, LAPTOP, STUDIO], { w: 60 * 8, h: 11 * 8, u: 8 }, VIEW).html;
+  assert.match(mid, />\+2</);
+  assert.doesNotMatch(STYLES.focus([LIVING], boxFor(4, 4), VIEW).html, /#30d158[^>]*>Pair again/, 'an error is not green');
 });

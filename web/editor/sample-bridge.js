@@ -171,8 +171,9 @@ const ANSWERS = {
   'spotify.liked': () => false,
   'pc.state': pcState,
   'pc.list': () => [
-    { id: 'desk', name: 'Desk PC', online: true, selected: true },
-    { id: 'laptop', name: 'Laptop', online: false, selected: false },
+    { id: 'desk', name: 'Desk PC', online: true, selected: true, cpu: 23, ram: 58, playing: { title: 'Phantom', artist: 'EsDeeKid' }, seenAt: Date.now() },
+    { id: 'laptop', name: 'Laptop', online: true, selected: false, seenAt: Date.now() },
+    { id: 'studio', name: 'Studio', online: false, selected: false, seenAt: Date.now() - 120 * MIN },
   ],
   'pc.cover': () => COVER,
   // Actions: a harmless success, nothing is sent anywhere.
