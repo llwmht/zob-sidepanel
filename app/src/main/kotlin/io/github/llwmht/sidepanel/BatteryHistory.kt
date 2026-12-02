@@ -1,9 +1,11 @@
 package io.github.llwmht.sidepanel
 
 import android.os.BatteryManager
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /**
  * The battery level over the last 24 h, kept as `battery-history.json` in app storage so a restart keeps it.
@@ -56,10 +58,11 @@ class BatteryHistory(private val dir: File, private val save: (Runnable) -> Unit
                 val target = File(dir, FILE)
                 if (!tmp.renameTo(target)) {
                     target.delete()
-                    tmp.renameTo(target)
+                    if (!tmp.renameTo(target)) throw IOException("rename to $FILE failed")
                 }
                 written = v
             } catch (e: Exception) {
+                Log.w(App.TAG, "battery history not saved", e)
             }
         }
     }
