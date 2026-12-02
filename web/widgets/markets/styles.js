@@ -157,6 +157,11 @@ export const STYLES = {
     // A dot and its gap take 1.6vmin; when they do not all fit the width, there are no dots.
     const dots = quotes.length * 1.6 * u <= w ? `<div class="mk-dots">${quotes.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</div>` : '';
     const size = Math.max(2, Math.min(h / u * 0.32, w / u * 0.16, 11));
+    // A banner (4 times as wide as high) lets the curve rise to 2/3 of the height, behind the figures: it fades out
+    // softly under them (a mask on the curve, so no edge shows) and keeps the full width.
+    const banner = w >= 4 * h, curveH = banner ? 66 : gh >= 4 ? 50 : 42;
+    const fade = 'radial-gradient(ellipse 32% 75% at 13% 12%,rgba(0,0,0,.18),rgba(0,0,0,.45) 55%,#000)';
+    const shade = banner ? `;-webkit-mask-image:${fade};mask-image:${fade}` : '';
     let html;
     if (gh === 1) {
       html = oneLine(q, gw, spot);
@@ -167,7 +172,7 @@ export const STYLES = {
       html = `<div class="${spot.trim()}" style="display:flex;flex-direction:column;flex:1;position:relative;z-index:1"><div class="mk-row"><span class="w-title">${sym(q)}</span>${gw >= 4 && q.name ? `<span class="w-tertiary mk-ell">${esc(q.name)}</span>` : ''}</div>
       <div class="w-big" style="font-size:${size}vmin;margin-top:auto">${price(q)}</div><div class="${x.cls}" style="font-weight:600;font-size:${Math.max(2.2, size * 0.3)}vmin">${gw >= 4 ? x.text : x.pct}</div>
       <div style="height:${gh >= 4 ? 45 : 30}%"></div></div>${dots}
-      ${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.35, base: base(q), width: 2.4, pad: 0, id }).svg, 'mk-bleed' + spot, `height:${gh >= 4 ? 50 : 42}%`)}`;
+      ${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.35, base: base(q), width: 2.4, pad: 0, id }).svg, 'mk-bleed' + spot, `height:${curveH}%${shade}`)}`;
     }
     return { html, charts: c.charts };
   },

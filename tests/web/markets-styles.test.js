@@ -299,3 +299,13 @@ test('compare: line-end labels stay inside the chart when every line ends at the
   assert.equal(ys.length, 5);
   for (const y of ys) assert.ok(y > 0 && y <= ch, `label at y=${y}, chart ${ch} high`);
 });
+
+test('spotlight: in a banner the curve runs the full width and rises higher, fading out under the figures', () => {
+  const html = (gw, gh) => STYLES.spotlight(QUOTES, boxFor(gw, gh), VIEW).html;
+  const curve = (gw, gh) => html(gw, gh).match(/mk-bleed[^"]*" style="height:(\d+)%/)[1];
+  assert.equal(curve(12, 3), '66');
+  assert.ok(html(12, 3).includes('mask-image'));
+  assert.equal(curve(12, 4), '50');
+  assert.equal(curve(4, 3), '42');
+  assert.ok(!html(12, 4).includes('mask-image'));
+});
