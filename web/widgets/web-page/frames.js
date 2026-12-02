@@ -1,8 +1,8 @@
 // The Web page frames, ported from protos/liquid-glass/web-page.html. Pure markup: each frame takes the options
 // {host, title, locked, loaded}, the body box {w, h, u} (px, u = 1vmin) and returns {html, glass}. The html holds one
 // empty element marked data-slot, where the widget puts its single iframe or a message (messageHtml), plus the chrome
-// (the Browser bar with its data-reload button, the Caption line). The widget redraws the frame and moves the iframe
-// back into the slot, so a resize never reloads the page.
+// (the Browser bar with its data-reload button, the Caption line). The widget redraws the frame and places its iframe
+// holder over the slot (the iframe never moves in the DOM), so a resize never reloads the page.
 // Bare covers the cell's padding (inset by minus --pane-pad), so the widget's body element must be position:relative.
 import { esc } from '../draw.js';
 
