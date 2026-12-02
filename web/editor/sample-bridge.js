@@ -179,6 +179,7 @@ const ANSWERS = {
   // Actions: a harmless success, nothing is sent anywhere.
   'pc.action': () => ({ ok: true }),
   'pc.select': () => null,
+  'web.framing': () => ({ framing: 'allowed' }),
 };
 for (const a of ['play', 'pause', 'next', 'previous', 'seek', 'volume', 'transfer', 'shuffle', 'repeat', 'playUri', 'like']) ANSWERS['spotify.' + a] = () => null;
 

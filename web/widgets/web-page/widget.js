@@ -1,29 +1,109 @@
-// Shows any web page that allows being framed. The frame cannot navigate the panel or open popups,
-// and the native bridge is never injected into it (other origin).
+// Web page: a page from another site in one of 4 frames (frames.js), zoomed, darkened or locked as set. The page
+// cannot navigate the panel or open popups, and the native bridge is never injected into it (other origin).
+// The iframe is created once per mount and never leaves the DOM (taking an iframe out reloads it): it sits in its
+// own holder, placed over the frame's slot after each draw, so a resize or a redraw never reloads the page.
+import { FRAMES, pageStyle, messageHtml } from './frames.js';
+
+const RETRY_MS = 5000; // after the network comes back: give DNS and routes a moment
+const pad = (n) => String(n).padStart(2, '0');
+
+function el(tag, cls) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  return e;
+}
+
+/** What an address leads to: an https page (shown), an http one (refused by the app) or nothing. */
+export function addressOf(raw) {
+  let u = null;
+  try { u = new URL(typeof raw === 'string' ? raw.trim() : ''); } catch (e) { /* not an address */ }
+  const kind = u && u.host && (u.protocol === 'https:' ? 'https' : u.protocol === 'http:' ? 'http' : '');
+  return kind ? { kind, url: u.href, host: u.host } : { kind: 'none', url: '', host: '' };
+}
 
 export function mount(cell, ctx) {
-  const url = typeof ctx.settings.url === 'string' ? ctx.settings.url.trim() : '';
-  if (!/^https?:\/\//i.test(url)) {
-    const msg = document.createElement('div');
-    msg.className = 'w w-muted wp-empty';
-    msg.textContent = 'Set an http or https address in the editor';
-    cell.style.background = 'var(--fill)'; // no glass behind this widget, so the message gets its own fill
-    cell.appendChild(msg);
-    return () => {};
+  const s = ctx.settings;
+  const style = Object.hasOwn(FRAMES, s.style) ? s.style : 'bare';
+  const { kind, url, host } = addressOf(s.url);
+  const opts = { host, title: typeof s.title === 'string' ? s.title.trim() : '', locked: s.locked === true, loaded: '' };
+  const root = el('div', 'w wp'), body = el('div', 'wp-body'), holder = el('div', 'wp-page');
+  root.append(body, holder);
+  cell.appendChild(root);
+
+  let dead = false;
+  let refused = false; // the last framing answer
+  let answered = false; // the page shows once the first answer is in, so a refused site never flashes its error
+  let frame = null;
+  let glassOn;
+  const lines = () => (kind === 'http' ? ['Only https pages can be shown']
+    : kind === 'none' ? ['Set an https address in the editor']
+    : refused ? [`Can't show ${host}`, "The site doesn't allow being framed"] : null);
+
+  const draw = () => {
+    if (dead) return;
+    const u = Math.min(innerWidth, innerHeight) / 100;
+    const { html, glass } = FRAMES[style](opts, { w: body.clientWidth, h: body.clientHeight, u }, {});
+    if (glass !== glassOn) {
+      glassOn = glass;
+      if (glass) delete cell.dataset.glass;
+      else cell.dataset.glass = 'off';
+      cell.dispatchEvent(new Event('glasschange', { bubbles: true }));
+    }
+    body.innerHTML = html;
+    const slot = body.querySelector('[data-slot]'), m = lines();
+    if (m) slot.innerHTML = messageHtml(m, { w: slot.clientWidth, h: slot.clientHeight, u });
+    holder.hidden = !frame || !answered || refused;
+    if (holder.hidden) return;
+    // Offsets from the root, the holder's containing block (nothing between them is scaled).
+    const r = root.getBoundingClientRect(), b = slot.getBoundingClientRect();
+    Object.assign(holder.style, { left: b.left - r.left + 'px', top: b.top - r.top + 'px', width: b.width + 'px', height: b.height + 'px', borderRadius: slot.style.borderRadius });
+  };
+
+  let raf = 0;
+  const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); });
+  ro.observe(cell);
+  const stop = () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); };
+  if (kind !== 'https' || ctx.mini) { // editor thumbnails: the frame with a plain fill, no page, no framing call
+    draw();
+    return stop;
   }
 
-  const frame = document.createElement('iframe');
-  frame.src = url;
+  frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   frame.setAttribute('referrerpolicy', 'no-referrer');
-  frame.style.cssText = 'border:0;width:100%;height:100%;display:block;background:#000';
-  cell.appendChild(frame);
+  frame.style.cssText = pageStyle({ zoom: s.zoom, dark: s.dark === true, locked: opts.locked });
+  frame.addEventListener('load', () => {
+    if (dead || refused) return;
+    const d = new Date();
+    opts.loaded = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    draw(); // the Browser bar shows it
+  });
+  frame.src = url;
+  holder.appendChild(frame);
 
-  const reload = () => { frame.src = url; };
-  const minutes = Number(ctx.settings.reloadMinutes) || 0;
-  const timer = minutes > 0 ? setInterval(reload, minutes * 60000) : null;
+  // Asks the app whether the site allows being framed; no answer shows the page. Only the latest question counts.
+  let asked = 0;
+  const check = async (fresh) => {
+    const n = ++asked;
+    let framing = 'unknown';
+    try { framing = (await ctx.bridge.call('web.framing', fresh ? { url, fresh: true } : { url })).framing; } catch (e) { /* unknown */ }
+    if (dead || n !== asked) return false;
+    refused = framing === 'refused';
+    if (refused) opts.loaded = ''; // a load seen before the answer was the browser's error page
+    answered = true;
+    draw();
+    return !refused;
+  };
+  // While refused the page stays loaded but hidden; it loads again only once the site allows it.
+  const reload = (fresh) => check(fresh).then((ok) => { if (ok) frame.src = url; });
+
+  draw();
+  check(false);
+  body.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reload(true); });
+  const minutes = Number(s.reloadMinutes) || 0;
+  const timer = minutes > 0 ? setInterval(() => reload(false), minutes * 60000) : null;
   // A load that failed while offline leaves an error page in the frame: reload when the network is back.
-  const onOnline = () => setTimeout(reload, 5000); // give DNS and routes a moment
+  const onOnline = () => setTimeout(() => reload(false), RETRY_MS);
   window.addEventListener('online', onOnline);
-  return () => { if (timer) clearInterval(timer); window.removeEventListener('online', onOnline); };
+  return () => { stop(); if (timer) clearInterval(timer); window.removeEventListener('online', onOnline); };
 }

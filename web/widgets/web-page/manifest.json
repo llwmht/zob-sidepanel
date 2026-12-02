@@ -1,10 +1,17 @@
 {
   "name": "Web Page",
-  "description": "Any web page that allows being framed",
-  "glass": false,
+  "description": "A web page in a frame, with zoom, dark and locked options",
   "defaultSize": { "w": 12, "h": 8 },
   "settings": {
     "url": { "type": "string", "default": "", "label": "Page address", "placeholder": "https://" },
-    "reloadMinutes": { "type": "number", "default": 0, "label": "Reload every (0 = never)", "unit": "min" }
+    "reloadMinutes": { "type": "number", "default": 0, "label": "Reload every (0 = never)", "unit": "min" },
+    "style": {
+      "type": "choice", "label": "Frame", "default": "bare", "preview": false,
+      "options": [["bare", "Bare"], ["card", "Card"], ["browser", "Browser"], ["caption", "Caption"]]
+    },
+    "zoom": { "type": "number", "default": 100, "label": "Zoom (50 to 150)", "unit": "%" },
+    "dark": { "type": "boolean", "default": false, "label": "Dark (inverts the page's colours)" },
+    "locked": { "type": "boolean", "default": false, "label": "Locked (the page takes no touch)" },
+    "title": { "type": "string", "default": "", "label": "Caption title (empty = the site)" }
   }
 }

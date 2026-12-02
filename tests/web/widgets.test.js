@@ -37,7 +37,8 @@ for (const name of folders) {
   });
 }
 
-test('webPageHasNoGlass', () => {
-  assert.equal(JSON.parse(readFileSync(new URL('web-page/manifest.json', root), 'utf8')).glass, false);
+test('webPageSetsItsOwnGlass', () => {
+  // The widget marks its cell from the chosen frame (Bare has no glass), so the manifest no longer says "glass": false.
+  assert.equal(JSON.parse(readFileSync(new URL('web-page/manifest.json', root), 'utf8')).glass, undefined);
   assert.equal(JSON.parse(readFileSync(new URL('clock/manifest.json', root), 'utf8')).glass, undefined);
 });
