@@ -1,8 +1,19 @@
-// Paired computers: online dot per PC, tap selects the one the other PC widgets follow (`pc.list`, `pc.select`).
-import { fitText } from '../fit.js';
+// Computers: the paired PCs in one of 8 styles (styles.js); a tap on a PC selects the one the other PC widgets follow.
+// Data and actions go through the app (`pc.list`, `pc.select`, docs/bridge.md); the widget polls only while on screen,
+// and the editor's thumbnails (ctx.mini) ask once and take no taps.
 import { pollWhileActive, isBridgeUnavailable } from '../pc-shared.js';
+import { STYLES, STYLE_NAMES } from './styles.js';
 
 const POLL_MS = 5000;
+let mounted = 0; // gives each widget its own ids
+
+/** The list with PC `id` selected and every other not; the list itself when `id` is not in it. Never mutates. */
+export function applySelect(list, id) {
+  return list.some((p) => p.id === id) ? list.map((p) => ({ ...p, selected: p.id === id })) : list;
+}
+
+/** What is drawn: the last answer, with the tapped PC kept selected while its `pc.select` has not settled. */
+export const shown = (list, pending) => (list && pending !== null ? applySelect(list, pending) : list);
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -12,46 +23,76 @@ function el(tag, cls, text) {
 }
 
 export function mount(cell, ctx) {
+  const style = STYLE_NAMES.includes(ctx.settings.style) ? ctx.settings.style : 'list';
+  const idPrefix = 'cmp' + mounted++ + '-';
   const root = el('div', 'w cmp');
+  const body = el('div', 'cmp-body');
   cell.appendChild(root);
-  const unfit = fitText(cell, root, 0.075, 2.2);
+  const message = (text) => root.replaceChildren(el('div', 'w-muted', text));
+
+  let dead = false;
+  let list = null; // the last pc.list answer drawn; null while a message shows
+  let pending = null; // the id of the PC tapped until its pc.select settles
+  const render = () => {
+    const pcs = shown(list, pending);
+    if (dead || !pcs) return;
+    if (!pcs.length) { message('Pair a computer in Settings'); return; }
+    if (body.parentNode !== root) root.replaceChildren(body);
+    const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
+    const focused = body.contains(document.activeElement) ? document.activeElement.closest('[data-pc]') : null;
+    body.innerHTML = STYLES[style](pcs, box, { now: Date.now(), idPrefix }).html; // the styles draw no charts
+    if (ctx.mini) return;
+    for (const k of body.querySelectorAll('[data-pc]')) { k.setAttribute('role', 'button'); k.tabIndex = 0; }
+    if (focused) [...body.querySelectorAll('[data-pc]')].find((k) => k.dataset.pc === focused.dataset.pc)?.focus();
+  };
+
+  let frame = 0;
+  const ro = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ctx.active()) render(); }); });
+  ro.observe(cell);
+
+  message('Loading…');
   let stop = () => {};
-
-  const render = (list) => {
-    root.textContent = '';
-    if (list.length === 0) {
-      root.appendChild(el('div', 'w-muted', 'Pair a computer in Settings'));
-      return;
-    }
-    for (const pc of list) {
-      const b = el('button', 'cmp-row' + (pc.selected ? ' cmp-selected' : ''));
-      b.type = 'button';
-      const text = el('span', 'cmp-text');
-      text.append(el('span', 'cmp-name', pc.name), el('span', 'cmp-state w-muted', pc.online ? (pc.selected ? 'Connected' : 'Online · tap to switch') : 'Offline'));
-      b.append(el('span', 'cmp-dot ' + (pc.online ? 'cmp-on' : 'cmp-off')), text);
-      b.addEventListener('click', async () => {
-        try { await ctx.bridge.call('pc.select', { id: pc.id }); } catch (e) { /* the next poll shows the real state */ }
-        stop.now();
-      });
-      root.appendChild(b);
-    }
-  };
-
-  const refresh = async () => {
+  const poll = async () => {
     try {
-      render(await ctx.bridge.call('pc.list'));
+      const answer = await ctx.bridge.call('pc.list');
+      if (dead) return;
+      list = Array.isArray(answer) ? answer : [];
+      render();
     } catch (e) {
-      if (isBridgeUnavailable(e)) {
-        stop();
-        root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'Computers show on the tablet'));
-      } else {
-        root.textContent = '';
-        root.appendChild(el('div', 'w-muted', 'Computers unavailable'));
-      }
+      if (dead) return;
+      list = null;
+      if (isBridgeUnavailable(e)) { stop(); message('Computers show on the tablet'); return; } // a desktop browser: no app
+      message('Computers unavailable');
     }
   };
+  stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
 
-  stop = pollWhileActive(ctx, POLL_MS, refresh);
-  return () => { stop(); unfit(); };
+  // Drawn selected at once; the poll after pc.select shows what the app chose.
+  const select = async (id) => {
+    const pc = shown(list, pending)?.find((p) => p.id === id);
+    if (!pc || pc.selected) return;
+    pending = id;
+    render();
+    try {
+      await ctx.bridge.call('pc.select', { id });
+      if (pending === id && list) list = applySelect(list, id); // a redraw before the poll answers keeps it selected
+    } catch (e) { /* the next poll shows the real state */ }
+    if (pending === id) pending = null;
+    if (!dead) stop.now();
+  };
+  const pcAt = (e) => {
+    const k = e.target && e.target.closest ? e.target.closest('[data-pc]') : null;
+    return k && body.contains(k) ? k : null;
+  };
+  if (!ctx.mini) {
+    body.addEventListener('click', (e) => { const k = pcAt(e); if (k) select(k.dataset.pc); });
+    body.addEventListener('keydown', (e) => {
+      const k = pcAt(e);
+      if (!k || (e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+      e.preventDefault();
+      select(k.dataset.pc);
+    });
+  }
+
+  return () => { dead = true; stop(); cancelAnimationFrame(frame); ro.disconnect(); };
 }
