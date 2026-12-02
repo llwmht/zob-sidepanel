@@ -16,7 +16,8 @@ function fakeGl(gl) {
   const lose = { loseContext: () => { gl.lost++; } };
   return new Proxy({}, {
     get: (t, k) => (k === 'getShaderParameter' || k === 'getProgramParameter' ? () => true
-      : k === 'getExtension' ? (name) => (name === 'WEBGL_lose_context' ? lose : null) : () => null),
+      : k === 'getExtension' ? (name) => (name === 'WEBGL_lose_context' ? lose : null)
+        : k === 'drawArrays' ? () => { gl.draws = (gl.draws || 0) + 1; } : () => null),
   });
 }
 
@@ -114,19 +115,19 @@ test('Reduce Transparency builds no WebGL context until it is turned off', async
   assert.equal(host.classList.contains('solid'), false);
 });
 
-test('an animated wallpaper is drawn again, small, until the layer is destroyed; a still one once', async () => {
-  const wide = (host) => host.made.filter((c) => c.width === 480).length;
+test('an animated wallpaper is drawn once, then the glass ripples it until the layer is destroyed', async () => {
   const host = fakeHost(true);
   const look = Object.assign({}, DEFAULT_LOOK, { wallpaper: { kind: 'generated', name: 'aurora', seed: 7 } });
   const layer = createGlassLayer(host, { look, loadImage: async () => null });
   await new Promise((r) => setTimeout(r, 300));
-  const drawn = wide(host);
-  assert.ok(drawn >= 3, `${drawn} frames in 300 ms`);
+  const frames = host.gl.draws || 0, canvases = host.made.length;
+  assert.ok(frames >= 5, `${frames} glass frames in 300 ms`);
   layer.destroy();
-  await new Promise((r) => setTimeout(r, 150));
-  assert.equal(wide(host), drawn, 'no frame after destroy');
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(host.gl.draws, frames, 'no frame after destroy');
+  assert.equal(host.made.length, canvases, 'the wallpaper is not drawn again');
   const still = fakeHost(true);
-  createGlassLayer(still, { look: DEFAULT_LOOK, loadImage: async () => null }).destroy();
-  await new Promise((r) => setTimeout(r, 150));
-  assert.equal(wide(still), 0);
+  createGlassLayer(still, { look: DEFAULT_LOOK, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok((still.gl.draws || 0) <= 1, 'a still wallpaper is drawn once');
 });

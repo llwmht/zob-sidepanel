@@ -6,9 +6,8 @@ import { makeWallpaper, ANIMATED } from './wallpapers.js';
 import { autoDim, percentile, relativeLuminance } from './look.js';
 
 const LUM_SCALE = 1 / 8;
-// Animated wallpapers: soft, so drawn 480 px wide and stretched; 5 frames a second, enough for their slow motion
-// (measured on the tablet: about 25 % CPU at 5, 33 % at 10, near 0 for a still one); auto dim every 5 s.
-const ANIM_W = 480, ANIM_FPS = 5, ANIM_MEASURE = 5 * ANIM_FPS;
+// Animated wallpapers ripple on the GPU (no redraw, no upload): only the glass is drawn again, 30 times a second.
+const ANIM_FPS = 30;
 
 export function createGlassLayer(host, opts) {
   const doc = host.ownerDocument;
@@ -23,6 +22,7 @@ export function createGlassLayer(host, opts) {
   let wallKey = '';
   let destroyed = false;
   let anim = 0;         // the animated wallpaper's timer
+  let panes = [];       // the panes last measured, drawn again on each animation frame
 
   const canvas = doc.createElement('canvas');
   canvas.className = 'glass';
@@ -92,13 +92,13 @@ export function createGlassLayer(host, opts) {
     wallKey = JSON.stringify(wp);
     const key = wallKey;
     // Drawn at the host's device resolution.
-    const moving = wp.kind === 'generated' && ANIMATED.includes(wp.name) && !win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const size = () => {
-      const dpr = win.devicePixelRatio || 1, W = (host.clientWidth || 960) * dpr, H = (host.clientHeight || 600) * dpr;
-      return moving ? [ANIM_W, Math.round(ANIM_W * H / W)] : [Math.round(W), Math.round(H)];
+    const motion = wp.kind === 'generated' && !win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? ANIMATED[wp.name] : null;
+    const generate = (name, seed) => {
+      const dpr = win.devicePixelRatio || 1;
+      return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed, doc);
     };
-    const generate = (name, seed, t = 0) => makeWallpaper(name, ...size(), seed, doc, t);
     clearInterval(anim);
+    if (glass) glass.setWarp(null, 0);
     // An image without a stored file falls back to the last generated wallpaper (name and seed are kept).
     const pending = wp.kind === 'image'
       ? loadImage().then((img) => img || generate(wp.name, wp.seed))
@@ -109,20 +109,17 @@ export function createGlassLayer(host, opts) {
       upload();
       applyMode();
       redraw(cells);
-      if (moving) animate(wp.name, wp.seed, generate);
+      if (motion) animate(motion);
     }).catch(() => { /* no wallpaper: the panes stay on black */ });
   }
 
-  // Redraws the wallpaper with the time, the glass over it; idle while hidden (another app, night) or solid.
-  function animate(name, seed, generate) {
+  // Ripples the wallpaper and draws the glass again; idle while hidden (another app, night) or solid.
+  function animate(motion) {
     const t0 = Date.now();
-    let n = 0;
     anim = setInterval(() => {
       if (destroyed || doc.hidden || host.style.visibility === 'hidden' || isSolid()) return;
-      wall = generate(name, seed, (Date.now() - t0) / 1000);
-      glass.setWallpaper(wall);
-      if (++n % ANIM_MEASURE === 0) measure();
-      redraw(cells);
+      glass.setWarp(motion, (Date.now() - t0) / 1000);
+      glass.draw(panes);
     }, 1000 / ANIM_FPS);
   }
 
@@ -134,7 +131,7 @@ export function createGlassLayer(host, opts) {
     if (!W || !H) return;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const base = canvas.getBoundingClientRect();
-    const panes = cells.filter((el) => el.dataset.glass !== 'off').map((el) => {
+    panes = cells.filter((el) => el.dataset.glass !== 'off').map((el) => {
       const r = el.getBoundingClientRect();
       const p = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height,
         r: Math.min(parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0, r.width / 2, r.height / 2) };

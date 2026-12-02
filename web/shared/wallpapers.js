@@ -3,8 +3,13 @@
 // a mirror, the colours), so Shuffle shows a different wallpaper every time.
 
 export const WALLPAPER_NAMES = ['strands', 'chrome', 'bloom', 'frames', 'orbs', 'dunes', 'rings', 'prism', 'waves', 'aurora', 'mesh', 'ribbon'];
-/** The wallpapers that move: drawn again with the time t (seconds), slowly, at a low resolution (they are soft). */
-export const ANIMATED = ['aurora', 'mesh', 'ribbon'];
+/** The wallpapers that move, and how: drawn once, then the glass shader ripples them on the GPU (Glass.setWarp).
+ * ax, ay: the ripple's reach as a share of the width and height; k: waves across the screen; speed: radians a second. */
+export const ANIMATED = {
+  aurora: { ax: .012, ay: .05, k: 1.4, speed: .45 },
+  mesh: { ax: .06, ay: .06, k: .6, speed: .25 },
+  ribbon: { ax: .01, ay: .06, k: 1.1, speed: .35 },
+};
 
 /** Seeded generator of numbers in [0, 1) (a 32-bit LCG): the same seed draws the same wallpaper. */
 export function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -197,12 +202,12 @@ function waves(g, w, h, r, v) {
 }
 
 // Animated (t in seconds): curtains of light that sway slowly.
-function aurora(g, w, h, r, v, t = 0) {
+function aurora(g, w, h, r, v) {
   const cols = 110, base = v() * 6.3;
   g.globalCompositeOperation = 'lighter';
   for (let b = 0; b < 3; b++) {
     const hue = [150, 175, 285][b] + (v() - .5) * 30, y0 = h * (.32 + b * .12 + (v() - .5) * .1);
-    const amp = h * (.07 + v() * .06), k = 1.2 + v() * 1.6, ph = base + b * 1.7 + t * (.10 + b * .035);
+    const amp = h * (.07 + v() * .06), k = 1.2 + v() * 1.6, ph = base + b * 1.7;
     for (let i = 0; i < cols; i++) {
       const u = (i + .5) / cols, x = u * w;
       const y = y0 + Math.sin(u * k * 6.28 + ph) * amp + Math.sin(u * 11 + ph * 1.7) * amp * .25;
@@ -216,12 +221,12 @@ function aurora(g, w, h, r, v, t = 0) {
 }
 
 // Animated: big soft colour fields that drift round each other over black, darker at the edges.
-function mesh(g, w, h, r, v, t = 0) {
+function mesh(g, w, h, r, v) {
   const m = Math.max(w, h), hue0 = 200 + (v() - .5) * 120;
   g.filter = `blur(${m * .07}px)`; g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 4; i++) {
     const a = i * 1.6 + v() * 2, s = (.025 + v() * .03) * (i % 2 ? 1 : -1), R = m * (.17 + v() * .14);
-    const cx = w * (.5 + .36 * Math.cos(a + t * s)), cy = h * (.5 + .36 * Math.sin(a * 1.3 + t * s * 1.2));
+    const cx = w * (.5 + .36 * Math.cos(a + s)), cy = h * (.5 + .36 * Math.sin(a * 1.3 + s * 1.2));
     const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R);
     gr.addColorStop(0, `hsla(${hue0 + i * 50}, 100%, 55%, .95)`); gr.addColorStop(1, `hsla(${hue0 + i * 50}, 100%, 40%, 0)`);
     g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
@@ -233,8 +238,8 @@ function mesh(g, w, h, r, v, t = 0) {
 }
 
 // Animated: a silk ribbon of fine threads that twists and undulates.
-function ribbon(g, w, h, r, v, t = 0) {
-  const N = 70, ph = v() * 6.3 + t * .14, amp = h * (.16 + v() * .1), hue = 200 + (v() - .5) * 80;
+function ribbon(g, w, h, r, v) {
+  const N = 70, ph = v() * 6.3, amp = h * (.16 + v() * .1), hue = 200 + (v() - .5) * 80;
   const y0 = h * (.45 + (v() - .5) * .2), width = h * (.16 + v() * .1), f = 3.2 + v() * 2;
   g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < N; i++) {
@@ -253,8 +258,8 @@ function ribbon(g, w, h, r, v, t = 0) {
 const WALLPAPERS = { strands, chrome, bloom, frames, orbs, dunes, rings, prism, waves, aurora, mesh, ribbon };
 
 /** A wallpaper canvas of w x h device pixels; deterministic for a given name, seed and time, grain included.
- * `doc` is the document to draw with (defaults to the global one); `t` (seconds) moves the ANIMATED ones. */
-export function makeWallpaper(name, w, h, seed, doc, t = 0) {
+ * `doc` is the document to draw with (defaults to the global one). */
+export function makeWallpaper(name, w, h, seed, doc) {
   const c = (doc || document).createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
@@ -265,12 +270,10 @@ export function makeWallpaper(name, w, h, seed, doc, t = 0) {
   // Every other seed draws a variant: mirrored or not on each axis, then in its own colours (a third keep the reference's).
   const fx = v() < .5, fy = v() < .5, k = v(), hue = Math.abs(k - .5) < .17 ? 0 : 30 + Math.floor(k * 300);
   g.save(); g.translate(fx ? w : 0, fy ? h : 0); g.scale(fx ? -1 : 1, fy ? -1 : 1);
-  (WALLPAPERS[name] || strands)(g, w, h, r, v, t);
+  (WALLPAPERS[name] || strands)(g, w, h, r, v);
   g.restore();
   if (hue) { g.filter = `hue-rotate(${hue}deg)`; g.drawImage(c, 0, 0); g.filter = 'none'; }
-  // Fine grain so dark gradients don't band on the tablet's panel; not on the animated ones, redrawn many times a
-  // second, where it cost 34 ms a frame on the tablet.
-  if (ANIMATED.includes(name)) return c;
+  // Fine grain so dark gradients don't band on the tablet's panel.
   const img = g.getImageData(0, 0, w, h), d = img.data;
   for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 4; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
   g.putImageData(img, 0, 0);
