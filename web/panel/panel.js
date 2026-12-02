@@ -107,7 +107,9 @@ function wireSwipes(rotation, pageEls) {
 
 async function start() {
   const layout = await loadLayout();
-  // Known before the first draw, so a widget without glass (a web page) never shows a pane for a moment.
+  // Known before the first draw, so a widget whose manifest turns glass off never shows a pane for a moment. The Web
+  // page is not one: it switches its glass from its frame when it mounts (its module can load after the first draw), so a
+  // Bare page can show a pane for a moment.
   await loadManifests(layout.pages.reduce((types, p) => types.concat(p.widgets.map((w) => w.type)), []));
   const pageEls = render(layout);
   const dots = document.getElementById('dots');

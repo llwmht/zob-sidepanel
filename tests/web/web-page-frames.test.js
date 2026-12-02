@@ -5,7 +5,7 @@ import { boxFor } from '../../web/widgets/draw.js';
 
 const SIZES = [[2, 1], [3, 1], [6, 1], [9, 1], [2, 2], [3, 2], [6, 2], [3, 4], [4, 4], [8, 4], [12, 8], [2, 8]];
 const OPTS = {
-  plain: { host: 'garden.local', title: '', locked: false, loaded: '14:32' },
+  plain: { host: 'garden.local', title: '', locked: false, loaded: '14:32', reload: true },
   locked: { host: 'garden.local', title: 'Garden sensors', locked: true, loaded: '' },
   long: { host: 'a-very-long-host-name.example.co.uk', title: 'A title that is far too long to fit in any cell of the panel', locked: true, loaded: '09:05' },
   nasty: { host: '<&"x>.com', title: '<b>&"\'', locked: false, loaded: '14:32' },
@@ -35,6 +35,11 @@ test('Browser: reload button from 12vmin high, lock only when locked, Loaded onl
   assert.match(html(OPTS.plain, 8, 4), /Loaded 14:32/);
   assert.doesNotMatch(html(OPTS.plain, 2, 4), /Loaded/);
   assert.doesNotMatch(html(OPTS.locked, 8, 4), /Loaded/);
+});
+
+test('Browser: no reload button without an https page to reload (opts.reload false)', () => {
+  assert.doesNotMatch(FRAMES.browser({ ...OPTS.plain, reload: false }, boxFor(4, 4), {}).html, /data-reload/);
+  assert.doesNotMatch(FRAMES.browser(OPTS.locked, boxFor(8, 4), {}).html, /data-reload/);
 });
 
 test('Caption: the title, or the host when empty; escaped', () => {
@@ -73,6 +78,19 @@ test('messageHtml: two lines from 16vmin high, one under, a row under 9vmin; esc
   assert.match(m(6), /Can&#39;t show &lt;x&gt;/);
   assert.doesNotMatch(messageHtml([], { w: 800, h: 160, u: 8 }), /undefined/);
   assert.doesNotMatch(messageHtml(['Only https pages can be shown'], { w: 800, h: 160, u: 8 }), /undefined/);
+});
+
+test('messageHtml: lines wrap to 2 in the column, one line with an ellipsis in the row; exact boundaries', () => {
+  const lines = ['Set an https address in the editor', 'Second line'];
+  const m = (h) => messageHtml(lines, { w: 800, h: h * 8, u: 8 });
+  assert.match(m(12), /-webkit-line-clamp:2/);
+  assert.doesNotMatch(m(12), /white-space:nowrap/);
+  assert.match(m(8.9), /white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
+  assert.doesNotMatch(m(8.9), /line-clamp/);
+  assert.match(m(16), /Second line/);
+  assert.doesNotMatch(m(15.9), /Second line/);
+  assert.match(m(9), /flex-direction:column/);
+  assert.match(m(8.9), /flex-direction:row/);
 });
 
 test('addressOf: https shows the page, http gets its own message, anything else none', async () => {

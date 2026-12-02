@@ -25,7 +25,7 @@ export function mount(cell, ctx) {
   const s = ctx.settings;
   const style = Object.hasOwn(FRAMES, s.style) ? s.style : 'bare';
   const { kind, url, host } = addressOf(s.url);
-  const opts = { host, title: typeof s.title === 'string' ? s.title.trim() : '', locked: s.locked === true, loaded: '' };
+  const opts = { host, title: typeof s.title === 'string' ? s.title.trim() : '', locked: s.locked === true, loaded: '', reload: kind === 'https' && !ctx.mini };
   const root = el('div', 'w wp'), body = el('div', 'wp-body'), holder = el('div', 'wp-page');
   root.append(body, holder);
   cell.appendChild(root);
@@ -33,6 +33,7 @@ export function mount(cell, ctx) {
   let dead = false;
   let refused = false; // the last framing answer
   let answered = false; // the page shows once the first answer is in, so a refused site never flashes its error
+  let reloading = false; // refused, then allowed: hidden until the page loads again, so the old error page never flashes
   let frame = null;
   let glassOn;
   const lines = () => (kind === 'http' ? ['Only https pages can be shown']
@@ -52,7 +53,7 @@ export function mount(cell, ctx) {
     body.innerHTML = html;
     const slot = body.querySelector('[data-slot]'), m = lines();
     if (m) slot.innerHTML = messageHtml(m, { w: slot.clientWidth, h: slot.clientHeight, u });
-    holder.hidden = !frame || !answered || refused;
+    holder.hidden = !frame || !answered || refused || reloading;
     if (holder.hidden) return;
     // Offsets from the root, the holder's containing block (nothing between them is scaled).
     const r = root.getBoundingClientRect(), b = slot.getBoundingClientRect();
@@ -74,6 +75,7 @@ export function mount(cell, ctx) {
   frame.style.cssText = pageStyle({ zoom: s.zoom, dark: s.dark === true, locked: opts.locked });
   frame.addEventListener('load', () => {
     if (dead || refused) return;
+    reloading = false;
     const d = new Date();
     opts.loaded = pad(d.getHours()) + ':' + pad(d.getMinutes());
     draw(); // the Browser bar shows it
@@ -84,10 +86,12 @@ export function mount(cell, ctx) {
   // Asks the app whether the site allows being framed; no answer shows the page. Only the latest question counts.
   let asked = 0;
   const check = async (fresh) => {
+    if (dead) return false;
     const n = ++asked;
     let framing = 'unknown';
     try { framing = (await ctx.bridge.call('web.framing', fresh ? { url, fresh: true } : { url })).framing; } catch (e) { /* unknown */ }
     if (dead || n !== asked) return false;
+    if (refused && framing !== 'refused') reloading = true; // reload() sets the src next
     refused = framing === 'refused';
     if (refused) opts.loaded = ''; // a load seen before the answer was the browser's error page
     answered = true;
@@ -103,7 +107,8 @@ export function mount(cell, ctx) {
   const minutes = Number(s.reloadMinutes) || 0;
   const timer = minutes > 0 ? setInterval(() => reload(false), minutes * 60000) : null;
   // A load that failed while offline leaves an error page in the frame: reload when the network is back.
-  const onOnline = () => setTimeout(() => reload(false), RETRY_MS);
+  let retry = 0;
+  const onOnline = () => { clearTimeout(retry); retry = setTimeout(() => reload(false), RETRY_MS); };
   window.addEventListener('online', onOnline);
-  return () => { stop(); if (timer) clearInterval(timer); window.removeEventListener('online', onOnline); };
+  return () => { stop(); if (timer) clearInterval(timer); clearTimeout(retry); window.removeEventListener('online', onOnline); };
 }
