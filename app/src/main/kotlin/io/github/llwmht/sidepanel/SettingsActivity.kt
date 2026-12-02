@@ -6,8 +6,10 @@ import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -15,6 +17,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -38,6 +41,12 @@ class SettingsActivity : Activity() {
     private lateinit var spotifyConnect: Button
     private lateinit var pcList: LinearLayout
     private lateinit var foundList: LinearLayout
+    private lateinit var chargeState: TextView
+    private lateinit var chargeSwitch: TextView
+    private lateinit var chargeLimit: CheckBox
+    private lateinit var chargeFind: Button
+    private lateinit var stopField: EditText
+    private lateinit var resumeField: EditText
     /** Agents discovery reported while this screen is open, by agent id (or name), with their button. */
     private val found = HashMap<String, Button>()
     private val seen = HashSet<String>()
@@ -89,6 +98,30 @@ class SettingsActivity : Activity() {
             })
             addView(addError)
         }
+        chargeState = label("", 14f, Color.GRAY)
+        chargeSwitch = label("", 14f, Color.GRAY)
+        chargeFind = Button(this).apply {
+            text = "Find the charger switch"
+            setOnClickListener { findChargeSwitch() }
+        }
+        chargeLimit = CheckBox(this).apply {
+            text = "Limit charging"
+            setTextColor(Color.WHITE)
+            setOnClickListener { val on = isChecked; app.chargeThread.execute { app.charge.setEnabled(on); runOnUiThread(::showCharge) } }
+        }
+        fun levelField() = EditText(this).apply {
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setEms(3)
+            setOnFocusChangeListener { _, focused -> if (!focused) saveThresholds() }
+            setOnEditorActionListener { _, _, _ -> saveThresholds(); false }
+        }
+        stopField = levelField()
+        resumeField = levelField()
+        val levels = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("Stop at", 14f)); addView(stopField); addView(label("%   Resume at", 14f)); addView(resumeField); addView(label("%", 14f))
+        }
         // Scrolls: in landscape the Spotify section is below the fold.
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.BLACK); addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -123,6 +156,14 @@ class SettingsActivity : Activity() {
                     adminState.postDelayed({ showAdminState() }, 500)
                 }
             })
+            addView(label("Charge limit"))
+            addView(label("Keeps the battery between two levels while plugged in. Needs root.", 14f, Color.GRAY))
+            addView(chargeFind)
+            addView(chargeSwitch)
+            addView(chargeLimit)
+            addView(levels)
+            addView(chargeState)
+            addView(label("If the tablet stops charging, restart it: the charger is always on after a restart.", 14f, Color.GRAY))
             addView(label("Spotify"))
             addView(label("Shows and controls what Spotify plays on your other devices. Sign in once in the browser.", 14f, Color.GRAY))
             addView(spotifyConnect)
@@ -146,6 +187,7 @@ class SettingsActivity : Activity() {
         super.onResume()
         showAdminState()
         showSpotifyState()
+        showCharge()
         found.clear()
         seen.clear()
         foundList.removeAllViews()
@@ -244,6 +286,47 @@ class SettingsActivity : Activity() {
             auth.connected && !SpotifyAuth.SCOPES.split(" ").all(auth::hasScope) -> "Reconnect Spotify to enable Recent and Like"
             auth.connected -> "Connected."
             else -> auth.lastError ?: "Not connected."
+        }
+    }
+
+    private fun showCharge() {
+        val c = app.charge
+        val sw = c.switch
+        chargeSwitch.text = if (sw == null) "Switch: none yet" else "Switch: ${sw.label} — ${sw.path}"
+        chargeLimit.isChecked = c.enabled
+        chargeLimit.isEnabled = sw != null
+        if (!stopField.hasFocus()) stopField.setText(c.stop.toString())
+        if (!resumeField.hasFocus()) resumeField.setText(c.resume.toString())
+        chargeState.text = c.state()
+    }
+
+    private fun saveThresholds() {
+        val stop = stopField.text.toString().toIntOrNull()
+        val resume = resumeField.text.toString().toIntOrNull()
+        app.chargeThread.execute {
+            val ok = stop != null && resume != null && app.charge.setThresholds(stop, resume)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (!ok) { stopField.setText(app.charge.stop.toString()); resumeField.setText(app.charge.resume.toString()) }
+                showCharge()
+            }
+        }
+    }
+
+    private fun findChargeSwitch() {
+        val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = batteryPercent(b?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1, b?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100)
+        val plugged = (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        chargeFind.isEnabled = false
+        chargeState.text = "Testing…"
+        app.chargeThread.execute {
+            val result = app.charge.detect(level, plugged)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                chargeFind.isEnabled = true
+                showCharge()
+                chargeState.text = result
+            }
         }
     }
 
