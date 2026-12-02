@@ -306,6 +306,6 @@ Computers styles. Tablet with the debug build, editor open on the PC and paired;
 
 1. [ ] Each of the 8 styles (List, Cards, Tiles, Status, Switcher, Focus, Dots, Strip) at 4x4, 8x4, 3x4, 6x2, 3x2, 6x1, 3x1 and 9x1: pick each in the editor and Save. Text never clips, every PC is drawn or counted in "+N", the selected PC stands out, and the load and music show only for a PC that answers.
 2. [ ] In each style, tap the PC that is not selected: it shows selected at once, and within 5 s Now Playing and PC stats show that PC. Tap the selected PC: nothing happens. Tap the first PC again to switch back.
-3. [ ] Switch one PC off (or stop its agent): within 5 s it reads "Offline" and, after a minute, "Offline · n min ago"; its load and music go. It comes back "Online" when the agent restarts.
+3. [ ] Switch one PC off (or stop its agent): a PC that answered before reads "Offline · 1 min ago" at once (1-minute floor, then n min ago); the selected PC shows offline within about 5 s, another PC within about 30 s (background probe); its load and music go. It comes back "Online" when the agent restarts.
 4. [ ] Editor picker: open the Computers inspector; the 8 thumbnails show the 3 sample computers at once, draw once (each asks the sample once, nothing polls afterwards), and a tap on a thumbnail picks the style without selecting a PC.
 5. [ ] Bridge unavailable: open the panel outside the app, in a browser (as in M16 check 5): the Computers widget reads "Computers show on the tablet".
