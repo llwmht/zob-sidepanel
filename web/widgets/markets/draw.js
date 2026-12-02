@@ -3,10 +3,13 @@
 export { esc, smooth, linePath, fitGrid, cells, boxFor, textW } from '../draw.js';
 import { textW, smooth } from '../draw.js';
 
+// How a symbol reads: Yahoo's ids for newer coins carry a number (HYPE32196-USD), shown without it (HYPE-USD).
+export const shortSym = (s) => String(s).replace(/^([A-Z]+)\d+-([A-Z]{3})$/, '$1-$2');
+
 // The symbol column: as wide as the longest symbol at fs, its font shrunk towards the 2vmin floor to fit
 // `avail` (vmin). Symbols are short, so they get their room instead of an ellipsis.
 export function symCol(quotes, avail, fs = 2.5) {
-  const need = Math.max(1, ...quotes.map((q) => textW(q.symbol, 1)));
+  const need = Math.max(1, ...quotes.map((q) => textW(shortSym(q.symbol), 1)));
   const f = Math.max(2, Math.min(fs, avail / need));
   return { fs: +f.toFixed(2), w: +(need * f + 0.4).toFixed(2) };
 }

@@ -1,7 +1,7 @@
 // The 8 Markets styles, ported from protos/liquid-glass/markets.html. Each one takes the quotes, the body
 // box {w, h, u} (px, u = 1vmin) and the view, and returns an HTML string plus chart callbacks: every
 // <div class="mk-chart" data-c="i"> is filled by the widget with <svg viewBox="0 0 w h">${charts[i](w, h)}</svg>.
-import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, textW, windowOf, windowPct, gappedPath, gapBridges } from './draw.js';
+import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, periodLabel, symCol, shortSym, textW, windowOf, windowPct, gappedPath, gapBridges } from './draw.js';
 import { formatPrice, formatChange } from './format.js';
 
 const HUES = ['#64d2ff', '#ffd60a', '#bf5af2', '#ff9f0a', '#ff375f', '#e5e5ea'];
@@ -28,7 +28,7 @@ const known = (q) => chg(q).pct !== '—';
 const byChange = (a, b) => (known(b) ? b.changePercent : -1e9) - (known(a) ? a.changePercent : -1e9); // unknown last
 const price = (q) => (typeof q.price === 'number' ? esc(formatPrice(q.price, q.currency)) : '—');
 const base = (q) => (typeof q.previousClose === 'number' ? q.previousClose : undefined);
-const sym = (q) => esc(q.symbol);
+const sym = (q) => esc(shortSym(q.symbol));
 const vals = (q) => withPrice(q.series, q.price);
 // Widest price and % among the quotes, in vmin, so symbol columns get the rest instead of fixed widths.
 const pxW = (list, fs = 2.4) => Math.max(0, ...list.map((q) => textW(typeof q.price === 'number' ? formatPrice(q.price, q.currency) : '—', fs)));
@@ -205,7 +205,9 @@ export const STYLES = {
     const fs = 2 * u; // labels keep the 2vmin text floor
     const html = `<div class="mk-row"><span class="w-title">${title}</span></div>
       ${c.chart((cw, ch) => {
-        const pad = 6, labW = gw >= 6 ? 20 * u : 0, W = cw - labW;
+        // The end labels: symbol and % side by side, as wide as the longest pair needs (20vmin at least, under half the chart).
+        const need = Math.max(...quotes.map((q) => textW(shortSym(q.symbol), 2))) + Math.max(...quotes.map((q) => textW(chg(q).pct, 2))) + 2;
+        const pad = 6, labW = gw >= 6 ? Math.min(Math.max(20, need) * u, cw * 0.45) : 0, W = cw - labW;
         const X = (t) => pad + (t - t0) / (t1 - t0) * (W - pad * 2), Y = (v) => pad + (1 - (v - lo) / (hi - lo || 1)) * (ch - pad * 2);
         const y0 = Y(0);
         let s = `<path d="M0,${y0}H${W}" stroke="rgba(255,255,255,.3)" stroke-dasharray="2 4"/>`;

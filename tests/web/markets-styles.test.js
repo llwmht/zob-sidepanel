@@ -269,3 +269,11 @@ test('compare: a daily line keeps a weekend across a clock change, and breaks ov
   const monday = days.findIndex((t, i) => i > 0 && new Date(t * 1000).getUTCDay() === 1);
   assert.equal(paths(days.filter((_, i) => i !== monday)), 2, 'a Monday holiday: Fri → Tue is 4 days');
 });
+
+test('compare: a long symbol and its % never overlap at the line ends', () => {
+  const box = boxFor(8, 3), u = box.u;
+  const svg = STYLES.compare([mk('ASTER36341-USD', 'Aster', 0.47, -13.93, 1), mk('BTC-USD', 'Bitcoin', 59754, -1.75, 2)], box, VIEW).charts[0](box.w, box.h * 0.7);
+  const m = svg.match(/<text x="([\d.]+)"[^>]*>ASTER-USD<\/text><text x="([\d.]+)"[^>]*>([^<]+)</);
+  assert.ok(m, 'the label reads ASTER-USD');
+  assert.ok(+m[1] + textW('ASTER-USD', 2) * u <= +m[2] - textW(m[3], 2) * u, `${m[1]} ${m[2]} ${m[3]}`);
+});
