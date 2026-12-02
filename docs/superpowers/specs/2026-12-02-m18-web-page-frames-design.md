@@ -66,7 +66,7 @@ New bridge call `web.framing {url}` → `{framing: "allowed" | "refused" | "unkn
   headers), following up to 3 redirects as the frame would.
 - `refused` when `X-Frame-Options` holds `DENY` or `SAMEORIGIN` (any case, one of its comma-separated values;
   Chromium ignores the values it does not know, such as `ALLOWALL`, `ALLOW-FROM …` or an empty one), or when a
-  `Content-Security-Policy` has a `frame-ancestors` directive that lists none of `*`, `http:`, `http://*`,
+  `Content-Security-Policy` has a `frame-ancestors` directive that lists none of `*`, `http:`,
   `http://127.0.0.1:*` and the panel's origin `http://127.0.0.1:8770` (any case); otherwise `allowed`. A network error, timeout or a status ≥ 400 → `unknown`.
 - Answers are cached per URL for 10 minutes in the app process.
 
