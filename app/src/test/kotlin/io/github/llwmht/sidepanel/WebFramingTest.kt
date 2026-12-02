@@ -102,4 +102,14 @@ class WebFramingTest {
         assertEquals("unknown", f.framing("https://a.com/"))
         assertEquals(1, calls.size)
     }
+
+    @Test fun fetchGetsRemainingBudget() {
+        val given = ArrayList<Int>()
+        val f = WebFraming({ url, ms -> given += ms; if (url.endsWith("/")) { t = 1000; redirect("/n") } else ok() }, { t })
+        f.framing("https://a.com/")
+        assertEquals(listOf(4000, 3000), given)
+    }
+
+    @Test fun redirectWithoutLocationUnknown() =
+        assertEquals("unknown", framing(HeadReply(302, emptyMap())).framing("https://a.com/"))
 }

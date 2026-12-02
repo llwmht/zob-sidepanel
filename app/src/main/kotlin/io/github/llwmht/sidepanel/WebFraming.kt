@@ -24,6 +24,7 @@ data class HeadReply(val status: Int, val headers: Map<String, List<String>>)
 
 /** Whether an https page may be framed: its headers only, redirects followed, `allowed`/`refused` cached. */
 class WebFraming(private val fetch: (url: String, timeoutMs: Int) -> HeadReply, private val now: () -> Long) {
+    // shortcut: the cache is never pruned, one small entry per page URL asked, bound it if widgets ever ask for many distinct URLs
     private val cache = HashMap<String, Pair<String, Long>>()
 
     fun framing(url: String, fresh: Boolean = false): String {
@@ -60,17 +61,25 @@ class WebFraming(private val fetch: (url: String, timeoutMs: Int) -> HeadReply, 
     }
 }
 
-/** The production fetch: one cookie-less GET, status and headers only. */
+private val fetchPool = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+
+/** The production fetch: one cookie-less GET, status and headers only, answered or failed within [timeoutMs] in all (timeouts alone are per phase). */
 fun headFetch(url: String, timeoutMs: Int): HeadReply {
     val c = URL(url).openConnection() as HttpURLConnection
-    try {
+    val job = fetchPool.submit<HeadReply> {
         c.requestMethod = "GET"
         c.useCaches = false
         c.instanceFollowRedirects = false
         c.connectTimeout = timeoutMs
         c.readTimeout = timeoutMs
-        return HeadReply(c.responseCode, c.headerFields.filterKeys { it != null })
+        HeadReply(c.responseCode, c.headerFields.filterKeys { it != null })
+    }
+    try {
+        return job.get(timeoutMs.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (e: java.util.concurrent.ExecutionException) {
+        throw e.cause ?: e
     } finally {
+        job.cancel(true)
         c.disconnect()
     }
 }
