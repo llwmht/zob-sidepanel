@@ -226,9 +226,12 @@ export const STYLES = {
         });
         if (labW) {
           ends.sort((a, b) => a[0] - b[0]);
-          let last = -99;
-          ends.forEach(([y, q, i]) => {
-            y = Math.max(y, last + fs * 1.25); last = y;
+          // Each label under the one above it, then the stack lifted where it would run past the chart's bottom.
+          const step = fs * 1.25, ys = [];
+          ends.forEach(([y], k) => ys.push(Math.max(y, k ? ys[k - 1] + step : -99)));
+          for (let k = ys.length - 1; k >= 0; k--) ys[k] = Math.max(fs * 0.7, Math.min(ys[k], ch - fs * 0.4 - (ys.length - 1 - k) * step));
+          ends.forEach(([, q, i], k) => {
+            const y = ys[k];
             s += `<text x="${W + 10}" y="${y + fs / 3}" fill="${hue(i)}" font-size="${fs}" font-weight="600">${sym(q)}</text><text x="${cw}" y="${y + fs / 3}" fill="#fff" font-size="${fs}" font-weight="600" text-anchor="end">${chg(q).pct}</text>`;
           });
         }
