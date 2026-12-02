@@ -111,7 +111,7 @@ export const STYLES = {
     const W = box.w / box.u, H = box.h / box.u, now = nowOf(view), g = gridFor(list.length, W, H, 1.4, 15, 6.4);
     if (!g) return STYLES.list(list, box, view);
     const h = g.h, rich = h >= 15 && g.w >= 22;
-    const card = (pc) => `<div ${tap(pc)} style="min-width:0;min-height:0;border-radius:2.2vmin;padding:${vm(Math.min(1.8, h * 0.14))} 1.8vmin;background:rgba(255,255,255,${pc.selected ? '.12;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)' : '.05'});display:flex;flex-direction:column;justify-content:center;gap:${h >= 15 ? 0.9 : 0.3}vmin;overflow:hidden"><div class="mk-row" style="gap:1vmin">${dot(pc)}<span class="mk-ell" style="${fs(2.4)};font-weight:600${nameCol(pc)}">${esc(pc.name)}</span></div>${h >= 9 ? `<span class="mk-ell" style="${fs(2)};color:${wordCol(pc)}">${esc(words(pc, now))}</span>` : ''}${rich ? loadParts(pc).map(([k, v]) => bar(k, v)).join('') : ''}${h >= 20 ? playing(pc) : ''}</div>`;
+    const card = (pc) => `<div ${tap(pc)} style="min-width:0;min-height:0;border-radius:2.2vmin;padding:${vm(Math.min(1.8, h * 0.14))} 1.8vmin;background:rgba(255,255,255,${pc.selected ? '.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)' : '.05)'};display:flex;flex-direction:column;justify-content:center;gap:${h >= 15 ? 0.9 : 0.3}vmin;overflow:hidden"><div class="mk-row" style="gap:1vmin">${dot(pc)}<span class="mk-ell" style="${fs(2.4)};font-weight:600${nameCol(pc)}">${esc(pc.name)}</span></div>${h >= 9 ? `<span class="mk-ell" style="${fs(2)};color:${wordCol(pc)}">${esc(words(pc, now))}</span>` : ''}${rich ? loadParts(pc).map(([k, v]) => bar(k, v)).join('') : ''}${h >= 20 ? playing(pc) : ''}</div>`;
     return out(grid(g, list.map(card).join('')));
   },
 
