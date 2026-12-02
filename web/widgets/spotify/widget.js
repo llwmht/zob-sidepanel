@@ -11,6 +11,7 @@ const LIST_MS = 30000;
 const TICK_MS = 1000;
 const ERROR_MS = 5000;
 const VOLUME_MS = 300;
+const LISTS_EVENT = 'spotify-lists';
 // The lists each style draws, as [view field, bridge method].
 const QUEUE = ['queue', 'spotify.queue'], RECENT = ['recent', 'spotify.recent'];
 const LISTS = { queue: [QUEUE], upNext: [QUEUE], mosaic: [QUEUE, RECENT], recent: [RECENT], devices: [['devices', 'spotify.devices']] };
@@ -100,6 +101,8 @@ export function mount(cell, ctx) {
       else flash(message(e));
     }
   };
+  // The queue changed: every Spotify widget reloads its lists, so Queue shows it at once.
+  const listsChanged = () => dispatchEvent(new Event(LISTS_EVENT));
   const refreshLists = async () => {
     listsAt = Date.now();
     if (view.liked === 'reconnect') askLiked(); // the owner may have reconnected since
@@ -188,7 +191,7 @@ export function mount(cell, ctx) {
       skipping = false;
     }
     await poll();
-    refreshLists();
+    listsChanged();
   };
   const like = async () => {
     const id = state.track && state.track.id, k = key;
@@ -228,10 +231,7 @@ export function mount(cell, ctx) {
       local({ progressMs: positionMs });
       act('spotify.seek', { positionMs });
     } else if (a.startsWith('device:')) act('spotify.transfer', { deviceId: a.slice(7), play: true }).then(refreshLists);
-    else if (a.startsWith('recent:')) {
-      const uri = a.slice(7), t = Array.isArray(view.recent) ? view.recent.find((x) => x.uri === uri) : null;
-      act('spotify.playUri', t && t.context ? { uri, context: t.context } : { uri }).then(refreshLists);
-    }
+    else if (a.startsWith('recent:')) act('spotify.addToQueue', { uri: a.slice(7) }).then(listsChanged);
     else if (a.startsWith('skip:')) skip(Number(a.slice(5)));
     // volume: pointer events below
   };
@@ -275,6 +275,7 @@ export function mount(cell, ctx) {
   view.reduceMotion = motion.matches;
   const onMotion = () => { view.reduceMotion = motion.matches; render(); };
   motion.addEventListener('change', onMotion);
+  addEventListener(LISTS_EVENT, refreshLists);
 
   // One timer, only while the page is shown: Spotify is asked every 5 s, the lists every 30 s; between answers the
   // progress moves each second. A hidden page pauses the animations.
@@ -307,5 +308,6 @@ export function mount(cell, ctx) {
     removeEventListener('pointerup', onUp, true);
     removeEventListener('pointercancel', onUp, true);
     motion.removeEventListener('change', onMotion);
+    removeEventListener(LISTS_EVENT, refreshLists);
   };
 }

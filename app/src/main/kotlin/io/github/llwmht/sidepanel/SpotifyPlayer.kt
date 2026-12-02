@@ -52,18 +52,10 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
         call("PUT", "/repeat?state=$mode")
     }
 
-    /** Plays [uri]; inside [context] (a playlist or album it was played from) when given, so what follows it plays
-     *  next. Spotify refuses the offset when the track is no longer there: the track alone then. */
-    fun playUri(uri: String, context: String? = null) {
+    /** Adds [uri] to the queue: it plays after the current track (and after tracks queued before it), the rest unchanged. */
+    fun addToQueue(uri: String) {
         require(PLAYABLE.matches(uri)) { "not a Spotify track or episode uri" }
-        if (!context.isNullOrEmpty()) {
-            require(CONTEXT.matches(context)) { "not a Spotify playlist or album uri" }
-            try {
-                call("PUT", "/play", JSONObject().put("context_uri", context).put("offset", JSONObject().put("uri", uri)).toString())
-                return
-            } catch (_: SpotifyException) { /* the track alone, below */ }
-        }
-        call("PUT", "/play", JSONObject().put("uris", JSONArray().put(uri)).toString())
+        call("POST", "/queue?uri=" + URLEncoder.encode(uri, "UTF-8"))
     }
 
     /** The next (at most 10) items in the queue, in order. */
@@ -77,10 +69,7 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
         val list = JSONObject(scoped("user-read-recently-played", "GET", "/recently-played?limit=10").body).optJSONArray("items") ?: JSONArray()
         return JSONArray((0 until minOf(10, list.length())).map {
             val h = list.getJSONObject(it)
-            // Where it was played from, when Spotify can start there at this track (a playlist or an album).
-            val context = h.optJSONObject("context")?.optString("uri")?.takeIf { c -> CONTEXT.matches(c) }
             item(h.getJSONObject("track")).apply { remove("durationMs") }.put("playedAt", h.optString("played_at"))
-                .put("context", context ?: JSONObject.NULL)
         })
     }
 
@@ -177,6 +166,5 @@ class SpotifyPlayer(private val http: Http, private val auth: SpotifyAuth) {
         const val RECONNECT = "reconnect"
         private val ID = Regex("[A-Za-z0-9]{1,64}")
         private val PLAYABLE = Regex("spotify:(track|episode):[A-Za-z0-9]{1,64}")
-        private val CONTEXT = Regex("spotify:(playlist|album):[A-Za-z0-9]{1,64}")
     }
 }

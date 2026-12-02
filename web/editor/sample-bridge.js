@@ -181,7 +181,7 @@ const ANSWERS = {
   'pc.select': () => null,
   'web.framing': () => ({ framing: 'allowed' }),
 };
-for (const a of ['play', 'pause', 'next', 'previous', 'seek', 'volume', 'transfer', 'shuffle', 'repeat', 'playUri', 'like']) ANSWERS['spotify.' + a] = () => null;
+for (const a of ['play', 'pause', 'next', 'previous', 'seek', 'volume', 'transfer', 'shuffle', 'repeat', 'addToQueue', 'like']) ANSWERS['spotify.' + a] = () => null;
 
 export const sampleBridge = {
   call(method, params) {

@@ -14,7 +14,7 @@ function files(dir) {
 }
 
 // Spotify actions go through the widget's act(method) helper, so the grep cannot see them.
-const SPOTIFY_ACTIONS = ['spotify.play', 'spotify.pause', 'spotify.next', 'spotify.previous', 'spotify.seek', 'spotify.volume', 'spotify.transfer', 'spotify.shuffle', 'spotify.repeat', 'spotify.playUri', 'spotify.like'];
+const SPOTIFY_ACTIONS = ['spotify.play', 'spotify.pause', 'spotify.next', 'spotify.previous', 'spotify.seek', 'spotify.volume', 'spotify.transfer', 'spotify.shuffle', 'spotify.repeat', 'spotify.addToQueue', 'spotify.like'];
 
 test('sampleBridgeAnswersEveryWidgetCall', async () => {
   const names = new Set(SPOTIFY_ACTIONS);
@@ -101,7 +101,7 @@ test('sample Spotify answers the M12 methods', async () => {
   assert.equal(st.shuffle, true);
   assert.equal(st.repeat, 'context');
   assert.equal(await sampleBridge.call('spotify.liked', { id: 'x' }), false);
-  for (const m of ['shuffle', 'repeat', 'playUri', 'like']) assert.equal(await sampleBridge.call('spotify.' + m, {}), null);
+  for (const m of ['shuffle', 'repeat', 'addToQueue', 'like']) assert.equal(await sampleBridge.call('spotify.' + m, {}), null);
 });
 
 test('markets.quotes rolling windows: times parallel to series, crypto around the clock, stocks in NYSE hours', async () => {

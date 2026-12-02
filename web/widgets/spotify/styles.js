@@ -313,7 +313,7 @@ export const STYLES = {
     return out(`${titles(s, view, gw >= 6 ? 4 : 2.8)}${eq(';margin:1.4vmin 0 .8vmin')}<div class="mk-row w-tertiary" style="${fs(2)};font-weight:600;white-space:nowrap"><span>${left}</span><span class="mk-fill"></span>${ctl ? `${ctl.html}<span class="mk-fill"></span>` : ''}<span${L ? ' style="visibility:hidden"' : ''}>${L ? left : right}</span></div>`);
   },
 
-  // The last tracks played with how long ago; a tap plays one again. Strip: covers side by side.
+  // The last tracks played with how long ago; a tap adds one to the queue, to play next. Strip: covers side by side.
   recent(s, box, view) {
     const c = setup(box), { gw, gh, W, H } = c;
     if (!s || !s.connected) return idle(c, s, view);
@@ -409,7 +409,7 @@ export const STYLES = {
   },
 
   // The current cover large, the queue's and the recent covers as a grid beside it (a queued one skips to it, a recent
-  // one plays on a tap);
+  // one is queued on a tap);
   // the title and play or pause under it when tall.
   mosaic(s, box, view) {
     const c = setup(box), { gh, W, H } = c;
