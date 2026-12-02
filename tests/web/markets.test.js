@@ -29,7 +29,7 @@ test('groupsFailedSymbols', () => {
   assert.deepEqual(groupResults([]), { rows: [], failed: [] });
 });
 
-import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, boxFor, periodLabel } from '../../web/widgets/markets/draw.js';
+import { esc, withPrice, dayRange, linePath, fitGrid, tint, cells, boxFor, periodLabel, shortSym } from '../../web/widgets/markets/draw.js';
 
 test('draw: esc, withPrice', () => {
   assert.equal(esc('<a & "b">'), '&lt;a &amp; &quot;b&quot;&gt;');
@@ -71,4 +71,10 @@ test('draw: tint, cells round-trip, periodLabel', () => {
   assert.equal(periodLabel('1d', 'suffix'), ' today');
   assert.equal(periodLabel('5d', 'range'), 'Week range');
   assert.equal(periodLabel('1y', 'compare'), 'This year');
+});
+
+test('shortSym drops the number Yahoo adds to newer coins, and nothing else', () => {
+  assert.equal(shortSym('HYPE32196-USD'), 'HYPE-USD');
+  assert.equal(shortSym('ASTER36341-USD'), 'ASTER-USD');
+  for (const s of ['BTC-USD', 'BRK-B', '^GSPC', 'EURUSD=X', 'MC.PA', 'SAP.DE']) assert.equal(shortSym(s), s);
 });
