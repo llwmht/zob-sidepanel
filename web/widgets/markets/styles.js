@@ -32,6 +32,8 @@ const sym = (q) => esc(shortSym(q.symbol));
 const vals = (q) => withPrice(q.series, q.price);
 // Widest price and % among the quotes, in vmin, so symbol columns get the rest instead of fixed widths.
 const pxW = (list, fs = 2.4) => Math.max(0, ...list.map((q) => textW(typeof q.price === 'number' ? formatPrice(q.price, q.currency) : '—', fs)));
+const TAPE_SPEED = 12; // Ticker's sideways tape, vmin per second
+const ROLL_S = 4; // Ticker's upward roll, seconds per row
 const pctW = (list, fs = 2) => Math.max(0, ...list.map((q) => textW(chg(q).pct, fs)));
 const pillW = (list) => Math.max(8.6, pctW(list) + 2);
 const fsOf = (sc) => `font-size:${sc.fs}vmin`;
@@ -274,6 +276,8 @@ export const STYLES = {
 
   // A scrolling tape: 1-3 sideways lanes in a wide cell, an upward roll otherwise. Reduced motion: List.
   // A negative delay of view.elapsed resumes the loop where it was, so a re-render does not restart it.
+  // The loop lasts as long as its content needs at a fixed speed, whatever the number of symbols; it is sized from
+  // the symbols with room for any price and %, so a price update does not change it (and jump the tape).
   ticker(quotes, box, view) {
     if (view.reduceMotion) return STYLES.list(quotes, box, view);
     const c = setup(box, 'ticker', view), { gw, w, h, u } = c;
@@ -283,22 +287,25 @@ export const STYLES = {
       const lanes = Math.max(1, Math.min(3, Math.floor(h / (7 * u)))), fs = Math.max(2, Math.min(h / lanes / u * 0.4, 3.4));
       const html = Array.from({ length: lanes }, (_, l) => {
         const ms = fill(quotes.slice(l * 2).concat(quotes.slice(0, l * 2)));
+        const span = ms.reduce((a, q) => a + textW(shortSym(q.symbol), fs) + textW('$12,345.67', fs) + textW('▼ +12.34%', fs) + 4 * fs, 0);
+        const dur = Math.max(4, Math.round(span / TAPE_SPEED * (1 + l * 0.27))); // lower lanes a little slower
         const items = ms.map((q) => {
           const x = chg(q), arrow = x.dir === 'up' ? '▲ ' : x.dir === 'down' ? '▼ ' : '';
           return `<span class="mk-tk"><b>${sym(q)}</b><span>${price(q)}</span><span class="${x.cls}">${arrow}${x.pct}</span></span>`;
         }).join('');
-        return `<div class="mk-lane" style="font-size:${fs}vmin"><div style="${delay(30 + l * 8)}">${items}${items}</div></div>`;
+        return `<div class="mk-lane" style="font-size:${fs}vmin"><div style="${delay(dur)}">${items}${items}</div></div>`;
       }).join('');
       return { html, charts: c.charts };
     }
     // The price is left out when the symbol would not fit beside it and the %.
     const tw = gw <= 3 ? pctW(quotes) : pillW(quotes), withPx = symCol(quotes, 99, 2).w <= w / u - pxW(quotes, 2.1) - tw - 3.2;
     const sc = symCol(quotes, w / u - tw - 1.6 - (withPx ? pxW(quotes, 2.1) + 1.6 : 0));
-    const rows = fill(quotes).map((q) => {
+    const list = fill(quotes);
+    const rows = list.map((q) => {
       const x = chg(q);
       return `<div class="mk-li" style="grid-template-columns:1fr${withPx ? ' auto' : ''} auto;height:${6.4 * u}px"><span class="mk-sym mk-ell" style="${fsOf(sc)}">${sym(q)}</span>${withPx ? `<span class="mk-px" style="font-size:2.1vmin">${price(q)}</span>` : ''}<span class="${gw <= 3 ? '' : 'mk-pill '}${x.cls}" style="font-weight:600;font-size:2vmin">${x.pct}</span></div>`;
     }).join('');
-    return { html: `<div class="w-title" style="margin-bottom:.6vmin">Markets</div><div class="mk-vt"><div style="${delay(24)}">${rows}${rows}</div></div>`, charts: c.charts };
+    return { html: `<div class="w-title" style="margin-bottom:.6vmin">Markets</div><div class="mk-vt"><div style="${delay(list.length * ROLL_S)}">${rows}${rows}</div></div>`, charts: c.charts };
   },
 };
 

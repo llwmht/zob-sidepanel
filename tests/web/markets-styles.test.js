@@ -114,9 +114,20 @@ test('spotlightNoFade: no fade when the shown symbol did not change', () => {
   for (const [gw, gh] of SIZES) assert.ok(!STYLES.spotlight(QUOTES, boxFor(gw, gh), { ...VIEW, fade: false }).html.includes('mk-spot'), `${gw}x${gh}`);
 });
 
+const durOf = (html) => +html.match(/animation-duration:([\d.]+)s/)[1];
 test('tickerElapsed: the tape and the roll resume at the elapsed time', () => {
-  assert.ok(STYLES.ticker(QUOTES, boxFor(9, 2), { ...VIEW, elapsed: 40 }).html.includes('animation-delay:-10s'), 'lane 0 lasts 30 s');
-  assert.ok(STYLES.ticker(QUOTES, boxFor(3, 4), { ...VIEW, elapsed: 30 }).html.includes('animation-delay:-6s'), 'roll lasts 24 s');
+  const lane = durOf(STYLES.ticker(QUOTES, boxFor(9, 2), VIEW).html);
+  assert.ok(STYLES.ticker(QUOTES, boxFor(9, 2), { ...VIEW, elapsed: lane + 10 }).html.includes('animation-delay:-10s'), `lane 0 lasts ${lane} s`);
+  assert.ok(STYLES.ticker(QUOTES, boxFor(3, 4), { ...VIEW, elapsed: 30 }).html.includes('animation-delay:-6s'), 'roll: 6 rows of 4 s');
+});
+
+test('tickerSpeed: the tape moves at one speed whatever the number of symbols, and prices do not change it', () => {
+  const twice = [...QUOTES, ...QUOTES.map((q) => ({ ...q, symbol: q.symbol + 'X' }))];
+  const one = durOf(STYLES.ticker(QUOTES, boxFor(12, 1), VIEW).html), two = durOf(STYLES.ticker(twice, boxFor(12, 1), VIEW).html);
+  assert.ok(Math.abs(two / one - 2) < 0.25, `${one} s for 6 symbols, ${two} s for 12`);
+  const moved = QUOTES.map((q) => ({ ...q, price: q.price * 3.7, changePercent: -q.changePercent * 4 }));
+  assert.equal(durOf(STYLES.ticker(moved, boxFor(12, 1), VIEW).html), one);
+  assert.equal(durOf(STYLES.ticker(twice, boxFor(3, 4), VIEW).html), 2 * durOf(STYLES.ticker(QUOTES, boxFor(3, 4), VIEW).html));
 });
 
 test('tickerFills: one or two symbols repeat so a copy has at least 6 items', () => {
