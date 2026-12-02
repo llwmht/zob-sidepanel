@@ -53,6 +53,15 @@ test('pageStyle: zoom, dark and locked', () => {
   assert.match(pageStyle({ zoom: 100, locked: true }), /pointer-events:none/);
 });
 
+test('pageStyle: the iframe background is white in both modes (the dark filter inverts it)', () => {
+  assert.match(pageStyle({ zoom: 100 }), /background:#fff;/);
+  assert.match(pageStyle({ zoom: 100, dark: true }), /background:#fff;/);
+});
+
+test('Browser: the reload button is labelled', () => {
+  assert.match(FRAMES.browser(OPTS.plain, boxFor(4, 4), {}).html, /data-reload aria-label="Reload"/);
+});
+
 test('messageHtml: two lines from 16vmin high, one under, a row under 9vmin; escaped', () => {
   const lines = ["Can't show <x>", "The site doesn't allow being framed"];
   const m = (h) => messageHtml(lines, { w: 800, h: h * 8, u: 8 });
@@ -62,5 +71,6 @@ test('messageHtml: two lines from 16vmin high, one under, a row under 9vmin; esc
   assert.match(m(12), /flex-direction:column/);
   assert.match(m(6), /flex-direction:row/);
   assert.match(m(6), /Can&#39;t show &lt;x&gt;/);
+  assert.doesNotMatch(messageHtml([], { w: 800, h: 160, u: 8 }), /undefined/);
   assert.doesNotMatch(messageHtml(['Only https pages can be shown'], { w: 800, h: 160, u: 8 }), /undefined/);
 });
