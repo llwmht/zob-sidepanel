@@ -50,7 +50,9 @@ export function mount(cell, ctx) {
       else cell.dataset.glass = 'off';
       cell.dispatchEvent(new Event('glasschange', { bubbles: true }));
     }
+    const focused = body.contains(document.activeElement) && document.activeElement.matches('[data-reload]');
     body.innerHTML = html;
+    if (focused) body.querySelector('[data-reload]')?.focus(); // the redraw replaces the button
     const slot = body.querySelector('[data-slot]'), m = lines();
     if (m) slot.innerHTML = messageHtml(m, { w: slot.clientWidth, h: slot.clientHeight, u });
     holder.hidden = !frame || !answered || refused || reloading;

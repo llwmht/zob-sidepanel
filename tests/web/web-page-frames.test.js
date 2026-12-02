@@ -93,6 +93,17 @@ test('messageHtml: lines wrap to 2 in the column, one line with an ellipsis in t
   assert.match(m(8.9), /flex-direction:row/);
 });
 
+test('messageHtml: the first line takes the rows a tall slot leaves, 2 to 4', () => {
+  const m = (h, lines = ['Only https pages can be shown']) => messageHtml(lines, { w: 160, h: h * 8, u: 8 });
+  assert.match(m(12), /-webkit-line-clamp:2;/);
+  assert.match(m(13), /-webkit-line-clamp:3;/);
+  assert.match(m(40), /-webkit-line-clamp:4;/);
+  // with the second line shown its 2 rows come off first
+  const both = m(16, ["Can't show x", "The site doesn't allow being framed"]);
+  assert.equal((both.match(/-webkit-line-clamp:2;/g) || []).length, 2);
+  assert.match(m(20, ['a', 'b']), /-webkit-line-clamp:3;[^]*-webkit-line-clamp:2;/);
+});
+
 test('addressOf: https shows the page, http gets its own message, anything else none', async () => {
   const { addressOf } = await import('../../web/widgets/web-page/widget.js');
   assert.deepEqual(addressOf(' https://Garden.local:8443/x?y=1 '), { kind: 'https', url: 'https://garden.local:8443/x?y=1', host: 'garden.local:8443' });
