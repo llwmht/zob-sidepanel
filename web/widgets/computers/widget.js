@@ -56,7 +56,8 @@ export function mount(cell, ctx) {
     try {
       const answer = await ctx.bridge.call('pc.list');
       if (dead) return;
-      list = Array.isArray(answer) ? answer : [];
+      if (!Array.isArray(answer)) throw new Error('pc.list gave no list'); // a bridge error: "Computers unavailable"
+      list = answer;
       render();
     } catch (e) {
       if (dead) return;

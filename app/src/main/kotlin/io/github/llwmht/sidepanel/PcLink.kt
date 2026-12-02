@@ -36,6 +36,8 @@ class PcLink(
         val busy = AtomicBoolean(false)
     }
 
+    private data class Snap(val online: Boolean, val result: JSONObject?, val netFailure: Boolean, val seenAt: Long?)
+
     /** A network failure after which [resolve] gave a new address: not cached, the next poll goes there. */
     private class Moved(cause: IOException) : IOException(cause)
 
@@ -63,11 +65,12 @@ class PcLink(
         if (due.isNotEmpty()) background.execute { due.forEach { try { state(it) } catch (e: Exception) {} } }
         return JSONArray(pcs.map { pc ->
             val l = links[pc.id]
-            val o = JSONObject().put("id", pc.id).put("name", pc.name).put("online", l?.online == true).put("selected", pc.id == sel)
-            val r = l?.result
-            if (l?.online == true && r != null) summaryOf(r).let { sum -> sum.keys().forEach { k -> o.put(k, sum.get(k)) } }
-            l?.seenAt?.let { o.put("seenAt", it) }
-            if (l != null && !l.online && !l.netFailure) r?.optString("error")?.takeIf { it.isNotEmpty() }?.let { o.put("error", it) }
+            // One snapshot under the lock record() writes with, so online, result and the rest agree.
+            val (online, r, net, seen) = if (l == null) Snap(false, null, false, null) else synchronized(l) { Snap(l.online, l.result, l.netFailure, l.seenAt) }
+            val o = JSONObject().put("id", pc.id).put("name", pc.name).put("online", online).put("selected", pc.id == sel)
+            if (online && r != null) summaryOf(r).let { sum -> sum.keys().forEach { k -> o.put(k, sum.get(k)) } }
+            seen?.let { o.put("seenAt", it) }
+            if (l != null && !online && !net) r?.optString("error")?.takeIf { it.isNotEmpty() }?.let { o.put("error", it) }
             o
         })
     }
@@ -163,11 +166,14 @@ class PcLink(
     }
 
     private fun record(link: Link, r: JSONObject, moved: Boolean, network: Boolean) {
-        link.at = now()
-        link.online = r.optBoolean("online")
-        link.netFailure = network
-        if (link.online) link.seenAt = link.at
-        link.result = if (moved) null else r
+        synchronized(link) {
+            link.at = now()
+            val online = r.optBoolean("online")
+            link.online = online
+            link.netFailure = network
+            if (online) link.seenAt = link.at
+            link.result = if (moved) null else r
+        }
     }
 
     private fun errorOf(pc: PairedPc, e: Exception): String = when (e) {
