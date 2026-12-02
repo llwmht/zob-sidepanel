@@ -110,7 +110,7 @@ function historySvg(c, pts, now, ch) {
   }
   return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" style="flex:none;width:100%;height:${vm(ch)};display:block;overflow:visible">${bands}<line x1="0" x2="100" y1="${y(20)}" y2="${y(20)}" stroke="rgba(255,255,255,.12)" stroke-dasharray="1 1.5" vector-effect="non-scaling-stroke"/><path d="${area}" fill="${c.st.colour}" opacity=".18"/><path d="${d}" fill="none" stroke="${c.st.colour}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
-const STATUS = { full: 'Full', charging: 'Charging', held: 'Held', plugged: 'Not charging', battery: 'Discharging' };
+const STATUS = { full: 'Full', charging: 'Charging', held: 'Held', plugged: 'Plugged in', battery: 'Discharging' };
 
 export const STYLES = {
   // Today's ring: the level round, the % inside (bolt while charging), the state and time under it or beside it.

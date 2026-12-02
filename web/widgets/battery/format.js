@@ -33,10 +33,24 @@ export const estimate = (history, now) => { const t = trend(history, now); retur
 // 48 → "48 min", 95 → "1 h 35".
 const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
 
+// The points where the level went up in the climb going on now: back from the latest level change while each change
+// is a rise at most 15 min before the next one (a fall, a stall or a gap ends it); [] when the latest change is no rise.
+function climb(run) {
+  const ups = [];
+  for (let i = run.length - 1; i > 0; i--) {
+    if (run[i].level === run[i - 1].level) continue;
+    if (run[i].level < run[i - 1].level || (ups.length && ups[0].t - run[i].t > 15 * MIN)) break;
+    ups.unshift(run[i]);
+  }
+  return ups;
+}
+
 /**
  * The state: kind full / charging / held / plugged / battery, the words, the colour, the time ("" without an
- * estimate) and the level (0-100). Held: plugged with ≥ 30 min of plugged history and the level not risen over the
- * last 30 min (the owner's charge limiter keeps Android saying "charging"); with less history, Android's status.
+ * estimate) and the level (0-100). The owner's charge limiter keeps Android saying "charging" while it holds the level
+ * at 55-60 %, so plugged and not full is charging only while the level rises: the latest level change since the plug
+ * was a rise ≤ 15 min ago. Any other change, or none in ≥ 30 min plugged → held. No change yet, plugged < 30 min or
+ * no history → Android's status. "Full in" only from the current climb (≥ 10 min, ≥ 2 points between its rises).
  */
 export function stateOf(b, now) {
   b = b || {};
@@ -45,14 +59,16 @@ export function stateOf(b, now) {
   const src = Object.hasOwn(SRC, b.plugged) ? b.plugged : null, plugged = !!src || status === 'charging' || status === 'full';
   const done = (kind, words, colour = GREEN, time = '') => ({ kind, words, colour, time, level });
   if (status === 'full' || (plugged && level >= 100)) return done('full', 'Plugged in · Full');
-  const t = trend(b.history, now);
   if (plugged) {
-    const run = lastRun(pointsOf(b.history, now)), base = [...run].reverse().find((p) => p.t <= now - 30 * MIN);
-    // A base from before a gap (the app not running) says nothing about the last 30 minutes.
-    if (run.length && run[0].plugged && base && base.t >= now - 60 * MIN && level <= base.level) return done('held', 'Plugged in · Held');
-    if (status === 'charging') return done('charging', src ? `Charging · ${SRC[src]}` : 'Charging', GREEN, t && t.rising ? `Full in ${dur(t.minutes)}` : '');
+    const run = lastRun(pointsOf(b.history, now)), on = run.length && run[0].plugged ? run : [];
+    const ups = climb(on), a = ups[0], z = ups[ups.length - 1];
+    const changed = on.some((p, i) => i > 0 && p.level !== on[i - 1].level);
+    if (changed ? !(z && z.t >= now - 15 * MIN) : on.length > 0 && on[0].t <= now - 30 * MIN) return done('held', 'Plugged in · Held');
+    const rose = z ? z.level - a.level : 0, span = z ? (z.t - a.t) / MIN : 0;
+    const time = rose >= 2 && span >= 10 ? `Full in ${dur(Math.round((100 - z.level) * span / rose))}` : '';
+    if (status === 'charging') return done('charging', src ? `Charging · ${SRC[src]}` : 'Charging', GREEN, time);
     return done('plugged', 'Plugged in');
   }
-  const colour = level <= 10 ? RED : level <= 20 ? ORANGE : GREEN;
+  const t = trend(b.history, now), colour = level <= 10 ? RED : level <= 20 ? ORANGE : GREEN;
   return done('battery', level <= 20 ? 'On battery · Low' : 'On battery', colour, t && !t.rising ? `${dur(t.minutes)} left` : '');
 }

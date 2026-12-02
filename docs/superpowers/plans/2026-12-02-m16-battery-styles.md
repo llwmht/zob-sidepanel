@@ -26,10 +26,13 @@ tests/web/`).
   unless level or plugged changed, last 24 h.
 - Words: "Plugged in · Full"; "Charging · Plugged in" / "· USB" / "· Wireless"; "Plugged in · Held"; "Plugged in";
   "On battery"; "On battery · Low" (≤ 20 %); "Full in 48 min" / "1 h 35 left" (`h mm` from 60 min).
-- Held rule: plugged, not full, ≥ 30 min of history, level not risen over the last 30 min → held (green, no bolt, no
-  time). Under 30 min of history → Android's status as is. Full = status full or level 100 while plugged.
-- Estimate: last 60 min of history with no plugged change, span ≥ 20 min, level moved ≥ 2 points → minutes to 0 %
-  (battery) or 100 % (charging); else null (no text).
+- Held rule (owner's decision, the limiter's 55–60 % sawtooth): plugged and not full → charging only when the latest
+  level change since the plug was a rise ≤ 15 min ago; any other change, or none in ≥ 30 min plugged → held (green, no
+  bolt, no time). No change yet and plugged < 30 min, or no history → Android's status as is. Full = status full or
+  level 100 while plugged.
+- Estimate: on battery, last 60 min of history with no plugged change, span ≥ 20 min, level moved ≥ 2 points →
+  minutes to 0 %. "Full in" only from the current climb (rises ≤ 15 min apart back from the latest, no fall), its rises
+  spanning ≥ 10 min and ≥ 2 points; else no text.
 - Colours: battery green `#30d158`, ≤ 20 % orange `#ff9f0a`, ≤ 10 % red `#ff453a`; plugged/charging/full/held green;
   health not good in orange.
 - Text ≥ 2vmin, weights 300–600; one cell high: rings/dials become a small mark with the % beside it.

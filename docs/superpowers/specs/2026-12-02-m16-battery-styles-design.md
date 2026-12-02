@@ -42,9 +42,9 @@ today a plugged-in full tablet reads "On battery" because Android reports it as 
   passed since the last point, from `ACTION_BATTERY_CHANGED` while the app runs and on each `battery` call; keeps 24 h;
   saved to `files/battery-history.json` so a restart keeps it; a corrupt file is ignored and replaced.
 
-**Time estimate (web, pure):** the rate over the last 60 minutes of history while the plugged state did not change,
-when that span is ≥ 20 minutes and the level moved ≥ 2 points; on battery → minutes left to 0 %, charging → minutes to
-100 %; `null` otherwise (no text shown). Full → no estimate.
+**Time estimate (web, pure):** on battery → minutes left to 0 %, from the rate over the last 60 minutes of history
+while the plugged state did not change, when that span is ≥ 20 minutes and the level moved ≥ 2 points. Charging →
+minutes to 100 % from the current climb only (see "The charge limiter"). No text otherwise. Full or held → no estimate.
 
 ## Words and colours
 
@@ -106,12 +106,21 @@ Rules for every style:
 
 ## Owner's answer: the charge limiter
 
-The owner's tablet runs `device/shield-k1/charge-limit.sh`, which holds the battery at 55–60 % by switching the
-charger off; Android keeps reporting `Charging` meanwhile. The owner chose **"Plugged in · Held"**: when the tablet is
-plugged and the level has not risen over the last 30 minutes of history (and it is not full), the widget shows
-"Plugged in · Held" — no bolt, no time estimate, green. "Charging" (bolt, "Full in …") shows only while the level
-actually rises. With under 30 minutes of history, Android's status is used as is. This is decided in the web layer
-(`stateOf(b, history, now)`), so the app keeps sending Android's raw `status`.
+The owner's tablet runs `device/shield-k1/charge-limit.sh`, which keeps the battery between 55 % and 60 % by
+switching the charger off at 60 % and back on at 55 %: a sawtooth, rising about 55→60 while charging, then falling
+slowly with the charger off. Android keeps reporting `Charging` throughout. The owner chose **"Plugged in · Held"**:
+"Charging" (bolt, "Full in …") shows only while the level actually rises; otherwise plugged and not full reads
+"Plugged in · Held" — no bolt, no time estimate, green. The thresholds, from the history since the tablet was plugged:
+
+- Charging: the latest level change was a rise, ≤ 15 min ago.
+- Held: any other latest change (a fall, or a rise over 15 min ago), or no change in ≥ 30 min plugged.
+- No change yet and plugged < 30 min, or no history: Android's status as is.
+- "Full in": only from the current climb (the rises back from the latest one, each ≤ 15 min after the one before; a
+  fall, a stall or a gap ends it), when its rises span ≥ 10 min and ≥ 2 points; otherwise no time. On the limiter's
+  short climb it may not appear.
+- Full is unchanged: status full, or level 100 while plugged.
+
+This is decided in the web layer (`stateOf(b, now)`), so the app keeps sending Android's raw `status`.
 
 ## Left to the builder
 
