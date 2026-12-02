@@ -64,27 +64,26 @@ Files: modify `app/src/main/kotlin/io/github/llwmht/sidepanel/PcLink.kt`, `docs/
   `seenAt`, no `error`.
 - Commit `feat(app): pc.list carries load, music, last seen and error per computer`.
 
-### Task 2: Web — words, fitting and the List, Cards, Tiles and Status styles
+### Task 2: Web — words, fitting and the List, Cards, Tiles, Status and Dots styles
 Files: create `web/widgets/computers/styles.js`; test `tests/web/computers-styles.test.js`.
 - Exports: `words(pc, now) → string`, `shortWords(pc, now) → string`, `gridFor(n, W, H, gap, minW, minH) →
   {cols, rows, w, h} | null` (the prototype's `fitGrid`, renamed: `draw.js` already has a different `fitGrid`), `oneLine(pc, W, lead, tail, tailW, view, nameSize?) → html` (the prototype's `keep`
-  rule), and `STYLES` with `list`, `cards`, `tiles`, `status` ported from the prototype. `view = {now, idPrefix}`;
+  rule), and `STYLES` with `list`, `cards`, `tiles`, `status`, `dots` ported from the prototype (Tiles falls back to Dots, Cards to List). `view = {now, idPrefix}`;
   box from `boxFor` (`{w, h, u}`), text widths with `textW` from `web/widgets/draw.js`.
 - Tests: `words` (selected online → "Connected"; online → "Online"; seenAt 2 h 10 min ago → "Offline · 2 h ago";
   30 s ago → "Offline · 1 min ago"; 3 days → "Offline · 3 d ago"; no seenAt → "Offline"; error → its words); the
-  four styles × sizes `[[2,1],[3,1],[6,1],[9,1],[2,2],[3,2],[6,2],[3,4],[4,4],[8,4],[12,8],[2,8]]` × {1, 2, 4, 8 PCs,
+  five styles × sizes `[[2,1],[3,1],[6,1],[9,1],[2,2],[3,2],[6,2],[3,4],[4,4],[8,4],[12,8],[2,8]]` × {1, 2, 4, 8 PCs,
   selected offline, an error, old shape `{id, name, online, selected}` only} — no NaN/undefined/null, every id in a
   `data-pc` or counted in "+N", no "CPU" for an offline or old-shape PC; a name and id with `<"&` escaped.
-- Commit `feat(computers): words, grid fitting and the List, Cards, Tiles and Status styles`.
+- Commit `feat(computers): words, grid fitting and the List, Cards, Tiles, Status and Dots styles`.
 
-### Task 3: Web — Switcher, Focus, Dots, Strip, manifest, samples
+### Task 3: Web — Switcher, Focus, Strip, manifest, samples
 Files: `web/widgets/computers/styles.js`, `web/widgets/computers/manifest.json`, `web/editor/sample-bridge.js`
 (`pc.list`: the spec's 3 PCs, `seenAt` from `Date.now()`); tests in `tests/web/computers-styles.test.js`.
-- The four styles from the prototype; `STYLE_NAMES` in manifest order. Tiles falls back to Dots and Cards to List
-  as in the prototype.
+- The three styles from the prototype; `STYLE_NAMES` in manifest order.
 - Tests: the same matrix for all 8; manifest order, default, description; Strip with 3 PCs (2 online) at 9×1 has
   "2 of 3 online"; Status has "computers online"; Switcher marks the selected segment.
-- Commit `feat(computers): Switcher, Focus, Dots and Strip styles, the style setting`.
+- Commit `feat(computers): Switcher, Focus and Strip styles, the style setting`.
 
 ### Task 4: Widget, CSS, docs
 Files: rewrite `web/widgets/computers/widget.js`; `web/widgets/widgets.css` (drop `.w.cmp` and `.cmp-*`, add what
