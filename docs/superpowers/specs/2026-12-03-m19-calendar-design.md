@@ -67,7 +67,7 @@ the owner picked (calendar, then RSS; Linux/macOS agents later).
 | `style` | choice, `preview: true` | `today` | `today` Today, `columns` Columns, `agenda` Agenda, `grid` Grid |
 | `cal1Url` … `cal4Url` | string | `""` | ICS link; `webcal://` is read as `https://`; any other scheme is refused in the editor and by the shell |
 | `cal1Name` … `cal4Name` | string | `""` | Shown in a feed's error note and the legend; empty → the link's host (`calendar.google.com`) |
-| `cal1Color` … `cal4Color` | choice | pink, blue, amber, green | `pink` `blue` `amber` `green` `violet` `teal` |
+| `cal1Color` … `cal4Color` | choice | pink, blue, amber, green | `pink` `blue` `amber` `green` `violet` `teal` `red` |
 
 Description: "Your week from up to four calendar links (Google, iCloud, Outlook)". Default size 8×4.
 

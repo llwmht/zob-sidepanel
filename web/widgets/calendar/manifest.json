@@ -9,15 +9,15 @@
     },
     "cal1Url": { "type": "string", "default": "", "label": "Calendar 1 link", "placeholder": "https://… or webcal://…" },
     "cal1Name": { "type": "string", "default": "", "label": "Calendar 1 name" },
-    "cal1Color": { "type": "choice", "default": "pink", "label": "Calendar 1 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"]] },
+    "cal1Color": { "type": "choice", "default": "pink", "label": "Calendar 1 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"], ["red", "Red"]] },
     "cal2Url": { "type": "string", "default": "", "label": "Calendar 2 link", "placeholder": "https://… or webcal://…" },
     "cal2Name": { "type": "string", "default": "", "label": "Calendar 2 name" },
-    "cal2Color": { "type": "choice", "default": "blue", "label": "Calendar 2 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"]] },
+    "cal2Color": { "type": "choice", "default": "blue", "label": "Calendar 2 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"], ["red", "Red"]] },
     "cal3Url": { "type": "string", "default": "", "label": "Calendar 3 link", "placeholder": "https://… or webcal://…" },
     "cal3Name": { "type": "string", "default": "", "label": "Calendar 3 name" },
-    "cal3Color": { "type": "choice", "default": "amber", "label": "Calendar 3 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"]] },
+    "cal3Color": { "type": "choice", "default": "amber", "label": "Calendar 3 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"], ["red", "Red"]] },
     "cal4Url": { "type": "string", "default": "", "label": "Calendar 4 link", "placeholder": "https://… or webcal://…" },
     "cal4Name": { "type": "string", "default": "", "label": "Calendar 4 name" },
-    "cal4Color": { "type": "choice", "default": "green", "label": "Calendar 4 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"]] }
+    "cal4Color": { "type": "choice", "default": "green", "label": "Calendar 4 colour", "options": [["pink", "Pink"], ["blue", "Blue"], ["amber", "Amber"], ["green", "Green"], ["violet", "Violet"], ["teal", "Teal"], ["red", "Red"]] }
   }
 }
