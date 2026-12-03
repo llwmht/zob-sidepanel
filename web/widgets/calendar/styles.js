@@ -7,6 +7,7 @@ import { DAY, startOfDay, addDays, mondayOf, dayEvents, lanes, fmtTime, untilLab
 const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const FS_E = 2.4; // event titles
+const BLK_H = 2.4; // a grid block's min-height (.cal-blk)
 const DAY_H = 3.6, MORE_H = 3, FOOT_H = 3.2, LEGEND_H = 3.2, AD_ROWS = 2, HEAD_H = 3.8, ROW_H = 4.4, ALLDAY_H = 4.5, GAP = 0.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pc = (v) => +v.toFixed(2);
@@ -209,10 +210,12 @@ function grid(m, box, view) {
     for (let h = Math.ceil(lo / step) * step; h <= hi; h += step) labels += `<span style="top:${y(h)}%">${String(h % 24).padStart(2, '0')}${wide ? ':00' : ''}</span>`;
     const cols = ds.map((d, i) => {
       let s = '';
-      for (const { e, col, cols: k } of lanes(segs[i].map((x) => ({ ...x, start: clamp(x.s, lo, hi), end: Math.max(clamp(x.t, lo, hi), clamp(x.s, lo, hi) + 0.25) })))) {
+      // Lanes by the drawn extent: a short block keeps its BLK_H min-height, so it reaches past its end.
+      const minH = Math.max(0.25, BLK_H / rowH);
+      for (const { e, col, cols: k } of lanes(segs[i].map((x) => ({ ...x, start: clamp(x.s, lo, hi), end: Math.max(clamp(x.t, lo, hi), clamp(x.s, lo, hi) + minH) })))) {
         // Lines of 2.3vmin in the block (min-height 2.4, padding 0.4): the time only above a title line, the title
         // clamped to the lines left, one line with an ellipsis when that is all there is.
-        const room = Math.max(2.4, (y(e.t) - y(e.s)) / 100 * (hi - lo) * rowH) - 0.4, time = wide && room >= 4.6;
+        const room = Math.max(BLK_H, (y(e.t) - y(e.s)) / 100 * (hi - lo) * rowH) - 0.4, time = wide && room >= 4.6;
         const nl = Math.max(1, Math.floor((room - (time ? 2.3 : 0)) / 2.3));
         s += `<div class="cal-blk${state(e.e, now)}" style="top:${y(e.s)}%;height:${pc(y(e.t) - y(e.s))}%;left:${pc(col / k * 100)}%;width:${pc(100 / k)}%;${tint(e.e)}">${time ? `<span class="cal-t">${timeOn(e.e, d)}</span>` : ''}<span class="cal-bt${nl === 1 ? ' cal-one' : ''}"${nl > 1 ? ` style="-webkit-line-clamp:${nl}"` : ''}>${esc(e.e.title)}</span></div>`;
       }

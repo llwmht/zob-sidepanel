@@ -199,3 +199,23 @@ test('agendaLongEvent: a timed event over a day starts "18:00 →", is "All day"
   const dst = STYLES.agenda(merge([{ events: [ev('Shift', new Date(2027, 2, 27, 18).getTime(), new Date(2027, 2, 28, 18).getTime())] }], CALS, spring), boxFor(12, 8), { now: spring }).html;
   assert.ok(dst.includes('<b>18:00 →</b> Shift') && dst.includes('<b>until 18:00</b> Shift'), dst);
 });
+
+// A grid block's left and width (%), by title.
+const blkOf = (html, t) => {
+  const b = html.split('<div class="cal-blk').find((x) => x.includes(t));
+  const [, left, width] = b.match(/left:([\d.]+)%;width:([\d.]+)%/);
+  return { left: +left, width: +width };
+};
+
+test('gridShortThenNext: a 15 min block drawn at its minimum height does not cover the next event', () => {
+  for (const [w, h] of [[12, 8], [8, 4], [3, 8]]) {
+    const m = merge([{ events: [ev('Standup', at(3, 9, 45), at(3, 10)), ev('Workshop', at(3, 10), at(3, 11))] }], CALS, NOW);
+    const html = STYLES.grid(m, boxFor(w, h), VIEW).html;
+    const a = blkOf(html, 'Standup'), b = blkOf(html, 'Workshop');
+    assert.ok(a.left + a.width <= b.left || b.left + b.width <= a.left, `${w}x${h} ${JSON.stringify([a, b])}`);
+  }
+  const hours = merge([{ events: [ev('Standup', at(3, 9), at(3, 10)), ev('Workshop', at(3, 10), at(3, 11))] }], CALS, NOW);
+  const html = STYLES.grid(hours, boxFor(12, 8), VIEW).html;
+  assert.equal(blkOf(html, 'Standup').width, 100);
+  assert.equal(blkOf(html, 'Workshop').width, 100);
+});
