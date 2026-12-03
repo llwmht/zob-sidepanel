@@ -69,8 +69,9 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
     fun resolve(id: String?): Pair<TimeZone, Boolean> {
         if (id == null) return device to true
         val olson = id.takeIf { it in KNOWN_IDS } ?: windowsZone(id) ?: vtzLocations[id]?.takeIf { it in KNOWN_IDS }
-        if (olson == null) unknownZones += id
-        return if (olson != null) TimeZone.getTimeZone(olson) to true else device to false
+        val zone = olson?.let(TimeZone::getTimeZone) ?: offsetZone(id)
+        if (zone == null) unknownZones += id
+        return if (zone != null) zone to true else device to false
     }
 
     class Built(val ev: IcsEvent, val cancelled: Boolean)
@@ -164,6 +165,17 @@ private fun unescape(s: String): String {
         i++
     }
     return sb.toString()
+}
+
+private val OFFSET_ID = Regex("""(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?""", RegexOption.IGNORE_CASE)
+
+/** iCloud's "GMT+0100", "GMT-04:00", "UTC+1" as a fixed-offset zone; null when [id] is not one. */
+private fun offsetZone(id: String): TimeZone? {
+    val (sign, h, m) = OFFSET_ID.matchEntire(id.trim())?.destructured ?: return null
+    val mm = m.ifEmpty { "00" }
+    if (h.toInt() > 23 || mm.toInt() > 59) return null
+    // The canonical custom ID reads the same on the JVM and on Android; "GMT" back means it was refused.
+    return TimeZone.getTimeZone("GMT$sign${h.padStart(2, '0')}:$mm").takeIf { it.id != "GMT" }
 }
 
 /** "yyyyMMdd" (midnight in [zone]), "yyyyMMdd'T'HHmmss" (in [zone]) or the same with a trailing Z (UTC). */
