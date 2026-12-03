@@ -70,6 +70,12 @@ class RecurTest {
         assertEquals("2026-12-09 23:30", local(time.events.last().start))
     }
 
+    @Test fun dtstartAlwaysFirst() {
+        // 2 Nov 2026 is a Monday: it is shown and counts as one of the three.
+        assertEquals(listOf("2026-11-02 10:00", "2026-11-03 10:00", "2026-11-10 10:00"),
+            starts(run(at(2026, 11, 1), at(2027, 1, 1), "DTSTART:20261102T100000", "RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=3")))
+    }
+
     @Test fun intervalTwoWeeks() {
         assertEquals(listOf("2026-11-02 08:00", "2026-11-16 08:00", "2026-11-30 08:00", "2026-12-14 08:00", "2026-12-28 08:00"),
             starts(run(at(2026, 11, 1), at(2027, 1, 1), "DTSTART:20261102T080000", "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;WKST=MO")))
@@ -120,6 +126,10 @@ class RecurTest {
         val ended = run(at(2026, 12, 1), at(2026, 12, 8), "DTSTART:20190107T100000",
             "RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1;UNTIL=20200101T000000Z")
         assertEquals(0, ended.skipped)
+        // A DATE UNTIL keeps its whole day: a window from noon that day is still touched.
+        val sameDay = run(at(2026, 12, 1, 12), at(2026, 12, 8), "DTSTART:20190107T100000",
+            "RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1;UNTIL=20261201")
+        assertEquals(1, sameDay.skipped)
         // An unknown zone that is also unsupported still counts once; its first occurrence shows.
         val both = run(at(2026, 12, 1), at(2026, 12, 8), "DTSTART;TZID=Mars Time:20261202T100000", "RRULE:FREQ=HOURLY")
         assertEquals(1, both.events.size)
