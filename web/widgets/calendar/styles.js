@@ -1,0 +1,194 @@
+// The Calendar styles, after the approved mockup (week-layout.html). Each takes the merged model (model.js merge),
+// the body box {w, h, u} (px, u = 1vmin) and the view {now}, and returns {html}. Sizes are in vmin; the heights
+// below are what the CSS (.cal-* in widgets.css) gives, so a day shows the events that fit and then "+N more".
+import { esc, cells, textW } from '../draw.js';
+import { DAY, startOfDay, addDays, mondayOf, dayEvents, lanes, fmtTime, untilLabel } from './model.js';
+
+const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const FS_E = 2.4; // event titles
+const DAY_H = 3.6, MORE_H = 3, FOOT_H = 3.2, HEAD_H = 3.8, ROW_H = 4.4, ALLDAY_H = 4.5, GAP = 0.8;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pc = (v) => +v.toFixed(2);
+const fs = (v) => `font-size:${pc(v)}vmin`;
+const short = (ms) => { const d = new Date(ms); return `${DAY3[d.getDay()]} ${d.getDate()}`; };
+const long = (ms) => { const d = new Date(ms); return `${DAYS[d.getDay()]} ${d.getDate()}`; };
+const hours = (ms) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
+// The calendar colour on the left and at 18 % behind (8-digit hex: the K1's Chrome 101 has no color-mix()).
+const tint = (e) => `border-color:${e.color || '#ffffff'};background:${e.color || '#ffffff'}2e`;
+const state = (e, now) => (e.end <= now ? ' cal-past' : !e.allDay && e.start <= now ? ' cal-on' : '');
+const lines = (s, size, wv) => (textW(s, size) > wv ? 2 : 1);
+const more = (n) => `<div class="cal-more w-muted">+${n} more</div>`;
+const days = (n) => (n > 1 ? `${n} days` : 'All day');
+
+// An event's time on day `d`: its start, "until 01:00" when it began the day before, "All day".
+function timeOn(e, d) {
+  if (e.allDay || (e.start < d && e.end > addDays(d, 1))) return 'All day';
+  return e.start < d ? `until ${fmtTime(e.end)}` : fmtTime(e.start);
+}
+
+// A stacked chip: the time (and place) on top, the title under it on up to 2 lines. wv: the chip's width.
+const chipH = (e, wv) => 4.1 + lines(e.title, FS_E, wv - 1.7) * FS_E * 1.2;
+function chip(e, d, now) {
+  const meta = timeOn(e, d) + (e.location ? ' · ' + e.location : '');
+  return `<div class="cal-ev${state(e, now)}" style="${tint(e)}"><span class="cal-t">${esc(meta)}</span><span class="cal-n">${esc(e.title)}</span></div>`;
+}
+
+// As many chips as fit in hv vmin, then "+N more".
+function stack(evs, d, now, wv, hv) {
+  let used = 0, out = '';
+  for (let i = 0; i < evs.length; i++) {
+    const h = chipH(evs[i], wv);
+    if (used + h + (i < evs.length - 1 ? MORE_H : 0) > hv) return out + more(evs.length - i);
+    used += h;
+    out += chip(evs[i], d, now);
+  }
+  return out;
+}
+
+// Notes (a feed failing, events that may be missing) and the data's age, on one line under the style.
+function foot(m) {
+  const parts = m.notes.slice();
+  if (m.ageMin) parts.push(`Updated ${m.ageMin < 120 ? m.ageMin + ' min' : Math.floor(m.ageMin / 60) + ' h'} ago`);
+  return parts.length ? `<div class="cal-notes w-muted">${esc(parts.join(' · '))}</div>` : '';
+}
+
+// Every style: the first load and an error with nothing to show in the middle; inner(c) draws the rest.
+// c: grid cells gw/gh, and W/H the room in vmin above the notes.
+function frame(m, box, inner) {
+  const f = foot(m);
+  if (!m.events.length && (m.loading || m.error)) return { html: `<div class="cal-msg w-muted">${esc(m.loading ? 'Loading calendars…' : m.error)}</div>${f}` };
+  const c = { ...cells(box), W: box.w / box.u, H: Math.max(0, box.h / box.u - (f ? FOOT_H : 0)) };
+  return { html: `<div class="cal-main">${inner(c)}</div>${f}` };
+}
+
+// The week from Monday; from today, 4 days, below 6 cells wide.
+const shownDays = (now, gw) => (gw >= 6 ? Array.from({ length: 7 }, (_, i) => addDays(mondayOf(now), i)) : Array.from({ length: 4 }, (_, i) => addDays(startOfDay(now), i)));
+
+// Today: the current or next event large with its countdown, today's others under it; beside it (6 cells wide and
+// more) the next 6 days.
+function today(m, box, view) {
+  return frame(m, box, (c) => {
+    const now = view.now, d0 = startOfDay(now), split = c.gw >= 6;
+    const lw = split ? (c.W - 2.4) * 0.4 : c.W;
+    const evs = dayEvents(m.events, d0), big = evs.find((e) => !e.allDay && e.end > now);
+    const bigFs = clamp(c.H / 9, 3.4, 6);
+    let left = `<div class="w-title cal-head">Today · ${short(now)}</div>`, used = DAY_H;
+    if (big) {
+      const line = `${timeOn(big, d0)} ${big.title}`, sub = [untilLabel(big.start, big.end, now), big.location].filter(Boolean).join(' · ');
+      left += `<div class="cal-bigw${state(big, now)}" style="border-color:${big.color || '#ffffff'}"><div class="cal-big" style="${fs(bigFs)}">${esc(line)}</div>${sub ? `<div class="cal-sub">${esc(sub)}</div>` : ''}</div>`;
+      used += lines(line, bigFs, lw - 1.8) * bigFs * 1.15 + (sub ? 3.4 : 0) + 1.2;
+    } else {
+      left += `<div class="cal-big w-muted" style="${fs(bigFs)};margin-bottom:1.2vmin">${evs.length ? 'Nothing else today' : 'Nothing today'}</div>`;
+      used += bigFs * 1.15 + 1.2;
+    }
+    // Finished events give way first when today's list is too long.
+    let rest = evs.filter((e) => e !== big);
+    const hv = c.H - used, total = (l) => l.reduce((s, e) => s + chipH(e, lw), 0);
+    while (rest.length && rest[0].end <= now && total(rest) > hv) rest = rest.slice(1);
+    left = `<div class="cal-left">${left}${stack(rest, d0, now, lw, hv)}</div>`;
+    if (!split) return left;
+    const cw = ((c.W - 2.4) * 0.6 - 2 * GAP) / 3, ch = (c.H - GAP) / 2 - DAY_H;
+    let six = '';
+    for (let i = 1; i <= 6; i++) {
+      const d = addDays(d0, i);
+      six += `<div class="cal-cell"><div class="cal-day">${short(d)}</div>${stack(dayEvents(m.events, d), d, now, cw, ch)}</div>`;
+    }
+    return `<div class="cal-split">${left}<div class="cal-six">${six}</div></div>`;
+  });
+}
+
+// Columns: Monday to Sunday, one column a day with its events stacked, today's highlighted.
+function columns(m, box, view) {
+  return frame(m, box, (c) => {
+    const now = view.now, d0 = startOfDay(now), ds = shownDays(now, c.gw), cw = (c.W - (ds.length - 1) * GAP) / ds.length - 0.8;
+    const cols = ds.map((d) => `<div class="cal-cell${d === d0 ? ' cal-hl' : ''}"><div class="cal-day${d === d0 ? ' cal-today' : ''}">${short(d)}</div>${stack(dayEvents(m.events, d), d, now, cw, c.H - DAY_H - 0.8)}</div>`);
+    return `<div class="cal-week" style="grid-template-columns:repeat(${ds.length},minmax(0,1fr))">${cols.join('')}</div>`;
+  });
+}
+
+// Lays out items {h, html, head?, ev?} top to bottom in ncol columns of H vmin; a day header never ends a column,
+// and what does not fit ends with "+N more".
+function pack(items, ncol, H) {
+  const cols = [[]];
+  let used = 0, i = 0;
+  for (; i < items.length; i++) {
+    const it = items[i], need = it.h + (it.head && items[i + 1] ? items[i + 1].h : 0);
+    if (used + need > H) {
+      if (cols.length === ncol || need > H) break;
+      cols.push([]);
+      used = 0;
+    }
+    cols[cols.length - 1].push(it);
+    used += it.h;
+  }
+  let rest = items.slice(i).filter((x) => x.ev).length;
+  const last = cols[cols.length - 1];
+  if (rest) {
+    while (last.length && (used + MORE_H > H || last[last.length - 1].head)) {
+      const x = last.pop();
+      used -= x.h;
+      if (x.ev) rest++;
+    }
+    last.push({ html: more(rest) });
+  }
+  return `<div class="cal-agenda" style="grid-template-columns:repeat(${ncol},minmax(0,1fr))">${cols.map((l) => `<div>${l.map((x) => x.html).join('')}</div>`).join('')}</div>`;
+}
+
+// Agenda: the next 7 days as a list, empty days skipped, an event over several days once; two columns from 8 wide.
+function agenda(m, box, view) {
+  return frame(m, box, (c) => {
+    const now = view.now, d0 = startOfDay(now), seen = new Set(), items = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(d0, i), evs = dayEvents(m.events, d).filter((e) => !seen.has(e));
+      if (!evs.length) continue;
+      items.push({ h: HEAD_H, head: true, html: `<div class="cal-dh${i ? '' : ' cal-today'}">${long(d)}${i ? '' : ' · Today'}</div>` });
+      for (const e of evs) {
+        seen.add(e);
+        const when = e.allDay ? days(Math.round((e.end - e.start) / DAY)) : e.start < d ? `until ${fmtTime(e.end)}` : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
+        items.push({ h: ROW_H, ev: true, html: `<div class="cal-ev cal-row${state(e, now)}" style="${tint(e)}"><b>${when}</b> ${esc(e.title)}${e.location ? ` <span class="w-muted">${esc(e.location)}</span>` : ''}</div>` });
+      }
+    }
+    if (!items.length) return '<div class="cal-msg w-muted">Nothing in the next 7 days</div>';
+    return pack(items, c.gw >= 8 ? 2 : 1, c.H);
+  });
+}
+
+// Grid: the week as a time grid, all-day events in a row on top, the hours fitted to the events (at least 08-20),
+// a red line for now, overlapping events side by side. Below 8 wide the hours lose their minutes.
+function grid(m, box, view) {
+  return frame(m, box, (c) => {
+    const now = view.now, d0 = startOfDay(now), ds = shownDays(now, c.gw), n = ds.length, wide = c.gw >= 8;
+    // Timed events cut to each day; hours as numbers, 24 for the next midnight.
+    const segs = ds.map((d) => dayEvents(m.events, d).filter((e) => !e.allDay).map((e) => ({
+      e, own: e.start >= d, s: e.start <= d ? 0 : hours(e.start), t: e.end >= addDays(d, 1) ? 24 : hours(e.end),
+    })));
+    let lo = 8, hi = 20;
+    for (const l of segs) for (const x of l) { if (x.own) lo = Math.min(lo, Math.floor(x.s)); hi = Math.max(hi, Math.ceil(x.t)); }
+    const allDay = m.events.filter((e) => e.allDay && e.end > ds[0] && e.start < addDays(ds[n - 1], 1));
+    const idx = (ms) => Math.round((startOfDay(ms) - ds[0]) / DAY);
+    const rowH = (c.H - DAY_H - (allDay.length ? ALLDAY_H : 0) - 2.4) / (hi - lo), step = rowH >= 3 ? 1 : rowH >= 1.5 ? 2 : 4;
+    const y = (h) => pc((clamp(h, lo, hi) - lo) / (hi - lo) * 100);
+    const tpl = `grid-template-columns:${wide ? 6.4 : 3.4}vmin repeat(${n},minmax(0,1fr))`;
+    const head = '<div></div>' + ds.map((d) => `<div class="cal-day${d === d0 ? ' cal-today' : ''}">${short(d)}</div>`).join('');
+    const ad = allDay.map((e) => {
+      const a = Math.max(0, idx(e.start)), b = Math.max(a + 1, Math.min(n, idx(e.end)));
+      return `<div class="cal-ev${state(e, now)}" style="grid-column:${a + 2}/${b + 2};${tint(e)}"><span class="cal-n">${esc(e.title)}</span></div>`;
+    }).join('');
+    let labels = '';
+    for (let h = Math.ceil(lo / step) * step; h <= hi; h += step) labels += `<span style="top:${y(h)}%">${String(h % 24).padStart(2, '0')}${wide ? ':00' : ''}</span>`;
+    const cols = ds.map((d, i) => {
+      let s = '';
+      for (const { e, col, cols: k } of lanes(segs[i].filter((x) => x.t > lo && x.s < hi).map((x) => ({ ...x, start: x.s, end: x.t })))) {
+        const tall = wide && (e.t - e.s) * rowH >= 5;
+        s += `<div class="cal-blk${state(e.e, now)}" style="top:${y(e.s)}%;height:${pc(y(e.t) - y(e.s))}%;left:${pc(col / k * 100)}%;width:${pc(100 / k)}%;${tint(e.e)}">${tall ? `<span class="cal-t">${timeOn(e.e, d)}</span>` : ''}${esc(e.e.title)}</div>`;
+      }
+      if (d === d0 && hours(now) >= lo && hours(now) <= hi) s += `<div class="cal-now" style="top:${y(hours(now))}%"></div>`;
+      return `<div class="cal-col${d === d0 ? ' cal-today' : ''}" style="background-size:100% ${pc(100 / (hi - lo))}%">${s}</div>`;
+    });
+    return `<div class="cal-grid" style="${tpl}">${head}</div>${allDay.length ? `<div class="cal-grid cal-allday" style="${tpl}">${ad}</div>` : ''}<div class="cal-grid cal-gbody" style="${tpl}"><div class="cal-hours">${labels}</div>${cols.join('')}</div>`;
+  });
+}
+
+export const STYLE_NAMES = ['today', 'columns', 'agenda', 'grid'];
+export const STYLES = { today, columns, agenda, grid };
