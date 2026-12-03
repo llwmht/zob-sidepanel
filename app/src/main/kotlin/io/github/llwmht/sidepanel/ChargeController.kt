@@ -170,7 +170,8 @@ class ChargeController(
 
     private companion object {
         const val CURRENT_NOW = "/sys/class/power_supply/battery/current_now"
-        const val SETTLE_MS = 4_000L
+        // Measured on the K1: after the button press the screen load takes 3-4 s to fade from the current.
+        const val SETTLE_MS = 6_000L
         const val READINGS = 5
         const val READING_GAP_MS = 1_000L
         val SU_PATHS = listOf("/sbin/su", "/system/xbin/su", "/system/bin/su", "/su/bin/su")

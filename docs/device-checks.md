@@ -327,7 +327,7 @@ Web page frames. Tablet with the debug build, editor open on the PC and paired; 
 
 Tablet with the debug build, rooted, charger plugged in, battery below 95 %. On the Shield K1, `device/shield-k1/charge-limit.sh` removed from `/data/adb/service.d/` first. Switch path below: the one the Settings page shows. Run on the K1 on 2026-12-03 over adb, on a weak USB charger (Magisk granted by hand, see device/README.md).
 
-1. [x] Settings → Charge limit → Find the charger switch; accept the root prompt once. After about 40 s per switch tried: "Found: TI bq2419x (Shield K1)" on the K1, and "Switch: …" shows its path. On a device without root: "Root not available".
+1. [x] Settings → Charge limit → Find the charger switch; accept the root prompt once. After about a minute per switch tried: "Found: TI bq2419x (Shield K1)" on the K1, and "Switch: …" shows its path. On a device without root: "Root not available".
 2. [x] Stop at = the current level, Resume at = 5 below, tick Limit charging: within a minute the switch reads its off value (`su -c cat <path>`) and "Now: held (charger off)"; `current_now` moves toward discharging.
 3. [ ] Unplug and replug the charger while held: it stays held. (Simulated on 2026-12-03 by writing the on value behind the app's back: back to off within 25 s. The real replug is still to do.)
 4. [x] Stop at above the level: charging resumes within a minute ("Now: charging"). Resume at 58 with Stop at 60: refused, the old values come back.
