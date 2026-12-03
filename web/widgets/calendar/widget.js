@@ -48,6 +48,7 @@ export function mount(cell, ctx) {
     try {
       const answer = await ctx.bridge.call('calendar.events', Object.assign({ feeds: cals.map((c) => c.url) }, windowFor(Date.now())));
       if (dead) return;
+      if (!Array.isArray(answer)) throw new Error('bad reply'); // the last good rows stay
       rows = answer;
       if (body.parentNode !== root) root.replaceChildren(body);
       render();

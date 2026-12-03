@@ -101,6 +101,24 @@ test('not on screen: no call', async () => {
   unmount();
 });
 
+test('a reply that is not a list keeps the last render, later renders still work, and retries after 2 min', async () => {
+  for (const bad of [null, {}, { error: 'x' }]) {
+    const { calls, cell, unmount } = setup(LINKS, (feeds, n) => (n === 2 ? bad : ok(feeds)));
+    await flush();
+    mock.timers.tick(5 * 60000);
+    await flush();
+    assert.equal(calls.length, 2);
+    mock.timers.tick(60000); // a re-render with the last good rows
+    await flush();
+    assert.match(cell.textContent, /Client Durand/, JSON.stringify(bad));
+    mock.timers.tick(60000);
+    await flush();
+    assert.equal(calls.length, 3);
+    unmount();
+    mock.timers.reset();
+  }
+});
+
 test('an unnamed calendar is its host or "Calendar N": no part of a link is ever rendered', async () => {
   const links = { style: 'today', cal1Url: 'https://a.test/private-SECRET/home.ics', cal1Name: 'Home', cal2Url: 'private-SECRET.test/basic.ics?token=KEY' };
   globalThis.innerHeight = 800; // 1vmin = 8px: the body is a true 8x4, which has the legend

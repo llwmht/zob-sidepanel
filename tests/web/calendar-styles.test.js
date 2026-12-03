@@ -176,3 +176,22 @@ test('columnsSmall: at 4x2 every day with events shows a chip first, titles on o
     assert.doesNotMatch(html, /class="cal-n"/);
   }
 });
+
+test('todayMoreInHeader: a "+N" with no room under the list goes in the header', () => {
+  const evs = [ev('Client meeting about the quarterly budget review', at(3, 10), at(3, 11))]; // a big title on 2 lines
+  for (let i = 0; i < 6; i++) evs.push(ev('Later ' + i, at(3, 12 + i), at(3, 12 + i, 30)));
+  const m = merge([{ events: evs, fetchedAt: NOW }], CALS, NOW);
+  const small = STYLES.today(m, boxFor(4, 2), VIEW).html;
+  assert.match(small, /Today · Thu 3 <span class="w-muted">\+6<\/span><\/div>/);
+  assert.doesNotMatch(small, /cal-more/);
+  const tall = STYLES.today(m, boxFor(4, 4), VIEW).html;
+  assert.match(tall, /Today · Thu 3<\/div>/);
+  assert.match(tall, /\+4 more/);
+});
+
+test('agendaLongEvent: a timed event over a day starts "18:00 →", is "All day" in between and ends "until 18:00"', () => {
+  const html = STYLES.agenda(merge([{ events: [ev('Retreat', at(3, 18), at(5, 18)), ev('Shift', at(6, 18), at(7, 18))] }], CALS, NOW), boxFor(12, 8), VIEW).html;
+  const when = [...html.matchAll(/<b>([^<]*)<\/b> (Retreat|Shift)/g)].map((x) => `${x[1]} ${x[2]}`);
+  assert.deepEqual(when, ['18:00 → Retreat', 'All day Retreat', 'until 18:00 Retreat', '18:00 → Shift', 'until 18:00 Shift']);
+  assert.doesNotMatch(html, /18:00–18:00/);
+});
