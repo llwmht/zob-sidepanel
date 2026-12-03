@@ -194,4 +194,8 @@ test('agendaLongEvent: a timed event over a day starts "18:00 →", is "All day"
   const when = [...html.matchAll(/<b>([^<]*)<\/b> (Retreat|Shift)/g)].map((x) => `${x[1]} ${x[2]}`);
   assert.deepEqual(when, ['18:00 → Retreat', 'All day Retreat', 'until 18:00 Retreat', '18:00 → Shift', 'until 18:00 Shift']);
   assert.doesNotMatch(html, /18:00–18:00/);
+  // Over the spring-forward night the same 18:00 to 18:00 is 23 h, still a day.
+  const spring = new Date(2027, 2, 27, 9).getTime();
+  const dst = STYLES.agenda(merge([{ events: [ev('Shift', new Date(2027, 2, 27, 18).getTime(), new Date(2027, 2, 28, 18).getTime())] }], CALS, spring), boxFor(12, 8), { now: spring }).html;
+  assert.ok(dst.includes('<b>18:00 →</b> Shift') && dst.includes('<b>until 18:00</b> Shift'), dst);
 });
