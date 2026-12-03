@@ -87,7 +87,7 @@ Bridge method, background thread pool of its own (like `web.*`: a slow feed must
   `{loading: true}`, or `{error, fetchedAt?, events?, skipped?}` (last good events kept with the error when there
   are some). `skipped`: how many events of that feed could not be read right (unsupported rule, unknown zone).
   `start`/`end`: epoch ms; all-day events: local midnight to local midnight, `end` exclusive. Sorted by start.
-- Fetch: GET, 15 s timeout, up to 3 redirects, body capped at 20 MB; cached per URL for 15 minutes; a failed fetch
+- Fetch: GET, 15 s timeout, up to 3 redirects, body capped at 8 MB; cached per URL for 15 minutes; a failed fetch
   retried at most every 2 minutes. The parsed feed (not the raw text) is cached, so expanding another window costs
   no fetch. Not through `Http.kt` as it is: its debug log prints the URL path, which holds the link's secret.
 - The builder measures the owner's Outlook feed size once the link exists; if it is near the cap, the parse streams
@@ -142,7 +142,7 @@ metres at the default 8×4.
 - JVM (`:app:testDebugUnitTest`): unfolding and escapes; `VALUE=DATE` and multi-day; UTC/floating/TZID/Windows
   zone; weekly `BYDAY` across the DST change in Paris (time stays 09:30); monthly `-1FR` and `2MO`; `COUNT` and
   `UNTIL`; `EXDATE`; `RECURRENCE-ID` override moved to another day; cancelled event skipped; unsupported rule → one
-  occurrence; window clipping; a 20 MB cap; cache hit within 15 min, retry spacing after a failure; URL absent from
+  occurrence; window clipping; an 8 MB cap; cache hit within 15 min, retry spacing after a failure; URL absent from
   errors. Fixtures: small hand-written samples shaped like each provider's feed (no real data in git).
 - Node (`tests/web`): model buckets and overlap columns; each style × sizes 4×2 … 12×8 × {empty, one feed error,
   busy week} renders without overflow.

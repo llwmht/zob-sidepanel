@@ -348,3 +348,5 @@ Needs the owner's calendar links: Google (Settings → the calendar → "Secret 
 7. [ ] `adb logcat -s sidepanel` shows no link path (no host path or token of any calendar link).
 8. [ ] Legend: the calendar names appear with their colours in the styles that have room for it (Today, Agenda).
 9. [ ] First show with no cache (new widget or cleared data): "Loading calendars…" shows until the first week arrives.
+10. [ ] Record the Outlook feed size (it must stay under 8 MB): ______. Above 8 MB the calendar shows `<name>: Too large`.
+11. [ ] An unnamed calendar shows its host or "Calendar N" in the legend and notes, never its link.
