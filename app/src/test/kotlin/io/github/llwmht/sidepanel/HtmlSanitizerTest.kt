@@ -116,6 +116,7 @@ class HtmlSanitizerTest {
         assertEquals("<a href=\"https://x.example/\">x</a>", clean("<a href=\"https://x.example/\" href=\"javascript:x\">x</a>"))
         assertEquals("<a href=\"https://h.example/x\">x</a>", sanitizeHtml("<a href=\"x\">x</a>", "https://h.example"))
         assertEquals("x", sanitizeHtml("<a href=\"x\">x</a>", "")) // nothing to resolve against
+        assertEquals("<img src=\"https://h/x.jpg\">", sanitizeHtml("<img src=\"x.jpg\">", "https://h")) // base without a path
         assertEquals("x", sanitizeHtml("<a href=\"//h.example/x\">x</a>", "ftp://f.example/"))
         for (bad in schemeTricks) assertEquals(bad, "x", clean("<a href=\"$bad\">x</a>"))
     }
@@ -146,6 +147,16 @@ class HtmlSanitizerTest {
         assertEquals("<p>a</p><p>b</p>", clean("<p>a<p>b"))
         assertEquals("<ul><li>a</li><li>b</li></ul>", clean("<ul><li>a<li>b</ul>"))
         assertEquals("<em><strong>x</strong></em>y", clean("<em><strong>x</em>y</strong>"))
+    }
+
+    @Test fun unknownBlocksSeparateTheirText() {
+        assertEquals("a<br>b", clean("<div>a</div><div>b</div>"))
+        assertEquals("<p>a</p>b", clean("<p>a</p><div>b</div>"))
+        assertEquals("a\n<br>b", clean("<div>a</div>\n<section><div>b</div></section>"))
+        assertEquals("<em>a</em><br>b", clean("<div><em>a</em></div><div>b</div>"))
+        assertEquals("a<br>b", clean("a<br><div>b</div>"))
+        assertEquals("a<br><img src=\"https://harbor.example.com/x.jpg\">", clean("<div>a</div><div><img src=\"/x.jpg\"></div>"))
+        assertEquals("ab", clean("<span>a</span><span>b</span>"))
     }
 
     @Test fun commentsCdataInstructionsAndDoctypeGo() {

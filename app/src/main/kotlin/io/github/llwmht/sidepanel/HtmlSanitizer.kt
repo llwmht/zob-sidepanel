@@ -5,6 +5,10 @@ import java.net.URI
 private val KEEP = setOf("p", "br", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "em", "strong", "b", "i",
     "figure", "figcaption", "img", "a")
 private val DROP = setOf("script", "style", "iframe", "object", "embed", "form", "svg", "math", "template", "noscript")
+private val INLINE = setOf("em", "strong", "b", "i", "a")
+// Unknown blocks are unwrapped, but still separate their text (a <br> between): div-per-paragraph feeds stay readable.
+private val BREAKS = setOf("div", "section", "article", "header", "footer", "main", "aside", "nav", "table", "tr", "dl",
+    "dt", "dd", "center", "pre")
 private const val MAX_NEST = 50 // deeper kept elements are unwrapped; real articles nest a handful
 private const val MAX_REF = 32 // longest character reference looked at
 private const val MAX_URLS = 2_000 // URLs checked per article; a hostile one cannot cost a URI parse per tag
@@ -24,11 +28,17 @@ fun sanitizeHtml(html: String, baseUrl: String): String {
     val out = StringBuilder(n / 2)
     val open = ArrayList<String>()
     val urls = UrlCheck(baseUrl)
+    var afterText = false // the last thing written was text, not a block tag or <br>
+    var breakDue = false // an unknown block ended some text: a <br> goes before the next text or image
     var i = 0
     while (i < n) {
         val lt = s.indexOf('<', i)
         if (lt != i) {
-            appendText(s, i, if (lt < 0) n else lt, out)
+            val to = if (lt < 0) n else lt
+            val text = hasText(s, i, to)
+            if (text && breakDue) { out.append("<br>"); breakDue = false }
+            appendText(s, i, to, out)
+            if (text) afterText = true
             if (lt < 0) break
             i = lt
         }
@@ -41,12 +51,22 @@ fun sanitizeHtml(html: String, baseUrl: String): String {
                 val t = readTag(s, i) ?: break
                 i = t.end
                 val name = if (t.name == "h1") "h2" else t.name
-                if (t.closing) {
+                if (name in BREAKS) {
+                    if (afterText) breakDue = true
+                    afterText = false
+                } else if (t.closing) {
                     val k = open.lastIndexOf(name)
-                    if (k >= 0) while (open.size > k) out.append("</").append(open.removeAt(open.size - 1)).append('>')
+                    if (k >= 0) {
+                        while (open.size > k) out.append("</").append(open.removeAt(open.size - 1)).append('>')
+                        if (name !in INLINE) { afterText = false; breakDue = false }
+                    }
                 } else if (name in DROP && name != "embed") {
                     i = skipElement(s, name, i)
                 } else if (name in KEEP) {
+                    if (name == "img") {
+                        if (breakDue) { out.append("<br>"); breakDue = false }
+                        afterText = true
+                    } else if (name !in INLINE) { afterText = false; breakDue = false }
                     openTag(name, t.attrs, urls, out, open)
                 }
             }
@@ -80,6 +100,11 @@ private fun openTag(name: String, attrs: Map<String, String>, urls: UrlCheck, ou
 
 private fun isLetter(c: Char) = c in 'a'..'z' || c in 'A'..'Z'
 private fun isSpace(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u000c'
+
+private fun hasText(s: String, from: Int, to: Int): Boolean {
+    for (k in from until to) if (!isSpace(s[k])) return true
+    return false
+}
 
 /** Index just past [end] found from [from], or the input's end when it never comes. */
 private fun after(s: String, end: String, from: Int) = s.indexOf(end, from).let { if (it < 0) s.length else it + end.length }
