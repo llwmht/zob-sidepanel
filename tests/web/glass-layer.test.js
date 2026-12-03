@@ -4,10 +4,14 @@ import { createGlassLayer } from '../../web/shared/glass-layer.js';
 import { DEFAULT_LOOK } from '../../web/shared/look.js';
 
 // A 2D context that accepts every call; enough for the wallpaper generators.
-function fake2d() {
+// `stats.drawn` counts full-size wallpapers drawn (their grain pass reads the whole canvas).
+function fake2d(stats) {
   const noop = () => ({ addColorStop() {} });
   return new Proxy({}, {
-    get: (t, k) => (k in t ? t[k] : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : noop),
+    get: (t, k) => (k in t ? t[k] : k === 'getImageData' ? (x, y, w, h) => {
+      if (w >= 960) stats.drawn = (stats.drawn || 0) + 1;
+      return { data: new Uint8ClampedArray(w * h * 4) };
+    } : noop),
   });
 }
 
@@ -34,7 +38,7 @@ function fakeHost(webgl) {
         style: {},
         on,
         ownerDocument: doc,
-        getContext: (kind) => (kind === '2d' ? fake2d() : webgl ? (gl.made++, fakeGl(gl)) : null),
+        getContext: (kind) => (kind === '2d' ? fake2d(gl) : webgl ? (gl.made++, fakeGl(gl)) : null),
         toDataURL: () => 'data:image/jpeg;base64,AAAA',
         addEventListener(type, fn) { on[type] = fn; },
         removeEventListener(type) { delete on[type]; },
@@ -130,4 +134,17 @@ test('an animated wallpaper is drawn once, then the glass ripples it until the l
   createGlassLayer(still, { look: DEFAULT_LOOK, loadImage: async () => null });
   await new Promise((r) => setTimeout(r, 200));
   assert.ok((still.gl.draws || 0) <= 1, 'a still wallpaper is drawn once');
+});
+
+test('setLook resolves once the new wallpaper is drawn, and a wallpaper seen before is not drawn again', async () => {
+  const host = fakeHost(true);
+  const layer = createGlassLayer(host, { look: DEFAULT_LOOK, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 20));
+  const look = (name) => Object.assign({}, DEFAULT_LOOK, { wallpaper: { kind: 'generated', name, seed: 7 } });
+  await layer.setLook(look('waves'));
+  assert.equal(host.gl.drawn, 2, 'strands, then waves');
+  await layer.setLook(DEFAULT_LOOK);
+  await layer.setLook(look('waves'));
+  assert.equal(host.gl.drawn, 2, 'strands and waves came from the cache');
+  layer.destroy();
 });
