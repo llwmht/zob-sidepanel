@@ -102,7 +102,8 @@ Bridge method, background thread pool of its own (like `web.*`: a slow feed must
   `RRULE`, `EXDATE` (several lines, comma lists), `RECURRENCE-ID` (an override replaces that occurrence).
 - Times: UTC (`Z`), floating (device zone), `TZID` resolved by `TimeZone.getTimeZone`; a Windows name goes through
   a mapping table (CLDR `windowsZones`, at least the European and North American zones); unknown → the `VTIMEZONE`'s
-  `X-LIC-LOCATION` if present, else the device zone, logged once per feed.
+  `X-LIC-LOCATION` if present, then iCloud's `GMT+0100` / `UTC-04:00` as a fixed offset, else the device zone, logged
+  once per feed.
 - `RRULE`: `FREQ` DAILY/WEEKLY/MONTHLY/YEARLY, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY` (with ordinals for monthly and
   yearly: `2MO`, `-1FR`), `BYMONTHDAY` (negatives too), `BYMONTH`, `WKST`. Expansion in the event's own zone so
   "every Tuesday 09:30 Paris" stays 09:30 across DST. Anything else (`BYSETPOS`, `BYWEEKNO`, `BYYEARDAY`, hourly…):
