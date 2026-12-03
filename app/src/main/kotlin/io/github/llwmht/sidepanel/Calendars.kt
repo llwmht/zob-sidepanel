@@ -13,7 +13,7 @@ private const val FRESH_MS = 15 * 60_000L
 private const val RETRY_MS = 2 * 60_000L
 private const val MAX_FEEDS = 4
 private const val MAX_WINDOW_MS = 31 * 24 * 3600_000L
-private const val MAX_BYTES = 20 * 1024 * 1024
+private const val MAX_BYTES = 8 * 1024 * 1024 // the parser's peak is ~8-10x the body
 private const val MAX_REDIRECTS = 3
 
 /** The link with `webcal://` turned into `https://`; anything but https is refused. */
@@ -135,22 +135,35 @@ class Calendars(
 
     private fun refresh(url: String) {
         var feed: IcsFeed? = null
-        var error: String? = null
+        var error: String? = "Offline" // fixed text: an exception message could carry the link
+        // Throwable: an error escaping the pool's worker would kill the app, again on every start.
         try {
-            feed = parseIcs(fetch(url), device())
+            feed = parseIcs(fetch(url), device()).pruned(now() - MAX_WINDOW_MS)
+            error = null
         } catch (e: IcsException) {
             error = e.message ?: "Offline"
-        } catch (e: Exception) {
-            error = "Offline" // fixed text: an exception message could carry the link
-        }
-        val t = now()
-        synchronized(cache) {
-            val e = cache.getValue(url)
-            if (feed != null) { e.feed = feed; e.fetchedAt = t; e.error = null } else e.error = error
-            e.lastAttempt = t
-            e.inFlight = false
+        } catch (e: OutOfMemoryError) {
+            error = "Too large"
+        } catch (e: Throwable) {
+        } finally {
+            val t = now()
+            synchronized(cache) {
+                val e = cache.getValue(url)
+                if (feed != null) { e.feed = feed; e.fetchedAt = t; e.error = null } else e.error = error
+                e.lastAttempt = t
+                e.inFlight = false
+            }
         }
         if (error != null) log("calendar ${hostOf(url)}: $error")
+        feed?.let { f ->
+            // Rule keys and zone names only: never a title or the link.
+            val bad = f.events.mapNotNull { it.rrule?.unsupported?.takeIf(Set<String>::isNotEmpty) }
+            val parts = listOfNotNull(
+                if (bad.isEmpty()) null else "${bad.size} rules not supported (${bad.flatten().toSortedSet().joinToString()})",
+                if (f.unknownZones.isEmpty()) null else "${f.unknownZones.size} unknown zones (${f.unknownZones.joinToString()})",
+            )
+            if (parts.isNotEmpty()) log("calendar ${hostOf(url)}: ${parts.joinToString(", ")}")
+        }
     }
 
     private fun hostOf(url: String) = try { URI(url).host } catch (e: Exception) { null } ?: "?"

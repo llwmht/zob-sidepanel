@@ -9,8 +9,11 @@ class IcsException(message: String) : Exception(message)
 data class Rrule(
     val freq: String, val interval: Int, val count: Int?, val until: Long?, val untilIsDate: Boolean,
     val byDay: List<Pair<Int, Int>>, // (ordinal, Calendar.MONDAY..SUNDAY); ordinal 0 = every
-    val byMonthDay: List<Int>, val byMonth: List<Int>, val wkst: Int, val supported: Boolean,
-)
+    val byMonthDay: List<Int>, val byMonth: List<Int>, val wkst: Int,
+    val unsupported: Set<String>, // the keys that made the rule unsupported (never read as infinite)
+) {
+    val supported get() = unsupported.isEmpty()
+}
 
 data class IcsEvent(
     val uid: String, val title: String, val location: String?,
@@ -20,7 +23,12 @@ data class IcsEvent(
     val rrule: Rrule?, val exdates: Set<Long>, val recurrenceId: Long?, val zoneKnown: Boolean,
 )
 
-data class IcsFeed(val events: List<IcsEvent>)
+data class IcsFeed(val events: List<IcsEvent>, val unknownZones: Set<String> = emptySet())
+
+/** Without the one-off events that ended before [t]: they can never enter a window again. */
+fun IcsFeed.pruned(t: Long) = copy(events = events.filter {
+    it.rrule != null || it.recurrenceId != null || it.start + (if (it.allDay) it.days * DAY_MS else it.durationMs) >= t
+})
 
 private class Prop(val name: String, val params: Map<String, String>, val value: String)
 
@@ -28,10 +36,12 @@ private const val DAY_MS = 86_400_000L
 private val KNOWN_IDS = TimeZone.getAvailableIDs().toSet()
 private val DAYS = mapOf("MO" to Calendar.MONDAY, "TU" to Calendar.TUESDAY, "WE" to Calendar.WEDNESDAY,
     "TH" to Calendar.THURSDAY, "FR" to Calendar.FRIDAY, "SA" to Calendar.SATURDAY, "SU" to Calendar.SUNDAY)
+// The only properties an event keeps: a feed's DESCRIPTION, ATTENDEE... lines can be most of its size.
+private val EVENT_PROPS = setOf("DTSTART", "DTEND", "DURATION", "SUMMARY", "LOCATION", "UID", "RRULE", "EXDATE", "RECURRENCE-ID", "STATUS")
 private val RRULE_KEYS = setOf("FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "WKST")
 
 fun parseIcs(text: String, device: TimeZone): IcsFeed {
-    if (!text.trimStart('\uFEFF', ' ', '\r', '\n', '\t').startsWith("BEGIN:VCALENDAR", ignoreCase = true)) {
+    if (!text.trimStart('﻿', ' ', '\r', '\n', '\t').startsWith("BEGIN:VCALENDAR", ignoreCase = true)) {
         throw IcsException("Not a calendar")
     }
     val vtzLocations = HashMap<String, String>() // TZID -> X-LIC-LOCATION
@@ -40,7 +50,7 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
     var tzid: String? = null
     var inTz = false
     var nested = 0 // depth of components (VALARM...) inside the current VEVENT
-    for (p in unfold(text).mapNotNull(::parseLine)) {
+    for (p in unfold(text).asSequence().mapNotNull(::parseLine)) {
         when {
             p.name == "BEGIN" && p.value.equals("VEVENT", true) -> { event = ArrayList(); nested = 0 }
             p.name == "END" && p.value.equals("VEVENT", true) -> { event?.let { raw += it }; event = null }
@@ -49,15 +59,17 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
             event != null && p.name == "BEGIN" -> nested++
             event != null && p.name == "END" && nested > 0 -> nested--
             event != null && nested > 0 -> {}
-            event != null -> event.add(p)
+            event != null -> if (p.name in EVENT_PROPS) event.add(p)
             inTz && p.name == "TZID" -> tzid = p.value
             inTz && p.name == "X-LIC-LOCATION" -> tzid?.let { vtzLocations[it] = p.value }
         }
     }
 
+    val unknownZones = LinkedHashSet<String>()
     fun resolve(id: String?): Pair<TimeZone, Boolean> {
         if (id == null) return device to true
         val olson = id.takeIf { it in KNOWN_IDS } ?: windowsZone(id) ?: vtzLocations[id]?.takeIf { it in KNOWN_IDS }
+        if (olson == null) unknownZones += id
         return if (olson != null) TimeZone.getTimeZone(olson) to true else device to false
     }
 
@@ -100,7 +112,7 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
         .groupBy({ it.ev.uid }, { it.ev.recurrenceId!! })
     return IcsFeed(built.filter { !it.cancelled }.map {
         if (it.ev.recurrenceId == null) it.ev.copy(exdates = it.ev.exdates + cancelledOverrides[it.ev.uid].orEmpty()) else it.ev
-    })
+    }, unknownZones)
 }
 
 private fun unfold(text: String): List<String> {
@@ -183,21 +195,21 @@ private fun parseRrule(v: String, zone: TimeZone): Rrule {
         (if (eq > 0) p.substring(0, eq).uppercase() else p.uppercase()) to (if (eq > 0) p.substring(eq + 1) else "")
     }
     // Allowlist: any other key, or a value that does not parse, makes the rule unsupported (never read as infinite).
-    var supported = kv.keys.all { it in RRULE_KEYS }
+    val bad = kv.keys.filterTo(LinkedHashSet()) { it !in RRULE_KEYS }
     val freq = kv["FREQ"]?.uppercase() ?: ""
-    if (freq !in setOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY")) supported = false
-    fun int(k: String): Int? = kv[k]?.let { x -> x.toIntOrNull().also { if (it == null) supported = false } }
+    if (freq !in setOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY")) bad += "FREQ"
+    fun int(k: String): Int? = kv[k]?.let { x -> x.toIntOrNull().also { if (it == null) bad += k } }
     val interval = int("INTERVAL")?.coerceAtLeast(1) ?: 1
     val count = int("COUNT")
     val untilRaw = kv["UNTIL"]
-    val until = untilRaw?.let { x -> parseTime(x, zone).also { if (it == null) supported = false } }
+    val until = untilRaw?.let { x -> parseTime(x, zone).also { if (it == null) bad += "UNTIL" } }
     val byDay = (kv["BYDAY"] ?: "").split(',').filter { it.isNotBlank() }.mapNotNull { t ->
         val day = DAYS[t.takeLast(2).uppercase()]
         val ord = t.dropLast(2).ifEmpty { "0" }.toIntOrNull()
-        if (day == null || ord == null) { supported = false; null } else ord to day
+        if (day == null || ord == null) { bad += "BYDAY"; null } else ord to day
     }
-    fun ints(k: String) = (kv[k] ?: "").split(',').filter { it.isNotBlank() }.mapNotNull { x -> x.trim().toIntOrNull().also { if (it == null) supported = false } }
-    val wkst = kv["WKST"]?.let { x -> DAYS[x.uppercase()].also { if (it == null) supported = false } } ?: Calendar.MONDAY
+    fun ints(k: String) = (kv[k] ?: "").split(',').filter { it.isNotBlank() }.mapNotNull { x -> x.trim().toIntOrNull().also { if (it == null) bad += k } }
+    val wkst = kv["WKST"]?.let { x -> DAYS[x.uppercase()].also { if (it == null) bad += "WKST" } } ?: Calendar.MONDAY
     return Rrule(freq, interval, count, until, untilRaw != null && untilRaw.length == 8,
-        byDay, ints("BYMONTHDAY"), ints("BYMONTH"), wkst, supported)
+        byDay, ints("BYMONTHDAY"), ints("BYMONTH"), wkst, bad)
 }
