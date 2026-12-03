@@ -28,6 +28,7 @@ export function mount(cell, ctx) {
   const message = (text) => root.replaceChildren(el('div', 'w-title', 'Calendar'), el('div', 'w-muted', text));
   if (!cals.length) { message('Add a calendar link in the editor'); return () => {}; }
 
+  const legend = cals.map((c) => ({ name: c.name, color: c.color })); // the styles never see a link
   const body = el('div', 'cal-body');
   let rows = null; // null until the first reply
   let dead = false;
@@ -36,7 +37,7 @@ export function mount(cell, ctx) {
     if (dead || !rows) return;
     renderedAt = Date.now();
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
-    body.innerHTML = STYLES[style](merge(rows, cals, renderedAt), box, { now: renderedAt }).html;
+    body.innerHTML = STYLES[style](merge(rows, cals, renderedAt), box, { now: renderedAt, cals: legend }).html;
   };
 
   let fetchedAt = 0;
