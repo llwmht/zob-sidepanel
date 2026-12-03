@@ -25,7 +25,13 @@ class HtmlSanitizerTest {
         assertEquals("not idempotent for: $input", out, clean(out))
     }
 
-    private val hostile = listOf(
+    private val schemeTricks = listOf(
+        "java&#x0C;script:alert(1)", "java&#1;script:alert(1)", "java script:alert(1)", "&#1;javascript:alert(1)",
+        "java\tscript:alert(1)", "java\nscript:alert(1)", "&#106;avascript:alert(1)", "javascript&#58;alert(1)",
+        "ftp://x.example/a", "mailto:a@x.example",
+    )
+
+    private val hostile = schemeTricks.map { "<a href=\"$it\">x</a><img src=\"$it\">" } + listOf(
         "<script>alert(1)</script>",
         "<SCRIPT>alert(1)</SCRIPT>",
         "<ScRiPt src=//evil.example/x.js></sCrIpT>",
@@ -110,6 +116,8 @@ class HtmlSanitizerTest {
         assertEquals("<a href=\"https://x.example/\">x</a>", clean("<a href=\"https://x.example/\" href=\"javascript:x\">x</a>"))
         assertEquals("<a href=\"https://h.example/x\">x</a>", sanitizeHtml("<a href=\"x\">x</a>", "https://h.example"))
         assertEquals("x", sanitizeHtml("<a href=\"x\">x</a>", "")) // nothing to resolve against
+        assertEquals("x", sanitizeHtml("<a href=\"//h.example/x\">x</a>", "ftp://f.example/"))
+        for (bad in schemeTricks) assertEquals(bad, "x", clean("<a href=\"$bad\">x</a>"))
     }
 
     @Test fun attributesUnquotedAndSingleQuoted() {
@@ -158,11 +166,15 @@ class HtmlSanitizerTest {
         assertTrue(out.contains("x"))
     }
 
+    @Test fun urlChecksAreCappedPerArticle() {
+        assertEquals(2_000, Regex("<img src=").findAll(clean("<img src=\"/a.jpg\">".repeat(2_001))).count())
+    }
+
     private fun timed(html: String, maxMs: Long) {
         val t = System.nanoTime()
         clean(html)
         val ms = (System.nanoTime() - t) / 1_000_000
-        assertTrue("took $ms ms", ms < maxMs)
+        assertTrue("took $ms ms: ${html.take(12)}", ms < maxMs)
     }
 
     @Test fun linearOnHostileInput() {
@@ -173,12 +185,16 @@ class HtmlSanitizerTest {
         val amps = "&a".repeat(1_000_000)
         val comments = "<!--".repeat(500_000)
         val quotes = "<a href=\"".repeat(200_000)
+        val images = "<img src=x>".repeat(200_000)
+        val badUrls = "<img src=\"h:\\x\">".repeat(150_000) // each throws in URI
         timed(lts, 1000)
         timed(scripts, 1000)
         timed(closedScripts, 1000)
         timed(amps, 1000)
         timed(comments, 1000)
         timed(quotes, 1000)
+        timed(images, 1000)
+        timed(badUrls, 1000)
     }
 
     @Test fun oneMegabyteArticleUnder300ms() {
