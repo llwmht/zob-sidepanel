@@ -150,8 +150,30 @@ function battery() {
   return { level: history[288].level, charging: true, status: 'charging', plugged: 'usb', temperature: 33.4, health: 'good', history };
 }
 
+// A week of fake events from `from` (a Monday), dealt round-robin to one row per feed.
+function calendarEvents(p) {
+  const rows = ((p && p.feeds) || [0, 1, 2]).map(() => ({ events: [], fetchedAt: Date.now(), skipped: 0 }));
+  const mon = new Date((p && p.from) || Date.now());
+  if (!(p && p.from)) mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  mon.setHours(0, 0, 0, 0);
+  const day = (n, h, m) => { const d = new Date(mon); d.setDate(d.getDate() + n); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const off = Math.round((today - mon) / 864e5);
+  const timed = (n, h, m, mins, title, location) => ({ start: day(n, h, m), end: day(n, h, m + mins), allDay: false, title, location });
+  const all = [
+    timed(0, 9, 30, 45, 'Team sync', 'Meet'), timed(1, 19, 0, 90, 'Football', 'City stadium'),
+    timed(2, 14, 0, 60, 'Sprint review'), timed(2, 20, 30, 120, 'Cinema', 'Gaumont'),
+    timed(off, 10, 0, 60, 'Client Durand', 'Office'), timed(off, 18, 0, 45, 'Dentist'),
+    timed(4, 20, 0, 180, "Dinner at Léa's", 'Lyon'),
+    { start: day(5), end: day(7), allDay: true, title: 'Weekend in Annecy', location: '' },
+  ];
+  all.forEach((e, i) => rows[i % rows.length].events.push(e));
+  return rows;
+}
+
 const ANSWERS = {
   battery,
+  'calendar.events': calendarEvents,
   'markets.quotes': (p) => ((p && p.symbols) || []).map((s) => quote(s, p && p.range)),
   'spotify.state': () => ({
     connected: true, playing: true, shuffle: true, repeat: 'context',
