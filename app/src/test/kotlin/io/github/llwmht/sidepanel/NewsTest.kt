@@ -1,0 +1,148 @@
+package io.github.llwmht.sidepanel
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.Executor
+
+class NewsTest {
+    private fun rss(title: String = "Harbor", count: Int = 1, body: String = "<p>Full <script>x()</script>story</p>") =
+        "<rss><channel><title>$title</title>" + (1..count).joinToString("") { i ->
+            "<item><title>T$i</title><link>https://h.example/$i</link><guid>g$i</guid><description>Teaser $i &amp;amp; co</description>" +
+                (if (body.isEmpty()) "" else "<content:encoded xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"><![CDATA[$body]]></content:encoded>") + "</item>"
+        } + "</channel></rss>"
+
+    private var clock = 1_000_000L
+    private val queue = ArrayDeque<Runnable>()
+    private val calls = ArrayList<String>()
+    private var next: (String) -> String = { rss() }
+    private val logs = ArrayList<String>()
+    private fun newsWith(budget: Int = 20 * 1024 * 1024) = News({ u -> calls.add(u); next(u) }, { clock }, Executor { queue.add(it) }, { logs.add(it) }, budget)
+    private val news = newsWith()
+
+    private fun run() { while (queue.isNotEmpty()) queue.removeFirst().run() }
+    private fun feeds(vararg f: String) = news.items(f.toList())
+    private fun JSONArray.row(i: Int = 0): JSONObject = getJSONObject(i)
+
+    @Test fun firstCallLoadingThenItems() {
+        assertTrue(feeds("https://a").row().getBoolean("loading"))
+        assertEquals(0, calls.size)
+        run()
+        val r = feeds("https://a").row()
+        assertEquals("Harbor", r.getString("title"))
+        assertEquals(clock, r.getLong("fetchedAt"))
+        val i = r.getJSONArray("items").getJSONObject(0)
+        assertEquals("g1", i.getString("id"))
+        assertTrue(i.getBoolean("hasContent"))
+        assertFalse(i.has("published"))
+    }
+
+    @Test fun sharedFeedOneFetch() {
+        val rows = feeds("https://x", "feed://x", " https://x ")
+        run()
+        assertEquals(3, rows.length())
+        assertEquals(listOf("https://x"), calls)
+        assertTrue(queue.isEmpty())
+    }
+
+    @Test fun cachedFor15MinutesRetryAfter5() {
+        feeds("https://a"); run()
+        clock += 14 * 60_000L
+        feeds("https://a"); assertTrue(queue.isEmpty())
+        clock += 60_000L
+        assertFalse(feeds("https://a").row().has("loading"))
+        assertEquals(1, queue.size)
+        next = { throw FeedException("Offline") }
+        run()
+        clock += 4 * 60_000L
+        feeds("https://a"); assertTrue(queue.isEmpty())
+        clock += 60_000L
+        feeds("https://a"); assertEquals(1, queue.size)
+    }
+
+    @Test fun failureKeepsLastItems() {
+        feeds("https://a"); run()
+        clock += 15 * 60_000L
+        next = { throw FeedException("Offline") }
+        feeds("https://a"); run()
+        val r = feeds("https://a").row()
+        assertEquals("Offline", r.getString("error"))
+        assertEquals(1, r.getJSONArray("items").length())
+    }
+
+    @Test fun forbiddenText() {
+        next = { throw FeedException("Refuses automated readers (403)") }
+        feeds("https://a"); run()
+        val r = feeds("https://a").row()
+        assertEquals("Refuses automated readers (403)", r.getString("error"))
+        assertFalse(r.has("items"))
+    }
+
+    @Test fun badSchemeRowAndLimit() {
+        val rows = feeds("ftp://x", "https://a")
+        assertEquals("Only http or https feeds", rows.row(0).getString("error"))
+        assertTrue(rows.row(1).getBoolean("loading"))
+        assertEquals("At most 40 feeds", assertThrows(IllegalArgumentException::class.java) { news.items(List(41) { "https://f$it" }) }.message)
+    }
+
+    @Test fun articleIsSanitized() {
+        feeds("https://a"); run()
+        val a = news.article("https://a", "g1")
+        assertEquals("Harbor", a.getString("source"))
+        assertEquals("T1", a.getString("title"))
+        assertTrue(a.getString("html").contains("story"))
+        assertFalse(a.getString("html").contains("<script"))
+    }
+
+    @Test fun summaryOnlyArticleIsEscapedParagraph() {
+        next = { rss(body = "") }
+        feeds("https://a"); run()
+        assertEquals("<p>Teaser 1 &amp; co</p>", news.article("https://a", "g1").getString("html"))
+    }
+
+    @Test fun unknownArticle() {
+        assertEquals("Article no longer available", assertThrows(IllegalArgumentException::class.java) { news.article("https://a", "g1") }.message)
+        feeds("https://a"); run()
+        assertEquals("Article no longer available", assertThrows(IllegalArgumentException::class.java) { news.article("https://a", "nope") }.message)
+    }
+
+    @Test fun bodyBudgetDropsOldestBodies() {
+        val n = newsWith(budget = 1500)
+        val big = "<p>" + "x".repeat(800) + "</p>"
+        next = { rss(body = big) }
+        n.items(listOf("https://old")); run()
+        clock += 1000
+        n.items(listOf("https://new")); run()
+        val old = n.items(listOf("https://old")).row().getJSONArray("items").getJSONObject(0)
+        val new = n.items(listOf("https://new")).row().getJSONArray("items").getJSONObject(0)
+        assertFalse(old.getBoolean("hasContent"))
+        assertTrue(new.getBoolean("hasContent"))
+        assertTrue(n.article("https://old", "g1").getString("html").startsWith("<p>Teaser"))
+    }
+
+    @Test fun oversizedBodyDropped() {
+        next = { rss(body = "<p>" + "x".repeat(201 * 1024) + "</p>") }
+        feeds("https://a"); run()
+        assertFalse(feeds("https://a").row().getJSONArray("items").getJSONObject(0).getBoolean("hasContent"))
+    }
+
+    @Test fun outOfMemoryIsTooLargeAndRetried() {
+        next = { throw OutOfMemoryError("Java heap space") }
+        feeds("https://a"); run()
+        assertEquals("Too large", feeds("https://a").row().getString("error"))
+        clock += 5 * 60_000L
+        feeds("https://a"); assertEquals(1, queue.size)
+    }
+
+    @Test fun secretNeverLogged() {
+        next = { throw IllegalStateException("boom") }
+        feeds("https://news.example.com/feed?token=SECRET"); run()
+        val text = feeds("https://news.example.com/feed?token=SECRET").toString() + logs.joinToString()
+        assertFalse(text.contains("SECRET"))
+        assertTrue(logs.single().contains("news.example.com"))
+    }
+}

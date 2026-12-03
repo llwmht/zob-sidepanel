@@ -49,10 +49,14 @@ class App : Application() {
     /** The `web.*` methods' own threads: a few slow sites must not hold up Spotify and markets. */
     val webBackground: ExecutorService = Executors.newFixedThreadPool(2)
 
+    /** The `news.*` methods' own threads: slow feeds must not hold up Spotify and markets. */
+    val newsBackground: ExecutorService = Executors.newFixedThreadPool(2)
+
     /** Where a background bridge method runs. */
     fun executorFor(method: String): ExecutorService = when {
         method.startsWith("pc.") -> pcBackground
         method.startsWith("web.") -> webBackground
+        method.startsWith("news.") -> newsBackground
         else -> background
     }
 
@@ -85,6 +89,8 @@ class App : Application() {
         "pc.action" to { p -> pcLink.action(p) },
         "pc.cover" to { p -> pcLink.cover(p.optString("v")) },
         "calendar.events" to { p -> calendars.events(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList(), p.optLong("from"), p.optLong("to")) },
+        "news.items" to { p -> news.items(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
+        "news.article" to { p -> news.article(p.optString("feed"), p.optString("id")) },
         "web.framing" to { p ->
             val url = p.optString("url")
             require(url.startsWith("https://", true)) { "Only https pages can be shown" }
@@ -110,6 +116,7 @@ class App : Application() {
     }
     private val webFraming = WebFraming(::headFetch, System::currentTimeMillis)
     private val calendars = Calendars(::fetchIcs, System::currentTimeMillis, Executors.newFixedThreadPool(2), log = { Log.w(TAG, it) })
+    private val news = News(::fetchFeed, System::currentTimeMillis, Executors.newFixedThreadPool(2), log = { Log.w(TAG, it) })
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     val batteryHistory by lazy { BatteryHistory(filesDir) { background.execute(it) } }
