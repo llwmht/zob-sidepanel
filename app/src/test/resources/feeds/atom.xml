@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Lantern Notes</title>
+  <link rel="self" href="https://lantern.example.com/atom"/>
+  <entry>
+    <title type="html">Lamps &amp;amp; oil</title>
+    <link rel="alternate" href="https://lantern.example.com/lamps"/>
+    <id>tag:lantern.example.com,2026:1</id>
+    <updated>2026-12-04T09:41:00+01:00</updated>
+    <summary>Lamps summary.</summary>
+    <content type="html">&lt;p&gt;All about lamps.&lt;/p&gt;</content>
+    <media:thumbnail url="https://cdn.example.com/lamp.jpg"/>
+  </entry>
+  <entry>
+    <title>Wicks</title>
+    <link href="https://lantern.example.com/wicks"/>
+    <id>tag:lantern.example.com,2026:2</id>
+    <published>2026-12-05T12:00:00Z</published>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Wick <em>care</em>.</p></div></content>
+  </entry>
+  <entry>
+    <title>Glass</title>
+    <link href="https://lantern.example.com/glass"/>
+    <id>tag:lantern.example.com,2026:3</id>
+    <updated>2026-12-03</updated>
+    <summary>Glass summary.</summary>
+  </entry>
+</feed>
