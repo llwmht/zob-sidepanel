@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 
 class IcsTest {
@@ -113,5 +114,39 @@ class IcsTest {
         assertEquals(utc(2026, 12, 5, 13), o.start)
         assertEquals(utc(2026, 12, 5, 9), o.recurrenceId)
         assertTrue(utc(2026, 12, 6, 9) in ev[0].exdates)
+    }
+
+    @Test fun nestedComponentsAreIgnored() {
+        val e = parseIcs(listOf("BEGIN:VCALENDAR", "BEGIN:VEVENT", "BEGIN:VALARM", "UID:alarm", "SUMMARY:Alarm", "DURATION:PT15M",
+            "END:VALARM", "UID:real", "SUMMARY:Real", "DTSTART:20261203T090000Z", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n"), paris).events.single()
+        assertEquals("real", e.uid)
+        assertEquals("Real", e.title)
+        assertEquals(0L, e.durationMs)
+    }
+
+    @Test fun calendarSystemIndependentOfLocale() {
+        val old = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.Builder().setLanguage("th").setRegion("TH").build())
+            assertEquals(utc(2026, 12, 3, 9), one("DTSTART:20261203T090000Z").start)
+            assertEquals(utc(2026, 12, 3, 14), one("DTSTART;TZID=America/New_York:20261203T090000").start)
+        } finally { Locale.setDefault(old) }
+    }
+
+    @Test fun strictRruleAllowlist() {
+        for (r in listOf("FREQ=WEEKLY;RSCALE=GREGORIAN", "FREQ=DAILY;COUNT=x", "FREQ=MONTHLY;BYMONTHDAY=1,zz", "FREQ=DAILY;UNTIL=soon", "FREQ=DAILY;INTERVAL=0x")) {
+            assertFalse(r, one("DTSTART:20261203T090000Z", "RRULE:" + r).rrule!!.supported)
+        }
+    }
+
+    @Test fun malformedDateTimeSkipsEvent() {
+        assertTrue(parseIcs(cal("DTSTART:20261203T0900"), paris).events.isEmpty())
+    }
+
+    @Test fun overrideBeforeMasterStillExcludesInstance() {
+        val text = listOf("BEGIN:VCALENDAR",
+            "BEGIN:VEVENT", "UID:u1", "DTSTART:20261206T090000Z", "RECURRENCE-ID:20261206T090000Z", "STATUS:CANCELLED", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:u1", "DTSTART:20261201T090000Z", "RRULE:FREQ=DAILY", "END:VEVENT", "END:VCALENDAR").joinToString("\r\n")
+        assertEquals(setOf(utc(2026, 12, 6, 9)), parseIcs(text, paris).events.single().exdates)
     }
 }
