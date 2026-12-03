@@ -22,7 +22,9 @@ fun expand(feed: IcsFeed, from: Long, to: Long): Expanded {
         val missing = if (r == null || !r.supported || e.recurrenceId != null) {
             // An override is a single event; an unsupported rule shows its first occurrence only.
             clock.occurrence(e, e.start).takeIf { it.overlaps(from, to) }?.let { out += it }
-            r != null && !r.supported && e.start < to && (r.until == null || r.until >= from)
+            // A DATE UNTIL keeps its whole local day.
+            r != null && !r.supported && e.start < to &&
+                (r.until == null || if (r.untilIsDate) clock.at(clock.day(r.until) + 1, 0) > from else r.until >= from)
         } else !clock.series(e, r, from, to, overridden, out)
         if (missing || !e.zoneKnown && out.size > before) skipped++
     }
@@ -109,8 +111,13 @@ private class Clock(val zone: TimeZone) {
             return days
         }
 
-        // shortcut: a DTSTART that does not match its own rule is not emitted (RFC: undefined); add it if a feed needs it.
-        var n = 0
+        fun emit(t: Long) {
+            if (t !in e.exdates && (e.uid to t) !in overridden) occurrence(e, t).takeIf { it.overlaps(from, to) }?.let { out += it }
+        }
+        // RFC 5545 3.8.5.3: DTSTART always counts as the first occurrence, even when it does not fit the rule.
+        if (e.start >= to) return true
+        emit(e.start)
+        var n = 1
         repeat(MAX_PERIODS) { i ->
             val step = ((k + i) * r.interval).toInt()
             val scopes = when (r.freq) {
@@ -123,12 +130,11 @@ private class Clock(val zone: TimeZone) {
             if (scopes.first().first > toDay) return true
             for (d in scopes.flatMap(::pick).distinct().sorted()) {
                 val t = at(d, tod)
-                if (t < e.start) continue
+                if (t <= e.start) continue
                 if (if (untilDay != null) d > untilDay else r.until != null && t > r.until) return true
                 if (r.count != null && ++n > r.count) return true
                 if (t >= to) return true
-                if (t in e.exdates || (e.uid to t) in overridden) continue
-                occurrence(e, t).takeIf { it.overlaps(from, to) }?.let { out += it }
+                emit(t)
             }
         }
         return false
