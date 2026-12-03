@@ -15,6 +15,13 @@ In the app: Settings → **Charge limit**.
    keeps the switch that clearly moves the battery current both times. It puts every switch back to "charging" afterwards.
 3. Tick **Limit charging** and set the two levels.
 
+If the state line says "Root access was refused" and no prompt ever appeared, your root app refuses apps it has
+never seen without asking (Magisk 31 on the Shield K1 does). Allow the app by hand, over `adb shell`:
+`su -c 'magisk --sqlite "REPLACE INTO policies (uid,policy,until,logging,notification) VALUES(<uid>,2,0,1,1)"'`, with
+`<uid>` from `run-as io.github.llwmht.sidepanel id -u` (debug builds) or `dumpsys package io.github.llwmht.sidepanel |
+grep userId`. Wait a minute, then tap the button again. Magisk's Superuser tab lists the app from then on, and can
+revoke it.
+
 If the tablet ever stops charging, restart it: every kernel starts with the charger on.
 
 ### The switches the app knows
