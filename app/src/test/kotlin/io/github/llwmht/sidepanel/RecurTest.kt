@@ -142,4 +142,21 @@ class RecurTest {
         assertEquals("2026-12-01 09:00", local(x.events.first().start))
         assertEquals(0, x.skipped)
     }
+
+    // The jump ahead (no COUNT): a series from 2024 lands on its own weeks and months in a 2026 window.
+    @Test fun jumpAheadKeepsBiweeklyParity() {
+        // 2024-01-01 to 2026-11-30 is 152 weeks: 30 Nov is on, so 14 and 28 Dec.
+        assertEquals(listOf("2026-12-14 10:00", "2026-12-28 10:00"),
+            starts(run(at(2026, 12, 1), at(2027, 1, 1), "DTSTART:20240101T100000", "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")))
+    }
+
+    @Test fun jumpAheadMonthlyLastFriday() {
+        assertEquals(listOf("2026-12-25 10:00", "2027-01-29 10:00"),
+            starts(run(at(2026, 12, 1), at(2027, 2, 1), "DTSTART:20240126T100000", "RRULE:FREQ=MONTHLY;BYDAY=-1FR")))
+    }
+
+    @Test fun countedSeriesStartingBeforeTheWindow() {
+        assertEquals(listOf("2026-12-01 10:00", "2026-12-02 10:00"),
+            starts(run(at(2026, 12, 1), at(2026, 12, 10), "DTSTART:20261128T100000", "RRULE:FREQ=DAILY;COUNT=5")))
+    }
 }
