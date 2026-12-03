@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Harbor Daily</title>
+    <link>https://harbor.example.com/</link>
+    <atom:link href="https://harbor.example.com/feed" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tugboats &amp; &lt;b&gt;pilots&lt;/b&gt; meet</title>
+      <link>/news/tugs</link>
+      <guid isPermaLink="false">tug-1</guid>
+      <pubDate>Thu, 04 Dec 2026 09:41:00 +0100</pubDate>
+      <description>&lt;p&gt;Short teaser about tugs.&lt;/p&gt;</description>
+      <content:encoded><![CDATA[<p>Full story about <b>tugs</b>.</p><img src="/a.jpg" alt="">]]></content:encoded>
+    </item>
+    <item>
+      <title>Crane upgrade finished</title>
+      <link>https://harbor.example.com/news/crane</link>
+      <pubDate>Fri, 05 Dec 2026 10:00:00 GMT</pubDate>
+      <description>The crane is done.</description>
+      <media:content url="https://cdn.example.com/crane.jpg" medium="image"/>
+    </item>
+    <item>
+      <title>Undated note</title>
+      <link>https://harbor.example.com/news/note</link>
+      <description>No date here.</description>
+      <enclosure url="https://cdn.example.com/note.png" type="image/png" length="1"/>
+    </item>
+  </channel>
+</rss>
