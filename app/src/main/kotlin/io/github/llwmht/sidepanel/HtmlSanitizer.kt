@@ -7,7 +7,8 @@ private val KEEP = setOf("p", "br", "h2", "h3", "h4", "ul", "ol", "li", "blockqu
 private val DROP = setOf("script", "style", "iframe", "object", "embed", "form", "svg", "math", "template", "noscript")
 private const val MAX_NEST = 50 // deeper kept elements are unwrapped; real articles nest a handful
 private const val MAX_REF = 32 // longest character reference looked at
-private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
+private const val MAX_URLS = 2_000 // URLs checked per article; a hostile one cannot cost a URI parse per tag
+private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to "\u00a0",
     "Tab" to "\t", "NewLine" to "\n", "colon" to ":")
 
 private class Tag(val name: String, val closing: Boolean, val attrs: Map<String, String>, val end: Int)
@@ -22,6 +23,7 @@ fun sanitizeHtml(html: String, baseUrl: String): String {
     val n = s.length
     val out = StringBuilder(n / 2)
     val open = ArrayList<String>()
+    val urls = UrlCheck(baseUrl)
     var i = 0
     while (i < n) {
         val lt = s.indexOf('<', i)
@@ -45,7 +47,7 @@ fun sanitizeHtml(html: String, baseUrl: String): String {
                 } else if (name in DROP && name != "embed") {
                     i = skipElement(s, name, i)
                 } else if (name in KEEP) {
-                    openTag(name, t.attrs, baseUrl, out, open)
+                    openTag(name, t.attrs, urls, out, open)
                 }
             }
             else -> { out.append("&lt;"); i++ }
@@ -55,12 +57,12 @@ fun sanitizeHtml(html: String, baseUrl: String): String {
     return out.toString()
 }
 
-private fun openTag(name: String, attrs: Map<String, String>, base: String, out: StringBuilder, open: MutableList<String>) {
+private fun openTag(name: String, attrs: Map<String, String>, urls: UrlCheck, out: StringBuilder, open: MutableList<String>) {
     when (name) {
         "br" -> out.append("<br>")
         "img" -> {
             out.append("<img")
-            safeUrl(attrs["src"], base)?.let { out.append(" src=\""); appendEscaped(it, out); out.append('"') }
+            urls.safe(attrs["src"])?.let { out.append(" src=\""); appendEscaped(it, out); out.append('"') }
             attrs["alt"]?.let { out.append(" alt=\""); appendText(it, 0, it.length, out); out.append('"') }
             out.append('>')
         }
@@ -68,7 +70,7 @@ private fun openTag(name: String, attrs: Map<String, String>, base: String, out:
             if (open.size >= MAX_NEST) return
             if ((name == "p" || name == "li") && open.lastOrNull() == name) out.append("</").append(open.removeAt(open.size - 1)).append('>')
             if (name == "a") {
-                val href = safeUrl(attrs["href"], base) ?: return // a link we cannot keep leaves its text
+                val href = urls.safe(attrs["href"]) ?: return // a link we cannot keep leaves its text
                 out.append("<a href=\""); appendEscaped(href, out); out.append("\">")
             } else out.append('<').append(name).append('>')
             open.add(name)
@@ -187,18 +189,22 @@ private fun decode(v: String): String {
     return out.toString()
 }
 
-/** An absolute http(s) URL with an authority (a host; underscores allowed), or null. Like browsers: outer spaces and controls trimmed, tabs and newlines removed. */
-private fun safeUrl(raw: String?, base: String): String? {
-    val v = decode(raw ?: return null).trim { it <= ' ' }.filter { it != '\t' && it != '\n' && it != '\r' }.replace(" ", "%20")
-    if (v.isEmpty()) return null
-    return try {
-        var u = URI(v)
-        if (!u.isAbsolute) {
-            val b = URI(base)
-            u = (if (b.rawPath.isNullOrEmpty()) b.resolve("/") else b).resolve(u) // "https://h" + "x" would give "https://hx"
+/** Link and image URLs: absolute http(s) with an authority (underscores allowed in hosts), else null. */
+private class UrlCheck(baseUrl: String) {
+    // "https://h" + "x" gives "https://hx" on some runtimes: a base without a path gets "/"
+    private val base = try { URI(baseUrl).let { if (it.rawPath.isNullOrEmpty()) it.resolve("/") else it } } catch (e: Exception) { null }
+    private var left = MAX_URLS
+
+    /** Like browsers: outer spaces and controls trimmed, tabs and newlines removed. */
+    fun safe(raw: String?): String? {
+        if (raw == null || left-- <= 0) return null
+        val v = decode(raw).trim { it <= ' ' }.filter { it != '\t' && it != '\n' && it != '\r' }.replace(" ", "%20")
+        if (v.isEmpty()) return null
+        return try {
+            val u = URI(v).let { if (it.isAbsolute) it else base?.resolve(it) ?: return null }
+            u.toString().takeIf { (u.scheme.equals("http", true) || u.scheme.equals("https", true)) && !u.rawAuthority.isNullOrEmpty() }
+        } catch (e: Exception) {
+            null
         }
-        u.toString().takeIf { (u.scheme.equals("http", true) || u.scheme.equals("https", true)) && !u.rawAuthority.isNullOrEmpty() }
-    } catch (e: Exception) {
-        null
     }
 }
