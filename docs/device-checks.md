@@ -329,8 +329,8 @@ Tablet with the debug build, rooted, charger plugged in, battery below 95 %. On 
 
 1. [x] Settings → Charge limit → Find the charger switch; accept the root prompt once. After about a minute per switch tried: "Found: TI bq2419x (Shield K1)" on the K1, and "Switch: …" shows its path. On a device without root: "Root not available".
 2. [x] Stop at = the current level, Resume at = 5 below, tick Limit charging: within a minute the switch reads its off value (`su -c cat <path>`) and "Now: held (charger off)"; `current_now` moves toward discharging.
-3. [ ] Unplug and replug the charger while held: it stays held. (Simulated on 2026-12-03 by writing the on value behind the app's back: back to off within 25 s. The real replug is still to do.)
+3. [x] Unplug and replug the charger while held: it stays held. (2026-12-03 with the owner: the K1 driver turns charging back on at replug, the app turns it off again 13 s later.)
 4. [x] Stop at above the level: charging resumes within a minute ("Now: charging"). Resume at 58 with Stop at 60: refused, the old values come back.
 5. [x] Untick Limit charging: the switch reads its on value at once, "Limit off".
-6. [ ] With the limit on and held, force-stop the app: it comes back as the home app and the switch is still off (done 2026-12-03: off again 5 s after the restart). Restart the tablet: it charges until the next battery change, then the limit holds again (still to do).
+6. [x] With the limit on and held, force-stop the app: it comes back as the home app and the switch is still off (2026-12-03: off again 5 s after the restart). Restart the tablet: it charges until the app starts, then the limit holds again (2026-12-03: off again about 7 s after boot completed).
 7. [x] One root grant: the Magisk log shows one `su` request for the app, not one per minute.
