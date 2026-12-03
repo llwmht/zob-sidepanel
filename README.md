@@ -66,7 +66,8 @@ Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`lon
 - iCloud: share the calendar as "Public Calendar" (on a shared calendar, its owner may have to turn it on).
 - Outlook: Settings, Calendar, Shared calendars, Publish a calendar ("Can view titles and locations"), the ICS link.
 
-The links are private: anyone holding one can read that calendar. They stay on the tablet.
+The links are private: anyone holding one can read that calendar. They stay on the tablet, and a paired editor can
+see them too (it edits them). A new event can take hours to appear: the provider's feed lags behind its own app.
 
 ## The look
 
