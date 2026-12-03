@@ -96,7 +96,8 @@ function showWallpaper(i) {
   const first = !shownWallpaper;
   shownWallpaper = key;
   const host = document.getElementById('glass-host');
-  const swap = () => { glassLayer.setLook(Object.assign({}, wallpapers.look, { wallpaper: wp })); host.classList.remove('fading'); };
+  // The glass fades back in once the new wallpaper is drawn (a large one can take a second or two on the tablet).
+  const swap = () => glassLayer.setLook(Object.assign({}, wallpapers.look, { wallpaper: wp })).then(() => { if (shownWallpaper === key) host.classList.remove('fading'); });
   clearTimeout(fadeTimer);
   if (first) { swap(); return; }
   host.classList.add('fading');

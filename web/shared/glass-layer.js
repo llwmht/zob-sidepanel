@@ -23,6 +23,7 @@ export function createGlassLayer(host, opts) {
   let destroyed = false;
   let anim = 0;         // the animated wallpaper's timer
   let panes = [];       // the panes last measured, drawn again on each animation frame
+  const made = new Map(); // the last few generated wallpapers by key, so pages that switch wallpaper go back instantly
 
   const canvas = doc.createElement('canvas');
   canvas.className = 'glass';
@@ -94,8 +95,13 @@ export function createGlassLayer(host, opts) {
     // Drawn at the host's device resolution.
     const motion = wp.kind === 'generated' && !win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? ANIMATED[wp.name] : null;
     const generate = (name, seed) => {
-      const dpr = win.devicePixelRatio || 1;
-      return makeWallpaper(name, Math.round((host.clientWidth || 960) * dpr), Math.round((host.clientHeight || 600) * dpr), seed, doc);
+      const dpr = win.devicePixelRatio || 1, W = Math.round((host.clientWidth || 960) * dpr), H = Math.round((host.clientHeight || 600) * dpr);
+      const k = [name, seed, W, H].join();
+      if (!made.has(k)) {
+        made.set(k, makeWallpaper(name, W, H, seed, doc));
+        if (made.size > 4) made.delete(made.keys().next().value); // about 9 MB each at 1920 x 1200
+      }
+      return made.get(k);
     };
     clearInterval(anim);
     if (glass) glass.setWarp(null, 0);
@@ -150,8 +156,9 @@ export function createGlassLayer(host, opts) {
       if (reblur) measure();
     }
     applyMode();
-    if (JSON.stringify(look.wallpaper) !== wallKey) loadWallpaper();
-    else redraw(cells);
+    if (JSON.stringify(look.wallpaper) !== wallKey) return loadWallpaper();
+    redraw(cells);
+    return Promise.resolve();
   }
 
   // The GPU may drop the context (driver reset, hours on): solid panes meanwhile, then rebuild everything.
