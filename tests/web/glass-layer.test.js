@@ -10,7 +10,10 @@ function fake2d(stats) {
   return new Proxy({}, {
     get: (t, k) => (k in t ? t[k] : k === 'getImageData' ? (x, y, w, h) => {
       if (w >= 960) stats.drawn = (stats.drawn || 0) + 1;
-      return { data: new Uint8ClampedArray(w * h * 4) };
+      const data = new Uint8ClampedArray(w * h * 4);
+      // `stats.split`: the left half white, the right half black (to tell bright panes from dark ones).
+      if (stats.split) for (let i = 0; i < w * h; i++) if (i % w < w / 2) data.fill(255, i * 4, i * 4 + 3);
+      return { data };
     } : noop),
   });
 }
@@ -27,11 +30,11 @@ function fakeGl(gl) {
 
 // A document with a 2D canvas; WebGL only with `webgl` (getContext('webgl') returns null otherwise).
 // The canvases record their listeners (`canvas.on`) and WebGL use (`gl.made`, `gl.lost`).
-function fakeHost(webgl) {
-  const gl = { made: 0, lost: 0 };
+function fakeHost(webgl, split) {
+  const gl = { made: 0, lost: 0, split };
   const made = []; // every canvas created, to see the wallpapers drawn
   const doc = {
-    defaultView: { devicePixelRatio: 1 },
+    defaultView: { devicePixelRatio: 1, getComputedStyle: () => ({ borderTopLeftRadius: '10px' }) },
     createElement: () => {
       const on = {};
       const el = {
@@ -40,6 +43,9 @@ function fakeHost(webgl) {
         ownerDocument: doc,
         getContext: (kind) => (kind === '2d' ? fake2d(gl) : webgl ? (gl.made++, fakeGl(gl)) : null),
         toDataURL: () => 'data:image/jpeg;base64,AAAA',
+        clientWidth: 960,
+        clientHeight: 600,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }),
         addEventListener(type, fn) { on[type] = fn; },
         removeEventListener(type) { delete on[type]; },
       };
@@ -146,5 +152,28 @@ test('setLook resolves once the new wallpaper is drawn, and a wallpaper seen bef
   await layer.setLook(DEFAULT_LOOK);
   await layer.setLook(look('waves'));
   assert.equal(host.gl.drawn, 2, 'strands and waves came from the cache');
+  layer.destroy();
+});
+
+test('moving panes keep the brightness measured at rest; off-screen and glass-off cells are safe', async () => {
+  const host = fakeHost(true, true);
+  const layer = createGlassLayer(host, { look: DEFAULT_LOOK, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 50));
+  const cell = (x, glass) => ({ x, dataset: glass ? { glass } : {}, getBoundingClientRect() { return { left: this.x, top: 100, width: 200, height: 150 }; } });
+  const a = cell(40), dark = cell(700);
+  const atRest = layer.redraw([a, dark]);
+  const bright = atRest[0].dim, black = atRest[1].dim;
+  assert.notEqual(bright, black, 'the fake wallpaper is bright on the left, black on the right');
+  a.x = 700; // the slide carries the bright pane over the black half
+  assert.equal(layer.redraw([a], { moving: true })[0].dim, bright, 'the dim measured at rest is kept');
+  assert.equal(layer.redraw([a])[0].dim, black, 'a normal redraw measures again');
+  const b = cell(700);
+  layer.measure([b]); // the arriving page, measured before its slide
+  b.x = 40;
+  assert.equal(layer.redraw([b], { moving: true })[0].dim, black);
+  const off = cell(-800), frame = cell(300, 'off');
+  const moving = layer.redraw([off, frame], { moving: true });
+  assert.equal(moving.length, 1, 'a glass-off cell has no pane');
+  assert.equal(moving[0].x, -800);
   layer.destroy();
 });
