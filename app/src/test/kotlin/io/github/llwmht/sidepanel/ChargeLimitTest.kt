@@ -23,18 +23,22 @@ class ChargeLimitTest {
         assertFalse(validThresholds(101, 60))
     }
 
-    @Test fun switchWorksEitherSign() {
-        assertTrue(switchWorks(listOf(-900_000, -1_000_000), listOf(300_000, 280_000))) // K1: µA, negative while charging
-        assertTrue(switchWorks(listOf(800, 900), listOf(-250, -300))) // mA, positive while charging
+    @Test fun cutShiftEitherSign() {
+        assertEquals(1, cutShift(listOf(-900_000, -1_000_000), listOf(300_000, 280_000))) // K1: µA, negative while charging
+        assertEquals(-1, cutShift(listOf(800, 900), listOf(-250, -300))) // mA, positive while charging
     }
 
-    @Test fun switchThatDoesNothingFails() = assertFalse(switchWorks(listOf(-900, -950), listOf(-880, -900)))
+    // Measured on the owner's K1 on a weak USB charger: the battery barely charges, so no sign change.
+    @Test fun cutShiftOnAWeakCharger() =
+        assertEquals(1, cutShift(listOf(40_000, 80_000, -40_000, -40_000, -40_000), listOf(120_000, 120_000, 120_000, 120_000, 120_000)))
 
-    @Test fun nearZeroBaselineFails() = assertFalse(switchWorks(listOf(3, -2, 4), listOf(-300)))
+    @Test fun overlappingReadingsAreNoShift() = assertEquals(0, cutShift(listOf(-900, -950), listOf(-880, -960)))
 
-    @Test fun emptyReadingsFail() {
-        assertFalse(switchWorks(emptyList(), listOf(-300)))
-        assertFalse(switchWorks(listOf(-900), emptyList()))
+    @Test fun tinyShiftIsNoShift() = assertEquals(0, cutShift(listOf(0, 1), listOf(5, 6)))
+
+    @Test fun emptyReadingsAreNoShift() {
+        assertEquals(0, cutShift(emptyList(), listOf(-300)))
+        assertEquals(0, cutShift(listOf(-900), emptyList()))
     }
 
     @Test fun knownListStartsWithTheShield() = assertEquals(

@@ -174,6 +174,13 @@ class ChargeControllerTest {
         for (sw in KNOWN_CHARGE_SWITCHES) assertEquals(write(sw, true), shell.writes.last { it.endsWith("'${sw.path}'") })
     }
 
+    @Test fun aShiftThatDoesNotRepeatFails() {
+        val shell = FakeShell(exists = { it == k1.path })
+        // Only the first cut moves the current: drift, not the switch.
+        shell.current = { if (shell.writes.lastOrNull() == write(k1, false) && shell.writes.count { it == write(k1, false) } == 1) "300" else "-900" }
+        assertEquals("No known switch works on this device", controller(shell).detect(50, true))
+    }
+
     @Test fun noCurrentReading() {
         val shell = FakeShell(current = { null })
         assertEquals("No current reading on this device: the test cannot run", controller(shell, api = null).detect(50, true))

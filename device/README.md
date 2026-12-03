@@ -11,8 +11,8 @@ In the app: Settings → **Charge limit**.
 
 1. Plug in the charger and make sure the battery is below 95 %.
 2. Tap **Find the charger switch** and allow root access when Magisk (or your `su` app) asks.
-   The app tries each switch it knows that exists on the device: it cuts the charger for a few seconds and keeps the
-   switch that makes the battery current change direction. It puts every switch back to "charging" afterwards.
+   The app tries each switch it knows that exists on the device: it cuts the charger for a few seconds, twice, and
+   keeps the switch that clearly moves the battery current both times. It puts every switch back to "charging" afterwards.
 3. Tick **Limit charging** and set the two levels.
 
 If the tablet ever stops charging, restart it: every kernel starts with the charger on.
@@ -32,7 +32,8 @@ When the app says "No known switch works on this device", find the switch by han
    (the Shield K1's is `/sys/devices/platform/7000c400.i2c/i2c-1/1-006b/charging_state`).
 2. With the charger plugged in, read the current a few times: `cat /sys/class/power_supply/battery/current_now`.
 3. Write the "off" value to a candidate (`echo 0 > <file>`, or `1` for names like `input_suspend` and
-   `charge_disable`), wait five seconds and read the current again. If its sign changed, that is your switch.
+   `charge_disable`), wait five seconds and read the current again. If it clearly moved (on a weak charger it may
+   stay on the same side of zero), that is your switch.
 4. Write the "on" value back.
 
 Then add one line to `KNOWN_CHARGE_SWITCHES` with what you found, and open a pull request (or an issue with the
