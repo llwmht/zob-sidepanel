@@ -129,22 +129,39 @@ export function createGlassLayer(host, opts) {
     }, 1000 / ANIM_FPS);
   }
 
-  function redraw(cellEls) {
+  // Each cell's corner radius and dim at its resting place: a page slide redraws every frame without measuring again.
+  const rest = new WeakMap();
+
+  function paneOf(el, base, moving) {
+    const b = el.getBoundingClientRect();
+    const p = { x: b.left - base.left, y: b.top - base.top, w: b.width, h: b.height };
+    const known = moving && rest.get(el);
+    if (known) return Object.assign(p, known);
+    p.r = Math.min(parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0, b.width / 2, b.height / 2);
+    p.dim = paneDim(p);
+    rest.set(el, { r: p.r, dim: p.dim });
+    return p;
+  }
+
+  /** Draws a pane under each cell. `opts.moving`: the cells are sliding, so each keeps its resting radius and dim. */
+  function redraw(cellEls, opts) {
     cells = cellEls || [];
     if (destroyed || isSolid() || !wall) return;
     const dpr = win.devicePixelRatio || 1;
     const W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
     if (!W || !H) return;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    const base = canvas.getBoundingClientRect();
-    panes = cells.filter((el) => el.dataset.glass !== 'off').map((el) => {
-      const r = el.getBoundingClientRect();
-      const p = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height,
-        r: Math.min(parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0, r.width / 2, r.height / 2) };
-      p.dim = paneDim(p);
-      return p;
-    }).filter((p) => p.w > 0 && p.h > 0);
+    const base = canvas.getBoundingClientRect(), moving = !!(opts && opts.moving);
+    panes = cells.filter((el) => el.dataset.glass !== 'off').map((el) => paneOf(el, base, moving)).filter((p) => p.w > 0 && p.h > 0);
     glass.draw(panes);
+    return panes;
+  }
+
+  /** Measures cells at their resting place without drawing: the arriving page, just before it slides in. */
+  function measureAtRest(cellEls) {
+    if (destroyed || isSolid() || !wall) return;
+    const base = canvas.getBoundingClientRect();
+    for (const el of cellEls || []) if (el.dataset.glass !== 'off') paneOf(el, base, false);
   }
 
   function setLook(next) {
@@ -173,6 +190,7 @@ export function createGlassLayer(host, opts) {
 
   return {
     redraw,
+    measure: measureAtRest,
     setLook,
     /** Loads the wallpaper again (an uploaded image changed under the same look). */
     reload: loadWallpaper,
