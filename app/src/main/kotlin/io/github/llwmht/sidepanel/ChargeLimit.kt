@@ -33,16 +33,29 @@ fun chargeDecision(level: Int, stop: Int, resume: Int, last: Boolean?): Boolean 
 fun validThresholds(stop: Int, resume: Int): Boolean = stop in 20..100 && resume in 20..100 && resume <= stop - 5
 
 /**
- * How cutting a switch moved the battery current: 1 when every reading with the switch off is above every reading
- * with it on, -1 when below, 0 when they overlap (the switch did nothing). Kernels disagree on the sign and unit of
- * `current_now`, and on a weak charger the current barely moves off zero (measured on the K1 over USB), so neither a
- * sign change nor a direction can be required: only a clean shift.
+ * How cutting a switch moved the battery current: 1 when the readings with the switch off are all above those with it
+ * on, -1 when below, 0 when they overlap (the switch did nothing). Each side may have one stray reading (the screen
+ * redrawing as the button is pressed, measured on the K1), which is left out. Kernels disagree on the sign and unit
+ * of `current_now`, and on a weak charger the current barely moves off zero (the K1 over USB), so neither a sign
+ * change nor a direction can be required: only a clean shift.
  */
 fun cutShift(baseline: List<Long>, cut: List<Long>): Int {
-    if (baseline.isEmpty() || cut.isEmpty() || abs(cut.average() - baseline.average()) < NEAR_ZERO_CURRENT) return 0
+    if (baseline.isEmpty() || cut.isEmpty() || abs(median(cut) - median(baseline)) < NEAR_ZERO_CURRENT) return 0
+    val b = withoutStray(baseline)
+    val c = withoutStray(cut)
     return when {
-        cut.min() > baseline.max() -> 1
-        cut.max() < baseline.min() -> -1
+        c.min() > b.max() -> 1
+        c.max() < b.min() -> -1
         else -> 0
     }
+}
+
+private fun median(xs: List<Long>): Double = xs.sorted().let { (it[(it.size - 1) / 2] + it[it.size / 2]) / 2.0 }
+
+/** Leaves out the reading farthest from the median, when there are at least 3. */
+private fun withoutStray(xs: List<Long>): List<Long> {
+    if (xs.size < 3) return xs
+    val m = median(xs)
+    val stray = xs.indices.maxBy { abs(xs[it] - m) }
+    return xs.filterIndexed { i, _ -> i != stray }
 }
