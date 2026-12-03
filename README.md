@@ -60,6 +60,14 @@ For scripted setups, a layout file can also be pushed to a debug build:
 Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`longitude`),
 `web-page` (a web page in a frame, with zoom, dark and locked options).
 
+`calendar` shows your week from up to four calendar links (Google, iCloud, Outlook) in four styles. Where to find a link:
+
+- Google: Settings, the calendar, "Secret address in iCal format".
+- iCloud: share the calendar as "Public Calendar" (on a shared calendar, its owner may have to turn it on).
+- Outlook: Settings, Calendar, Shared calendars, Publish a calendar ("Can view titles and locations"), the ICS link.
+
+The links are private: anyone holding one can read that calendar. They stay on the tablet.
+
 ## The look
 
 Every widget sits on a pane of clear glass over a wallpaper; the light bends at the rim of each pane. In the
