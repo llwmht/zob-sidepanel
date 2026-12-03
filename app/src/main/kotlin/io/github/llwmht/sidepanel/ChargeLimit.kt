@@ -1,7 +1,6 @@
 package io.github.llwmht.sidepanel
 
 import kotlin.math.abs
-import kotlin.math.sign
 
 /** A file that switches the charger: writing [off] stops charging, [on] resumes it. */
 data class ChargeSwitch(val label: String, val path: String, val on: String, val off: String)
@@ -21,7 +20,7 @@ val KNOWN_CHARGE_SWITCHES = listOf(
     ChargeSwitch("Generic", "/sys/class/power_supply/ac/charging_enabled", "1", "0"),
 )
 
-/** Below this (raw µA or mA) a baseline is too close to zero for the sign to mean anything. */
+/** A shift of the mean current smaller than this (raw µA or mA) is noise. */
 const val NEAR_ZERO_CURRENT = 10L
 
 /** True when the charger should be on: off from [stop] up, on from [resume] down, otherwise the [last] decision. */
@@ -34,12 +33,16 @@ fun chargeDecision(level: Int, stop: Int, resume: Int, last: Boolean?): Boolean 
 fun validThresholds(stop: Int, resume: Int): Boolean = stop in 20..100 && resume in 20..100 && resume <= stop - 5
 
 /**
- * Whether cutting a switch stopped charging: the average current changed sign. Kernels disagree on the sign and the
- * unit of `current_now`, so only the flip counts.
+ * How cutting a switch moved the battery current: 1 when every reading with the switch off is above every reading
+ * with it on, -1 when below, 0 when they overlap (the switch did nothing). Kernels disagree on the sign and unit of
+ * `current_now`, and on a weak charger the current barely moves off zero (measured on the K1 over USB), so neither a
+ * sign change nor a direction can be required: only a clean shift.
  */
-fun switchWorks(baseline: List<Long>, cut: List<Long>): Boolean {
-    if (baseline.isEmpty() || cut.isEmpty()) return false
-    val before = baseline.average()
-    val after = cut.average()
-    return abs(before) >= NEAR_ZERO_CURRENT && after != 0.0 && sign(after) == -sign(before)
+fun cutShift(baseline: List<Long>, cut: List<Long>): Int {
+    if (baseline.isEmpty() || cut.isEmpty() || abs(cut.average() - baseline.average()) < NEAR_ZERO_CURRENT) return 0
+    return when {
+        cut.min() > baseline.max() -> 1
+        cut.max() < baseline.min() -> -1
+        else -> 0
+    }
 }

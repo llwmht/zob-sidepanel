@@ -94,8 +94,11 @@ a charging battery (builder's call). For each listed switch whose file exists:
 1. Write its on value, wait a few seconds, then read the current a few times: the baseline.
 2. Write the off value, wait a few seconds, read the current again.
 3. Write the on value back, whatever happened.
-4. The switch **works** when the average current changed sign between the two readings and the baseline was not near
-   zero. This works for either sign convention, so no sign needs saving.
+4. Steps 1–3 run twice. The switch **works** when, both times, every reading with it off sits on the same side of
+   every reading with it on (a clean shift, the same way both times). This works for either sign convention and
+   unit, and on a weak charger where the battery barely charges: measured on the owner's K1 over USB, the current
+   is −40 000 to +80 000 with the switch on and +120 000 with it off, with no sign change. (The first draft asked
+   for a sign change; the K1 showed it fails there.)
 
 The current is read from `/sys/class/power_supply/battery/current_now` through the root shell, with
 `BatteryManager.BATTERY_PROPERTY_CURRENT_NOW` as the fallback when that file is missing (builder's call). Only the

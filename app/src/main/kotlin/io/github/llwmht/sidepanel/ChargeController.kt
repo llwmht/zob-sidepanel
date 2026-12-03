@@ -75,15 +75,19 @@ class ChargeController(
             switch?.let { if (exists(it)) write(it, true) }
             for (sw in KNOWN_CHARGE_SWITCHES.filter(::exists)) {
                 detecting = "Testing ${sw.label}…"
-                write(sw, true)
-                sleep(SETTLE_MS)
-                val baseline = readings()
-                if (baseline.isEmpty()) return "No current reading on this device: the test cannot run"
-                write(sw, false)
-                sleep(SETTLE_MS)
-                val cut = readings()
-                write(sw, true)
-                if (switchWorks(baseline, cut)) {
+                // Two rounds, the same shift both times: drift (the screen dimming, a load) rarely repeats.
+                val shifts = (1..2).map {
+                    write(sw, true)
+                    sleep(SETTLE_MS)
+                    val baseline = readings()
+                    if (baseline.isEmpty()) return "No current reading on this device: the test cannot run"
+                    write(sw, false)
+                    sleep(SETTLE_MS)
+                    val cut = readings()
+                    write(sw, true)
+                    cutShift(baseline, cut)
+                }
+                if (shifts[0] != 0 && shifts[0] == shifts[1]) {
                     synchronized(this) {
                         store.put("switch", sw.path)
                         store.put("last", "on")
