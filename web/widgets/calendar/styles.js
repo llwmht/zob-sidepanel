@@ -162,7 +162,7 @@ function agenda(m, box, view) {
         if (e.allDay) seen.add(e); // an event over several days once; a timed one past midnight on both days
         // A timed event over a day: "18:00 →" on its first day, then timeOn's "All day" and "until 18:00".
         const when = e.allDay ? days(Math.round((e.end - e.start) / DAY)) : e.start < d ? timeOn(e, d)
-          : e.end - e.start >= DAY ? `${fmtTime(e.start)} →` : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
+          : e.end >= addDays(e.start, 1) ? `${fmtTime(e.start)} →` : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
         items.push({ h: ROW_H, ev: true, html: `<div class="cal-ev cal-row${state(e, now)}" style="${tint(e)}"><b>${when}</b> ${esc(e.title)}${e.location ? ` <span class="w-muted">${esc(e.location)}</span>` : ''}</div>` });
       }
     }
