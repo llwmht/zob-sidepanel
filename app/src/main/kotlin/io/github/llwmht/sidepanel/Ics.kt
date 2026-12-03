@@ -31,7 +31,7 @@ private val DAYS = mapOf("MO" to Calendar.MONDAY, "TU" to Calendar.TUESDAY, "WE"
 private val RRULE_KEYS = setOf("FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "WKST")
 
 fun parseIcs(text: String, device: TimeZone): IcsFeed {
-    if (!text.trimStart('﻿', ' ', '\r', '\n', '\t').startsWith("BEGIN:VCALENDAR", ignoreCase = true)) {
+    if (!text.trimStart('\uFEFF', ' ', '\r', '\n', '\t').startsWith("BEGIN:VCALENDAR", ignoreCase = true)) {
         throw IcsException("Not a calendar")
     }
     val vtzLocations = HashMap<String, String>() // TZID -> X-LIC-LOCATION
