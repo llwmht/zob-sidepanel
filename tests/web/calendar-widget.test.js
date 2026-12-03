@@ -100,3 +100,16 @@ test('not on screen: no call', async () => {
   assert.equal(calls.length, 0);
   unmount();
 });
+
+test('an unnamed calendar is its host or "Calendar N": no part of a link is ever rendered', async () => {
+  const links = { style: 'today', cal1Url: 'https://a.test/private-SECRET/home.ics', cal1Name: 'Home', cal2Url: 'private-SECRET.test/basic.ics?token=KEY' };
+  globalThis.innerHeight = 800; // 1vmin = 8px: the body is a true 8x4, which has the legend
+  const { cell, unmount } = setup(links, (feeds) => [ok(feeds)[0], { error: 'Link refused (403)' }]);
+  await flush();
+  const text = cell.textContent;
+  globalThis.innerHeight = 1200;
+  assert.match(text, /Calendar 2: Link refused \(403\)/);
+  assert.equal(text.split('Calendar 2').length - 1, 2, 'in the legend and the note');
+  assert.doesNotMatch(text, /SECRET|KEY|basic|a\.test/);
+  unmount();
+});
