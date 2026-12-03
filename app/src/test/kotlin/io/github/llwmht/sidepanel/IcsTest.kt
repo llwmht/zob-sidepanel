@@ -56,6 +56,23 @@ class IcsTest {
         assertNull(windowsZone("Mars Time"))
     }
 
+    @Test fun gmtOffsetZones() {
+        // iCloud writes TZIDs like GMT+0100: fixed offsets, not unknown zones.
+        // A TZID with a colon comes quoted (RFC 5545).
+        val cases = listOf("GMT-0400" to 13, "GMT+0100" to 8, "\"GMT+01:00\"" to 8, "GMT+1" to 8, "\"UTC+01:00\"" to 8, "UTC-0400" to 13)
+        for ((id, h) in cases) {
+            val f = parseIcs(cal("DTSTART;TZID=$id:20261203T090000"), paris)
+            assertEquals(id, utc(2026, 12, 3, h), f.events.single().start)
+            assertTrue(id, f.events.single().zoneKnown)
+            assertTrue(id, f.unknownZones.isEmpty())
+        }
+        for (id in listOf("GMT+99x", "GMT+99", "\"UTC+05:75\"")) {
+            val f = parseIcs(cal("DTSTART;TZID=$id:20261203T090000"), paris)
+            assertFalse(id, f.events.single().zoneKnown)
+            assertEquals(setOf(id.trim('"')), f.unknownZones)
+        }
+    }
+
     @Test fun unknownZoneFallsBack() {
         val vtz = listOf("BEGIN:VTIMEZONE", "TZID:Mars Time", "X-LIC-LOCATION:Europe/Lisbon", "END:VTIMEZONE")
         val withLoc = parseIcs((listOf("BEGIN:VCALENDAR") + vtz + listOf("BEGIN:VEVENT", "UID:u",
