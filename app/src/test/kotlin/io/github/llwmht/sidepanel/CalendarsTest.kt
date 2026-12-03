@@ -111,6 +111,38 @@ class CalendarsTest {
         assertFalse(logs.joinToString().contains("SECRET"))
     }
 
+    @Test fun outOfMemoryIsTooLargeAndRetried() {
+        next = { throw OutOfMemoryError("Java heap space") }
+        ev("https://a"); run()
+        val r = ev("https://a").row()
+        assertEquals("Too large", r.getString("error"))
+        assertFalse(r.has("events"))
+        clock += 2 * 60_000L
+        ev("https://a"); assertEquals(1, queue.size)
+    }
+
+    @Test fun oldOneOffEventsPrunedRecurringKept() {
+        clock = 1796256000000L // 2026-12-03
+        next = { "BEGIN:VCALENDAR\r\n" +
+            "BEGIN:VEVENT\r\nUID:r\r\nDTSTART:20190304T100000Z\r\nDTEND:20190304T110000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Weekly\r\nEND:VEVENT\r\n" +
+            "BEGIN:VEVENT\r\nUID:o\r\nDTSTART:20190305T100000Z\r\nDTEND:20190305T110000Z\r\nSUMMARY:Once\r\nEND:VEVENT\r\n" +
+            "END:VCALENDAR\r\n" }
+        ev("https://a"); run()
+        val week2019 = 1551657600000L // 2019-03-04
+        val evs = cal.events(listOf("https://a"), week2019, week2019 + 7 * 86400_000L).row().getJSONArray("events")
+        assertEquals(listOf("Weekly"), (0 until evs.length()).map { evs.getJSONObject(it).getString("title") })
+    }
+
+    @Test fun unsupportedRulesAndUnknownZonesLoggedOnce() {
+        val url = "https://calendar.example.com/private-SECRET/basic.ics"
+        next = { "BEGIN:VCALENDAR\r\n" +
+            "BEGIN:VEVENT\r\nUID:1\r\nDTSTART:20300101T100000Z\r\nRRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=MO,TU\r\nSUMMARY:SECRET plan\r\nEND:VEVENT\r\n" +
+            "BEGIN:VEVENT\r\nUID:2\r\nDTSTART;TZID=Mars/Olympus:20300102T100000\r\nSUMMARY:SECRET trip\r\nEND:VEVENT\r\n" +
+            "END:VCALENDAR\r\n" }
+        ev(url); run()
+        assertEquals(listOf("calendar calendar.example.com: 1 rules not supported (BYSETPOS), 1 unknown zones (Mars/Olympus)"), logs)
+    }
+
     @Test fun expandsCachedFeedForAnotherWindow() {
         ev("https://a"); run()
         val r = cal.events(listOf("https://a"), from + 86400_000L, to + 86400_000L).row()
