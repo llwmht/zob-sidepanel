@@ -41,9 +41,8 @@ vec3 tex(sampler2D s, vec2 px){
 
 void main(){
   vec2 p = vec2(v.x, 1. - v.y) * res;
-  vec3 col = tex(sharp, p);
-  float shadow = 0.;
-  bool inside = false;
+  vec3 col = tex(sharp, p), pane = col;
+  float shadow = 0., cover = 0.;
   for (int i = 0; i < ${MAX}; i++) {
     if (i >= n) break;
     vec4 R = rects[i]; vec4 S = shape[i];
@@ -52,7 +51,7 @@ void main(){
     // Contact shadow below the panel.
     float ds = box(p - vec2(0., bevel * .35), c, h, S.x);
     shadow = max(shadow, (1. - smoothstep(0., bevel * 1.6, ds)) * step(0., d) * shadowK);
-    if (d > 0.) continue;
+    if (d > .5) continue;
     // Normal from the SDF gradient.
     // The bend uses a rounder copy of the shape (radius >= bevel): with a tight corner the inner
     // contours turn sharp and the corner shows a diagonal crease.
@@ -77,11 +76,12 @@ void main(){
     g += edge * rim * (.25 + .75 * lit);
     // Inner glow just inside the rim.
     g += (1. - smoothstep(0., bevel * .9, -d)) * .015;
-    col = g;
-    inside = true;
+    // Antialiased rim: the pixel the edge crosses blends glass and wallpaper by how much of it is inside.
+    pane = g;
+    cover = max(cover, clamp(.5 - d, 0., 1.));
   }
   // A pane is never darkened by another pane's contact shadow.
-  col *= 1. - (inside ? 0. : shadow);
+  col = mix(col * (1. - shadow), pane, cover);
   gl_FragColor = vec4(col, 1.);
 }`;
 
