@@ -84,6 +84,7 @@ class App : Application() {
         "pc.state" to { p -> pcLink.state(p.optBoolean("claude")) },
         "pc.action" to { p -> pcLink.action(p) },
         "pc.cover" to { p -> pcLink.cover(p.optString("v")) },
+        "calendar.events" to { p -> calendars.events(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList(), p.optLong("from"), p.optLong("to")) },
         "web.framing" to { p ->
             val url = p.optString("url")
             require(url.startsWith("https://", true)) { "Only https pages can be shown" }
@@ -108,6 +109,7 @@ class App : Application() {
             rediscover = pcDiscovery::burst, now = System::currentTimeMillis, background = pcBackground)
     }
     private val webFraming = WebFraming(::headFetch, System::currentTimeMillis)
+    private val calendars = Calendars(::fetchIcs, System::currentTimeMillis, Executors.newFixedThreadPool(2), log = { Log.w(TAG, it) })
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     val batteryHistory by lazy { BatteryHistory(filesDir) { background.execute(it) } }
