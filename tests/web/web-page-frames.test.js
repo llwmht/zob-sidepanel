@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FRAMES, zoomOf, pageStyle, messageHtml } from '../../web/widgets/web-page/frames.js';
+import { FRAMES, zoomOf, pageStyle, pageBackdrop, messageHtml } from '../../web/widgets/web-page/frames.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
 const SIZES = [[2, 1], [3, 1], [6, 1], [9, 1], [2, 2], [3, 2], [6, 2], [3, 4], [4, 4], [8, 4], [12, 8], [2, 8]];
@@ -58,9 +58,11 @@ test('pageStyle: zoom, dark and locked', () => {
   assert.match(pageStyle({ zoom: 100, locked: true }), /pointer-events:none/);
 });
 
-test('pageStyle: the iframe background is white in both modes (the dark filter inverts it)', () => {
-  assert.match(pageStyle({ zoom: 100 }), /background:#fff;/);
-  assert.match(pageStyle({ zoom: 100, dark: true }), /background:#fff;/);
+test('pageStyle: the iframe has no background, the backdrop is white or black once inverted', () => {
+  assert.doesNotMatch(pageStyle({ zoom: 100 }), /background/);
+  assert.doesNotMatch(pageStyle({ zoom: 100, dark: true }), /background/);
+  assert.equal(pageBackdrop(false), '#fff');
+  assert.equal(pageBackdrop(true), '#000');
 });
 
 test('Browser: the reload button is labelled', () => {

@@ -191,7 +191,9 @@
    minus the pane padding from .wp-body, and .wp is the holder's containing block */
 .wp { position: relative; }
 .wp-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
-.wp-page { position: absolute; overflow: hidden; }
+/* The page's backdrop stops 2px inside the rounded edge: painted up to it, it showed white along the corners'
+   anti-aliased pixels, which the iframe's own layer only half covers */
+.wp-page { position: absolute; overflow: hidden; box-sizing: border-box; padding: 2px; background-clip: content-box; }
 
 /* Shortcuts (macros): the styles (macros/styles.js) reuse .mk-row, .mk-fill and .mk-ell; the keys carry data-mac */
 .mac { justify-content: flex-start; font-size: 2.2vmin; }
