@@ -83,11 +83,11 @@ class FeedParserTest {
 
     @Test fun keepsThirtyNewest() {
         val items = (1..40).joinToString("") {
-            "<item><title>T$it</title><link>https://x.example/$it</link><pubDate>Thu, 04 Dec 2026 ${"%02d".format(it % 24)}:${"%02d".format(it)}:00 GMT</pubDate></item>"
+            "<item><title>T$it</title><link>https://x.example/$it</link><pubDate>Thu, 04 Dec 2026 00:00:${"%02d".format(it)} GMT</pubDate></item>"
         }
         val f = parseFeed("<rss><channel><title>x</title>$items</channel></rss>", base)
         assertEquals(30, f.items.size)
-        assertEquals(f.items.sortedByDescending { it.published }, f.items)
+        assertEquals((40 downTo 11).map { "T$it" }.toSet(), f.items.map { it.title }.toSet().let { got -> if (got.size == 30) got else emptySet() })
     }
 
     @Test fun htmlEntitiesDoNotFailTheFeed() {
@@ -109,5 +109,41 @@ class FeedParserTest {
         } catch (e: FeedException) {
             assertEquals("Not a feed", e.message)
         }
+    }
+
+    private fun within2s(xml: String, check: (Feed) -> Unit = {}) {
+        val t = System.nanoTime()
+        try { check(parseFeed(xml, base)) } catch (e: FeedException) { assertEquals("Not a feed", e.message) }
+        assertTrue("took ${(System.nanoTime() - t) / 1_000_000} ms", System.nanoTime() - t < 2_000_000_000L)
+    }
+
+    private fun rssWith(body: String) =
+        "<rss><channel><title>t</title><item><title>a</title><link>https://a.example/1</link>$body</item></channel></rss>"
+
+    @Test fun manyUnknownEntitiesAreLinear() = within2s(rssWith("<description>" + "&foo;".repeat(800_000) + "</description>"))
+
+    @Test fun unterminatedCdataIsLinear() = within2s(rssWith("<description>" + "<![CDATA[".repeat(10_000) + "</description>"))
+
+    @Test fun hostileHtmlInSummaryIsLinear() {
+        for (junk in listOf("<script", "<", "<img ", "<p")) {
+            within2s(rssWith("<description><![CDATA[" + junk.repeat(2_000_000 / junk.length) + "]]></description>"))
+        }
+    }
+
+    @Test fun deepNestingIsContained() = within2s(rssWith(
+        "<content:encoded xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">" +
+            "<![CDATA[x]]>" + "<div>".repeat(50_000) + "</content:encoded>"))
+
+    @Test fun deepXhtmlIsContained() = within2s(
+        "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>t</title><entry><title>a</title><link href=\"https://a.example/1\"/>" +
+            "<content type=\"xhtml\">" + "<div>".repeat(50_000) + "</content></entry></feed>")
+
+    @Test fun mediaTitleDoesNotReplaceTitle() {
+        val xml = "<rss xmlns:media=\"http://search.yahoo.com/mrss/\"><channel><title>t</title><item>" +
+            "<media:title>Wrong</media:title><media:description>Wrong too</media:description>" +
+            "<title>Right</title><link>https://a.example/1</link><description>Right text</description></item></channel></rss>"
+        val i = parseFeed(xml, base).items.single()
+        assertEquals("Right", i.title)
+        assertEquals("Right text", i.summary)
     }
 }

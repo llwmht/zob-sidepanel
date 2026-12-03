@@ -2,6 +2,7 @@ package io.github.llwmht.sidepanel
 
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
+import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
 import java.io.StringReader
 import java.net.URI
@@ -23,9 +24,12 @@ data class Feed(val title: String, val items: List<FeedItem>) // newest first (n
 
 private const val MAX_ITEMS = 30
 private const val MAX_SUMMARY = 300
+private const val MAX_DEPTH = 100 // bounds the recursive walks; real feeds nest a dozen levels at most
+private const val MAX_IMG_SCAN = 50_000 // chars searched for a first <img>
+private const val MAX_PLAIN = 20_000 // chars of an element read for a title or summary
 
 /** A parsed element: local name (namespaces are matched leniently by local name), attributes by local name. */
-private class Node(val name: String, val attrs: Map<String, String>) {
+private class Node(val name: String, val attrs: Map<String, String>, val uri: String = "") {
     val children = ArrayList<Node>()
     val text = StringBuilder()
     fun child(n: String) = children.firstOrNull { it.name == n }
@@ -48,7 +52,8 @@ private class TreeHandler : DefaultHandler() {
         val name = localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty().substringAfter(':')
         val a = HashMap<String, String>()
         for (i in 0 until atts.length) a[atts.getLocalName(i).ifEmpty { atts.getQName(i).substringAfter(':') }] = atts.getValue(i)
-        val n = Node(name, a)
+        if (stack.size >= MAX_DEPTH) throw SAXException("Too deep")
+        val n = Node(name, a, uri.orEmpty())
         if (stack.isEmpty()) root = n else stack.last().children.add(n)
         stack.add(n)
     }
@@ -63,10 +68,8 @@ private class TreeHandler : DefaultHandler() {
 
 private val ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
 private val ENTITY = Regex("&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);")
-private val BLOCK_TAG = Regex("</?(?:p|br|div|li|ul|ol|h[1-6]|tr|td|table|blockquote)\\b[^>]*>", RegexOption.IGNORE_CASE)
-private val INVISIBLE = Regex("<(script|style)\\b.*?</\\1\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val TAG = Regex("<[^>]*>")
-private val IMG = Regex("<img\\b[^>]*?\\ssrc\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+private val BLOCK_TAGS = setOf("p", "br", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "td", "table", "blockquote")
+private val IMG = Regex("<img\\b[^>]{0,1000}?\\ssrc\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
 
 private fun decodeEntities(s: String) = ENTITY.replace(s) { m ->
     val e = m.groupValues[1]
@@ -77,9 +80,30 @@ private fun decodeEntities(s: String) = ENTITY.replace(s) { m ->
     }
 }
 
-/** HTML or text to one line of plain text. */
+/** Drops tags (block tags become a space) and script/style bodies in one forward pass: an unmatched "<" costs nothing extra. */
+private fun stripTags(s: String): String {
+    val out = StringBuilder(s.length)
+    var noClose = emptySet<String>() // script/style with no closing tag later: the rest is plain text
+    var i = 0
+    while (i < s.length) {
+        if (s[i] != '<') { out.append(s[i++]); continue }
+        val j = s.indexOf('>', i)
+        if (j < 0) { out.append(s, i, s.length); break }
+        val closing = s.startsWith("/", i + 1)
+        val name = s.substring(i + (if (closing) 2 else 1), j).takeWhile { it.isLetterOrDigit() }.lowercase(Locale.US)
+        i = j + 1
+        if (!closing && (name == "script" || name == "style") && name !in noClose) {
+            val end = s.indexOf("</$name", i, ignoreCase = true)
+            val gt = if (end < 0) -1 else s.indexOf('>', end)
+            if (gt < 0) noClose = noClose + name else { i = gt + 1; out.append(' ') }
+        } else if (name in BLOCK_TAGS) out.append(' ')
+    }
+    return out.toString()
+}
+
+/** HTML or text to one line of plain text (reads at most MAX_PLAIN chars). */
 private fun plain(html: String) =
-    decodeEntities(TAG.replace(BLOCK_TAG.replace(INVISIBLE.replace(html, " "), " "), "")).replace(Regex("\\s+"), " ").trim()
+    decodeEntities(stripTags(html.take(MAX_PLAIN))).replace(Regex("\\s+"), " ").trim()
 
 private fun resolve(ref: String, base: String): String? = try {
     val r = decodeEntities(ref).trim()
@@ -93,15 +117,32 @@ private val LATIN = mapOf("nbsp" to 160, "copy" to 169, "reg" to 174, "eacute" t
     "mdash" to 8212, "ndash" to 8211, "laquo" to 171, "raquo" to 187, "euro" to 8364, "deg" to 176, "middot" to 183,
     "trade" to 8482, "bull" to 8226)
 private val XML_ENTITIES = setOf("amp", "lt", "gt", "quot", "apos")
-private val CDATA_OR_NAMED = Regex("<!\\[CDATA\\[.*?]]>|&([a-zA-Z][a-zA-Z0-9]*);", RegexOption.DOT_MATCHES_ALL)
+private val DECLARED = Regex("<!ENTITY\\s+([^\\s>]+)")
 
-/** Real feeds use HTML entities XML does not know; they must not fail the parse. CDATA and declared entities stay as they are. */
-private fun fixEntities(text: String) = CDATA_OR_NAMED.replace(text) { m ->
-    val name = m.groups[1]?.value
-    when {
-        name == null || name in XML_ENTITIES || text.contains("<!ENTITY $name") -> m.value
-        else -> LATIN[name]?.let { "&#$it;" } ?: "&amp;$name;"
+/** Real feeds use HTML entities XML does not know; they must not fail the parse. CDATA and declared entities stay as they are. One forward pass. */
+private fun fixEntities(text: String): String {
+    val declared = if (text.contains("<!ENTITY")) DECLARED.findAll(text).map { it.groupValues[1] }.toSet() else emptySet()
+    val out = StringBuilder(text.length + 16)
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (c == '<' && text.startsWith("<![CDATA[", i)) {
+            val end = text.indexOf("]]>", i)
+            val stop = if (end < 0) text.length else end + 3
+            out.append(text, i, stop); i = stop
+        } else if (c == '&' && i + 1 < text.length && text[i + 1].isLetter()) {
+            var j = i + 1
+            while (j < text.length && j - i <= 32 && text[j].let { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }) j++
+            if (j >= text.length || text[j] != ';' || j - i > 32) { out.append(c); i++; continue }
+            val name = text.substring(i + 1, j)
+            when {
+                name in XML_ENTITIES || name in declared -> out.append(text, i, j + 1)
+                else -> out.append(LATIN[name]?.let { "&#$it;" } ?: "&amp;$name;")
+            }
+            i = j + 1
+        } else { out.append(c); i++ }
     }
+    return out.toString()
 }
 
 private fun secureParse(text: String): Node {
@@ -136,7 +177,7 @@ fun parseFeed(text: String, baseUrl: String): Feed {
 }
 
 private fun item(n: Node, baseUrl: String): FeedItem? {
-    fun txt(vararg names: String) = names.firstNotNullOfOrNull { nm -> n.children.firstOrNull { it.name == nm && it.attrs["url"] == null }?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } }
+    fun txt(vararg names: String) = names.firstNotNullOfOrNull { nm -> n.children.firstOrNull { it.name == nm && it.attrs["url"] == null && !it.uri.contains("mrss") }?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } }
     val title = plain(txt("title").orEmpty())
     val linkEl = n.children.filter { it.name == "link" }
     val rawLink = linkEl.firstOrNull { it.attrs["href"] != null && (it.attrs["rel"] ?: "alternate") == "alternate" }?.attrs?.get("href")
@@ -167,7 +208,7 @@ private fun item(n: Node, baseUrl: String): FeedItem? {
             else -> null
         }
     }?.let { resolve(it, base) }
-        ?: listOfNotNull(content, description).firstNotNullOfOrNull { IMG.find(it)?.groupValues?.get(1) }?.let { resolve(it, base) }
+        ?: listOfNotNull(content, description).firstNotNullOfOrNull { IMG.find(it.take(MAX_IMG_SCAN))?.groupValues?.get(1) }?.let { resolve(it, base) }
     val id = txt("guid", "id") ?: link.ifEmpty { "$title|$published" }
     return FeedItem(id, title, link, published, summary, content, image)
 }
