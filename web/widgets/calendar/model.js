@@ -8,7 +8,9 @@ export const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate(
 export const mondayOf = (ms) => addDays(startOfDay(ms), -((new Date(ms).getDay() + 6) % 7));
 export const windowFor = (now) => ({ from: mondayOf(now), to: addDays(startOfDay(now), 15) });
 
-const hostOf = (url) => { try { return new URL(url).hostname || url; } catch { return url; } };
+// A link is a secret: a calendar with no name shows its host, else "Calendar N", never the link. Chrome before ~130
+// gives no hostname for webcal://.
+const hostOf = (url) => { try { return new URL(url.replace(/^webcal:/i, 'https:')).hostname || null; } catch { return null; } };
 
 // Settings are cal1Url / cal1Name / cal1Color … cal4*.
 export function calendarsOf(settings) {
@@ -16,7 +18,7 @@ export function calendarsOf(settings) {
   for (let n = 1; n <= 4; n++) {
     const url = String(s[`cal${n}Url`] || '').trim();
     if (!url) continue;
-    out.push({ url, name: String(s[`cal${n}Name`] || '').trim() || hostOf(url), color: COLORS[s[`cal${n}Color`]] || COLORS[SLOT_COLORS[n - 1]] });
+    out.push({ url, name: String(s[`cal${n}Name`] || '').trim() || hostOf(url) || `Calendar ${n}`, color: COLORS[s[`cal${n}Color`]] || COLORS[SLOT_COLORS[n - 1]] });
   }
   return out;
 }

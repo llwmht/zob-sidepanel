@@ -20,6 +20,10 @@ test('calendarsOfSkipsEmptyAndNamesByHost', () => {
     { url: 'webcal://p01-caldav.icloud.com/abc', name: 'p01-caldav.icloud.com', color: COLORS.amber },
   ]);
 });
+test('calendarsOfNeverNamesByLink: a host, else "Calendar N" (its slot)', () => {
+  const c = calendarsOf({ cal2Url: 'p01-caldav.icloud.com/private-SECRET?token=x', cal3Url: 'file:///private-SECRET', cal4Url: 'webcal://p02.example.com/private-SECRET' });
+  assert.deepEqual(c.map((x) => x.name), ['Calendar 2', 'Calendar 3', 'p02.example.com']);
+});
 const cals = [{ name: 'Work', color: '#1' }, { name: 'Perso', color: '#2' }, { name: 'Z', color: '#3' }];
 test('mergeNotesAndErrors', () => {
   const ev = { start: 5, end: 9, allDay: false, title: 'T' };
