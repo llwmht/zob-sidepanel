@@ -87,6 +87,23 @@ private fun resolve(ref: String, base: String): String? = try {
         .takeIf { it.scheme.equals("http", true) || it.scheme.equals("https", true) }?.toString()
 } catch (e: Exception) { null }
 
+private val LATIN = mapOf("nbsp" to 160, "copy" to 169, "reg" to 174, "eacute" to 233, "egrave" to 232, "ecirc" to 234,
+    "agrave" to 224, "acirc" to 226, "ccedil" to 231, "ocirc" to 244, "ucirc" to 251, "ugrave" to 249, "icirc" to 238,
+    "iuml" to 239, "euml" to 235, "rsquo" to 8217, "lsquo" to 8216, "rdquo" to 8221, "ldquo" to 8220, "hellip" to 8230,
+    "mdash" to 8212, "ndash" to 8211, "laquo" to 171, "raquo" to 187, "euro" to 8364, "deg" to 176, "middot" to 183,
+    "trade" to 8482, "bull" to 8226)
+private val XML_ENTITIES = setOf("amp", "lt", "gt", "quot", "apos")
+private val CDATA_OR_NAMED = Regex("<!\\[CDATA\\[.*?]]>|&([a-zA-Z][a-zA-Z0-9]*);", RegexOption.DOT_MATCHES_ALL)
+
+/** Real feeds use HTML entities XML does not know; they must not fail the parse. CDATA and declared entities stay as they are. */
+private fun fixEntities(text: String) = CDATA_OR_NAMED.replace(text) { m ->
+    val name = m.groups[1]?.value
+    when {
+        name == null || name in XML_ENTITIES || text.contains("<!ENTITY $name") -> m.value
+        else -> LATIN[name]?.let { "&#$it;" } ?: "&amp;$name;"
+    }
+}
+
 private fun secureParse(text: String): Node {
     val f = SAXParserFactory.newInstance()
     f.isNamespaceAware = true
@@ -102,7 +119,7 @@ private fun secureParse(text: String): Node {
         val r = f.newSAXParser().xmlReader
         r.contentHandler = h
         r.entityResolver = h
-        r.parse(InputSource(StringReader(text.trimStart('﻿', ' ', '\r', '\n', '\t'))))
+        r.parse(InputSource(StringReader(fixEntities(text).trimStart('﻿', ' ', '\r', '\n', '\t'))))
     } catch (e: Exception) { throw FeedException("Not a feed") }
     return h.root ?: throw FeedException("Not a feed")
 }
