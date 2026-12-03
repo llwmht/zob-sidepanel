@@ -72,6 +72,7 @@ export function untilLabel(start, end, now) {
   if (start <= now) return now < end ? 'now' : '';
   const min = Math.ceil((start - now) / 60000);
   if (min < 60) return `in ${min} min`;
-  const h = Math.round(min / 60);
-  return h <= 12 ? `in ${h} h` : '';
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h > 12) return '';
+  return h < 3 && m ? `in ${h} h ${m} min` : `in ${h} h`;
 }

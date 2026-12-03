@@ -56,7 +56,11 @@ test('untilLabel', () => {
   const now = at(6, 9);
   assert.equal(untilLabel(now + 47 * 60000, now + 9e6, now), 'in 47 min');
   assert.equal(untilLabel(now - 1000, now + 9e6, now), 'now');
+  assert.equal(untilLabel(now + 90 * 60000, now + 9e6, now), 'in 1 h 30 min');
+  assert.equal(untilLabel(now + 2 * 36e5, now + 4 * 36e5, now), 'in 2 h');
   assert.equal(untilLabel(now + 3 * 36e5, now + 4 * 36e5, now), 'in 3 h');
+  assert.equal(untilLabel(now + 3 * 36e5 + 50 * 60000, now + 5 * 36e5, now), 'in 3 h');
+  assert.equal(untilLabel(now + 12 * 36e5 + 59 * 60000, now + 14 * 36e5, now), 'in 12 h');
   assert.equal(untilLabel(now + 13 * 36e5, now + 14 * 36e5, now), '');
   assert.equal(untilLabel(now - 9e6, now - 1000, now), '');
 });

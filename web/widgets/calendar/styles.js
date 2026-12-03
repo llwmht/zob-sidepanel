@@ -86,7 +86,7 @@ function today(m, box, view) {
     const lw = split ? (c.W - 2.4) * 0.4 : c.W;
     const evs = dayEvents(m.events, d0), big = evs.find((e) => !e.allDay && e.end > now);
     const bigFs = clamp(c.H / 9, 3.4, 6);
-    let left = `<div class="w-title cal-head">Today · ${short(now)}</div>`, used = DAY_H;
+    let left = '', used = DAY_H;
     if (big) {
       const line = `${timeOn(big, d0)} ${big.title}`, sub = [untilLabel(big.start, big.end, now), big.location].filter(Boolean).join(' · ');
       left += `<div class="cal-bigw${state(big, now)}" style="border-color:${big.color || '#ffffff'}"><div class="cal-big" style="${fs(bigFs)}">${esc(line)}</div>${sub ? `<div class="cal-sub">${esc(sub)}</div>` : ''}</div>`;
@@ -100,7 +100,8 @@ function today(m, box, view) {
     const hv = c.H - used, total = (l) => l.reduce((s, e) => s + chipH(e, lw), 0);
     while (rest.length && rest[0].end <= now && total(rest) > hv) rest = rest.slice(1);
     const st = stack(rest, d0, now, lw, hv);
-    left = `<div class="cal-left">${left}${st.html}${st.rest ? more(st.rest) : ''}</div>`;
+    // A "+N" with no room under the list goes in the header, as in dayStack.
+    left = `<div class="cal-left"><div class="w-title cal-head">Today · ${short(now)}${st.rest ? ` <span class="w-muted">+${st.rest}</span>` : ''}</div>${left}${st.html}</div>`;
     if (!split) return left;
     const cw = ((c.W - 2.4) * 0.6 - 2 * GAP) / 3, ch = (c.H - GAP) / 2 - DAY_H;
     let six = '';
@@ -159,7 +160,9 @@ function agenda(m, box, view) {
       items.push({ h: HEAD_H, head: true, html: `<div class="cal-dh${i ? '' : ' cal-today'}">${long(d)}${i ? '' : ' · Today'}</div>` });
       for (const e of evs) {
         if (e.allDay) seen.add(e); // an event over several days once; a timed one past midnight on both days
-        const when = e.allDay ? days(Math.round((e.end - e.start) / DAY)) : e.start < d ? `until ${fmtTime(e.end)}` : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
+        // A timed event over a day: "18:00 →" on its first day, then timeOn's "All day" and "until 18:00".
+        const when = e.allDay ? days(Math.round((e.end - e.start) / DAY)) : e.start < d ? timeOn(e, d)
+          : e.end - e.start >= DAY ? `${fmtTime(e.start)} →` : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
         items.push({ h: ROW_H, ev: true, html: `<div class="cal-ev cal-row${state(e, now)}" style="${tint(e)}"><b>${when}</b> ${esc(e.title)}${e.location ? ` <span class="w-muted">${esc(e.location)}</span>` : ''}</div>` });
       }
     }
