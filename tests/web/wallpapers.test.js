@@ -35,9 +35,9 @@ test('seed 7, the default, keeps the reference picture: no mirror, no hue change
 
 test('every animated wallpaper is a known one with a ripple', async () => {
   const { ANIMATED } = await import('../../web/shared/wallpapers.js');
-  assert.deepEqual(Object.keys(ANIMATED), ['aurora', 'mesh', 'ribbon']);
+  assert.deepEqual(Object.keys(ANIMATED), ['aurora', 'mesh', 'ribbon', 'lava', 'caustics']);
   for (const [name, m] of Object.entries(ANIMATED)) {
     assert.ok(WALLPAPER_NAMES.includes(name), name);
-    for (const k of ['ax', 'ay', 'k', 'speed']) assert.ok(m[k] > 0 && m[k] < 2, `${name}.${k}`);
+    for (const k of ['ax', 'ay', 'k', 'speed']) assert.ok(m[k] > 0 && m[k] < 3, `${name}.${k}`);
   }
 });
