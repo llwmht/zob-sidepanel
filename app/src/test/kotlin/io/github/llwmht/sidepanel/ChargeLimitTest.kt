@@ -32,6 +32,15 @@ class ChargeLimitTest {
     @Test fun cutShiftOnAWeakCharger() =
         assertEquals(1, cutShift(listOf(40_000, 80_000, -40_000, -40_000, -40_000), listOf(120_000, 120_000, 120_000, 120_000, 120_000)))
 
+    // Measured in the app on the K1: one reading right after the button press, while the screen redrew.
+    @Test fun oneOutlierPerSideIsIgnored() {
+        assertEquals(1, cutShift(listOf(200_000, 40_000, 40_000, 40_000, 40_000), listOf(120_000, 120_000, 120_000, 120_000, 120_000)))
+        assertEquals(1, cutShift(listOf(0, -40_000, 0, -40_000, 0), listOf(120_000, -50_000, 120_000, 120_000, 120_000)))
+    }
+
+    @Test fun twoOutliersAreNoShift() =
+        assertEquals(0, cutShift(listOf(200_000, 150_000, 40_000, 40_000, 40_000), listOf(120_000, 120_000, 120_000, 120_000, 120_000)))
+
     @Test fun overlappingReadingsAreNoShift() = assertEquals(0, cutShift(listOf(-900, -950), listOf(-880, -960)))
 
     @Test fun tinyShiftIsNoShift() = assertEquals(0, cutShift(listOf(0, 1), listOf(5, 6)))
