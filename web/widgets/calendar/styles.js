@@ -27,23 +27,33 @@ function timeOn(e, d) {
   return e.start < d ? `until ${fmtTime(e.end)}` : fmtTime(e.start);
 }
 
-// A stacked chip: the time (and place) on top, the title under it on up to 2 lines. wv: the chip's width.
-const chipH = (e, wv) => 4.1 + lines(e.title, FS_E, wv - 1.7) * FS_E * 1.2;
-function chip(e, d, now) {
+// A stacked chip: the time (and place) on top, the title under it on up to 2 lines, or on one (`one`) with an
+// ellipsis. wv: the chip's width.
+const chipH = (e, wv, one) => 4.1 + (one ? 1 : lines(e.title, FS_E, wv - 1.7)) * FS_E * 1.2;
+function chip(e, d, now, one) {
   const meta = timeOn(e, d) + (e.location ? ' · ' + e.location : '');
-  return `<div class="cal-ev${state(e, now)}" style="${tint(e)}"><span class="cal-t">${esc(meta)}</span><span class="cal-n">${esc(e.title)}</span></div>`;
+  return `<div class="cal-ev${state(e, now)}" style="${tint(e)}"><span class="cal-t">${esc(meta)}</span><span class="cal-n${one ? ' cal-one' : ''}">${esc(e.title)}</span></div>`;
 }
 
-// As many chips as fit in hv vmin, then "+N more".
+// As many chips as fit in hv vmin, then "+N more". Titles go on one line when a two-line chip and the "+N more"
+// line would not fit. The first chip shows whenever it fits alone, so every day counts room the same way; when the
+// "+N more" line then has no room, `rest` is the count for the caller to show elsewhere (the day's header).
 function stack(evs, d, now, wv, hv) {
-  let used = 0, out = '';
-  for (let i = 0; i < evs.length; i++) {
-    const h = chipH(evs[i], wv);
-    if (used + h + (i < evs.length - 1 ? MORE_H : 0) > hv) return out + more(evs.length - i);
+  const one = hv < 4.1 + 2 * FS_E * 1.2 + MORE_H;
+  let used = 0, out = '', i = 0;
+  for (; i < evs.length; i++) {
+    const h = chipH(evs[i], wv, one);
+    if (used + h + (i < evs.length - 1 ? MORE_H : 0) > hv && !(i === 0 && h <= hv)) break;
     used += h;
-    out += chip(evs[i], d, now);
+    out += chip(evs[i], d, now, one);
   }
-  return out;
+  const rest = evs.length - i;
+  return rest && used + MORE_H <= hv ? { html: out + more(rest), rest: 0 } : { html: out, rest };
+}
+// A day's header and its chips; a "+N" that found no room under the chips goes in the header.
+function dayStack(d, evs, now, wv, hv, cls) {
+  const s = stack(evs, d, now, wv, hv);
+  return `<div class="cal-day${cls}">${short(d)}${s.rest ? ` <span class="w-muted">+${s.rest}</span>` : ''}</div>${s.html}`;
 }
 
 // Notes (a feed failing, events that may be missing) and the data's age, on one line under the style.
@@ -89,13 +99,14 @@ function today(m, box, view) {
     let rest = evs.filter((e) => e !== big);
     const hv = c.H - used, total = (l) => l.reduce((s, e) => s + chipH(e, lw), 0);
     while (rest.length && rest[0].end <= now && total(rest) > hv) rest = rest.slice(1);
-    left = `<div class="cal-left">${left}${stack(rest, d0, now, lw, hv)}</div>`;
+    const st = stack(rest, d0, now, lw, hv);
+    left = `<div class="cal-left">${left}${st.html}${st.rest ? more(st.rest) : ''}</div>`;
     if (!split) return left;
     const cw = ((c.W - 2.4) * 0.6 - 2 * GAP) / 3, ch = (c.H - GAP) / 2 - DAY_H;
     let six = '';
     for (let i = 1; i <= 6; i++) {
       const d = addDays(d0, i);
-      six += `<div class="cal-cell"><div class="cal-day">${short(d)}</div>${stack(dayEvents(m.events, d), d, now, cw, ch)}</div>`;
+      six += `<div class="cal-cell">${dayStack(d, dayEvents(m.events, d), now, cw, ch, '')}</div>`;
     }
     return `<div class="cal-split">${left}<div class="cal-six">${six}</div></div>`;
   }, view.cals);
@@ -105,7 +116,7 @@ function today(m, box, view) {
 function columns(m, box, view) {
   return frame(m, box, (c) => {
     const now = view.now, d0 = startOfDay(now), ds = shownDays(now, c.gw), cw = (c.W - (ds.length - 1) * GAP) / ds.length - 0.8;
-    const cols = ds.map((d) => `<div class="cal-cell${d === d0 ? ' cal-hl' : ''}"><div class="cal-day${d === d0 ? ' cal-today' : ''}">${short(d)}</div>${stack(dayEvents(m.events, d), d, now, cw, c.H - DAY_H - 0.8)}</div>`);
+    const cols = ds.map((d) => `<div class="cal-cell${d === d0 ? ' cal-hl' : ''}">${dayStack(d, dayEvents(m.events, d), now, cw, c.H - DAY_H - 0.8, d === d0 ? ' cal-today' : '')}</div>`);
     return `<div class="cal-week" style="grid-template-columns:repeat(${ds.length},minmax(0,1fr))">${cols.join('')}</div>`;
   });
 }
@@ -147,7 +158,7 @@ function agenda(m, box, view) {
       if (!evs.length) continue;
       items.push({ h: HEAD_H, head: true, html: `<div class="cal-dh${i ? '' : ' cal-today'}">${long(d)}${i ? '' : ' · Today'}</div>` });
       for (const e of evs) {
-        seen.add(e);
+        if (e.allDay) seen.add(e); // an event over several days once; a timed one past midnight on both days
         const when = e.allDay ? days(Math.round((e.end - e.start) / DAY)) : e.start < d ? `until ${fmtTime(e.end)}` : `${fmtTime(e.start)}–${fmtTime(e.end)}`;
         items.push({ h: ROW_H, ev: true, html: `<div class="cal-ev cal-row${state(e, now)}" style="${tint(e)}"><b>${when}</b> ${esc(e.title)}${e.location ? ` <span class="w-muted">${esc(e.location)}</span>` : ''}</div>` });
       }
@@ -196,8 +207,11 @@ function grid(m, box, view) {
     const cols = ds.map((d, i) => {
       let s = '';
       for (const { e, col, cols: k } of lanes(segs[i].map((x) => ({ ...x, start: clamp(x.s, lo, hi), end: Math.max(clamp(x.t, lo, hi), clamp(x.s, lo, hi) + 0.25) })))) {
-        const tall = wide && (e.t - e.s) * rowH >= 5;
-        s += `<div class="cal-blk${state(e.e, now)}" style="top:${y(e.s)}%;height:${pc(y(e.t) - y(e.s))}%;left:${pc(col / k * 100)}%;width:${pc(100 / k)}%;${tint(e.e)}">${tall ? `<span class="cal-t">${timeOn(e.e, d)}</span>` : ''}${esc(e.e.title)}</div>`;
+        // Lines of 2.3vmin in the block (min-height 2.4, padding 0.4): the time only above a title line, the title
+        // clamped to the lines left, one line with an ellipsis when that is all there is.
+        const room = Math.max(2.4, (y(e.t) - y(e.s)) / 100 * (hi - lo) * rowH) - 0.4, time = wide && room >= 4.6;
+        const nl = Math.max(1, Math.floor((room - (time ? 2.3 : 0)) / 2.3));
+        s += `<div class="cal-blk${state(e.e, now)}" style="top:${y(e.s)}%;height:${pc(y(e.t) - y(e.s))}%;left:${pc(col / k * 100)}%;width:${pc(100 / k)}%;${tint(e.e)}">${time ? `<span class="cal-t">${timeOn(e.e, d)}</span>` : ''}<span class="cal-bt${nl === 1 ? ' cal-one' : ''}"${nl > 1 ? ` style="-webkit-line-clamp:${nl}"` : ''}>${esc(e.e.title)}</span></div>`;
       }
       if (d === d0 && hours(now) >= lo && hours(now) <= hi) s += `<div class="cal-now" style="top:${y(hours(now))}%"></div>`;
       return `<div class="cal-col${d === d0 ? ' cal-today' : ''}" style="background-size:100% ${pc(100 / (hi - lo))}%">${s}</div>`;
