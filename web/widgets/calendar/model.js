@@ -1,6 +1,6 @@
 // The Calendar widget's pure model: the window, the feeds' settings, the merged rows and the day/lane helpers.
 export const DAY = 864e5;
-export const COLORS = { pink: '#f06292', blue: '#4fa3ff', amber: '#ffb74d', green: '#66bb6a', violet: '#9575cd', teal: '#4db6ac' };
+export const COLORS = { pink: '#f06292', blue: '#4fa3ff', amber: '#ffb74d', green: '#66bb6a', violet: '#9575cd', teal: '#4db6ac', red: '#ef5350' };
 const SLOT_COLORS = ['pink', 'blue', 'amber', 'green'];
 
 export const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };

@@ -64,3 +64,10 @@ test('untilLabel', () => {
   assert.equal(untilLabel(now + 13 * 36e5, now + 14 * 36e5, now), '');
   assert.equal(untilLabel(now - 9e6, now - 1000, now), '');
 });
+test('colorsMatchManifest: the four colour choices are COLORS, red included', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const man = JSON.parse(await readFile(new URL('../../web/widgets/calendar/manifest.json', import.meta.url), 'utf8'));
+  for (let n = 1; n <= 4; n++) assert.deepEqual(man.settings[`cal${n}Color`].options.map((o) => o[0]), Object.keys(COLORS), `cal${n}Color`);
+  assert.equal(COLORS.red, '#ef5350');
+  assert.equal(calendarsOf({ cal1Url: 'https://a.test/x.ics', cal1Color: 'red' })[0].color, '#ef5350');
+});
