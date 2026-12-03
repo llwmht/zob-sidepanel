@@ -1,4 +1,4 @@
-// Look settings (layout.settings.look): the wallpaper, the glass options and the solid switch.
+// Look settings (layout.settings.look): the wallpaper, the slideshow, the glass options and the solid switch.
 // Malformed values fall back to their defaults and numbers are clamped to their slider ranges.
 import { WALLPAPER_NAMES } from './wallpapers.js';
 
@@ -17,18 +17,45 @@ const RANGES = {
 };
 const PRESET_NAMES = ['clear', 'frosted', 'subtle', 'custom'];
 
+/** How often the slideshow can change the wallpaper, in minutes. */
+export const SLIDESHOW_MINUTES = [10, 30, 60, 180];
+
 export const DEFAULT_LOOK = {
   wallpaper: { kind: 'generated', name: 'strands', seed: 7 },
+  // Off, or every `minutes` the next of `names` (in order); `variants`: a new seed each time, else seed 7.
+  slideshow: { on: false, minutes: 30, names: [], variants: true },
   glass: Object.assign({ preset: 'clear' }, GLASS_PRESETS.clear),
   solid: false,
 };
 
 const obj = (v) => (v && typeof v === 'object' ? v : {});
 
+/** A wallpaper from anything: an uploaded image or one of the generated ones, by name and seed. */
+export function parseWallpaper(raw) {
+  const w = obj(raw);
+  return {
+    kind: w.kind === 'image' ? 'image' : 'generated',
+    name: WALLPAPER_NAMES.indexOf(w.name) >= 0 ? w.name : 'strands',
+    seed: Number.isSafeInteger(w.seed) && w.seed >= 0 ? w.seed : 7,
+  };
+}
+
+function parseSlideshow(raw) {
+  const s = obj(raw);
+  const names = Array.isArray(s.names) ? s.names.filter((n, i) => WALLPAPER_NAMES.indexOf(n) >= 0 && s.names.indexOf(n) === i) : [];
+  return { on: s.on === true, minutes: SLIDESHOW_MINUTES.indexOf(s.minutes) >= 0 ? s.minutes : 30, names, variants: s.variants !== false };
+}
+
+/** The slideshow's next wallpaper after `current`: the next name in its list (the first after the end or an unlisted
+ * one), with a new seed from `rand` (0..1) when it shows variants. */
+export function nextSlide(slideshow, current, rand) {
+  const names = slideshow.names, i = names.indexOf(current && current.name);
+  return { kind: 'generated', name: names[(i + 1) % names.length], seed: slideshow.variants ? 1 + Math.floor(rand * 999999) : 7 };
+}
+
 /** A complete look from anything; never throws, always a fresh object. */
 export function parseLook(raw) {
   const src = obj(raw);
-  const w = obj(src.wallpaper);
   const g = obj(src.glass);
   const glass = { preset: g.preset === undefined ? 'clear' : PRESET_NAMES.indexOf(g.preset) >= 0 ? g.preset : 'custom' };
   for (const key of Object.keys(RANGES)) {
@@ -37,11 +64,8 @@ export function parseLook(raw) {
     glass[key] = typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : GLASS_PRESETS.clear[key];
   }
   return {
-    wallpaper: {
-      kind: w.kind === 'image' ? 'image' : 'generated',
-      name: WALLPAPER_NAMES.indexOf(w.name) >= 0 ? w.name : 'strands',
-      seed: Number.isSafeInteger(w.seed) && w.seed >= 0 ? w.seed : 7,
-    },
+    wallpaper: parseWallpaper(src.wallpaper),
+    slideshow: parseSlideshow(src.slideshow),
     glass,
     solid: src.solid === true,
   };

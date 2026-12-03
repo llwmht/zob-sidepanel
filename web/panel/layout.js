@@ -2,7 +2,7 @@
 // A widget is { id, type, x, y, w, h, settings } on a 12 x 8 grid. See docs/PLAN.md, section 5.
 
 import { parseTime } from './night.js';
-import { parseLook } from '../shared/look.js';
+import { parseLook, parseWallpaper } from '../shared/look.js';
 
 export const GRID = { cols: 12, rows: 8 };
 
@@ -51,6 +51,8 @@ export function parseLayout(text) {
     const duration = typeof page.duration === 'number' ? Math.max(MIN_DURATION, page.duration) : 30;
     pages.push(Object.assign({}, page, {
       duration,
+      // The page's own wallpaper, shown instead of the tablet's (and the slideshow's) while the page is up.
+      wallpaper: page.wallpaper ? parseWallpaper(page.wallpaper) : null,
       widgets: widgets.map((w) => Object.assign({}, w, { settings: w.settings || {} })),
     }));
   }

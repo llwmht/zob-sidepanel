@@ -72,7 +72,7 @@ function status(text, bad) {
 
 let backdropKey = '';
 function drawBackdrop() {
-  const wp = state.layout.settings.look.wallpaper;
+  const wp = currentPage().wallpaper || state.layout.settings.look.wallpaper;
   const key = JSON.stringify(wp);
   if (key === backdropKey) return;
   backdropKey = key;

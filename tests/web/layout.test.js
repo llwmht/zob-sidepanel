@@ -139,3 +139,14 @@ test('default layout carries the default look', () => {
   const text = readFileSync(new URL('../../web/panel/default-layout.json', import.meta.url), 'utf8');
   assert.deepEqual(JSON.parse(text).settings.look, DEFAULT_LOOK);
 });
+
+test('a page keeps its own wallpaper, parsed like the look\'s; none is null', () => {
+  const doc = JSON.parse(readFileSync(new URL('../../web/panel/default-layout.json', import.meta.url), 'utf8'));
+  doc.pages[0].wallpaper = { kind: 'generated', name: 'mesh', seed: 12 };
+  if (doc.pages[1]) doc.pages[1].wallpaper = { name: 'nope', seed: -3 };
+  const { layout } = parseLayout(JSON.stringify(doc));
+  assert.deepEqual(layout.pages[0].wallpaper, { kind: 'generated', name: 'mesh', seed: 12 });
+  if (doc.pages[1]) assert.deepEqual(layout.pages[1].wallpaper, { kind: 'generated', name: 'strands', seed: 7 });
+  delete doc.pages[0].wallpaper;
+  assert.equal(parseLayout(JSON.stringify(doc)).layout.pages[0].wallpaper, null);
+});

@@ -11,6 +11,9 @@ html, body {
 /* Stage: wallpaper and glass, then pages, then the page control. The burn-in guard moves the stage. */
 #stage { position: fixed; inset: 0; }
 #glass-host, #pages { position: absolute; inset: 0; }
+/* A wallpaper change (a page's own, the slideshow): the glass fades out, the new one fades in. */
+#glass-host { transition: opacity .6s ease; }
+#glass-host.fading { opacity: 0; }
 canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .page {
@@ -99,4 +102,4 @@ canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display:
 #night[hidden] { display: none; }
 #night-clock { color: #2e2e2e; font-size: 24vmin; font-weight: 300; font-variant-numeric: tabular-nums; }
 #stage, #night-clock { transition: transform 2s; }
-@media (prefers-reduced-motion: reduce) { .page.current, #stage, #night-clock { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .page.current, #stage, #night-clock, #glass-host { transition: none; } }

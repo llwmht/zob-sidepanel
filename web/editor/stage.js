@@ -69,7 +69,9 @@ export function createStage(ed, wrap) {
   function drawFrame() {
     if (frame) {
       const key = pageKey();
-      const look = state.layout.settings.look;
+      // The page's own wallpaper, when it has one, as the tablet shows it.
+      const base = state.layout.settings.look, own = ed.currentPage().wallpaper;
+      const look = own ? Object.assign({}, base, { wallpaper: own }) : base;
       if (key !== renderedKey) frame.render(ed.currentPage(), { look, count: state.layout.pages.length, index: state.page });
       else frame.setLook(look);
       renderedKey = key;

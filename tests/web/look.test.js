@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GLASS_PRESETS, DEFAULT_LOOK, parseLook, relativeLuminance, percentile, autoDim } from '../../web/shared/look.js';
+import { GLASS_PRESETS, DEFAULT_LOOK, parseLook, relativeLuminance, percentile, autoDim, nextSlide } from '../../web/shared/look.js';
 import { rng, WALLPAPER_NAMES } from '../../web/shared/wallpapers.js';
 
 const KEYS = ['refraction', 'edge', 'fringe', 'highlight', 'blur', 'saturation', 'dim', 'shadow'];
@@ -12,6 +12,7 @@ test('presetsMatchSpec', () => {
   assert.deepEqual(values(GLASS_PRESETS.subtle), [0.5, 24, 0.04, 0.2, 4, 1.15, 0.22, 0.20]);
   assert.deepEqual(DEFAULT_LOOK, {
     wallpaper: { kind: 'generated', name: 'strands', seed: 7 },
+    slideshow: { on: false, minutes: 30, names: [], variants: true },
     glass: Object.assign({ preset: 'clear' }, GLASS_PRESETS.clear),
     solid: false,
   });
@@ -26,8 +27,23 @@ test('parseLook returns a fresh object', () => {
 
 test('valid look is kept, custom preset too', () => {
   const look = { wallpaper: { kind: 'generated', name: 'bloom', seed: 42 },
+    slideshow: { on: true, minutes: 60, names: ['ribbon', 'aurora'], variants: false },
     glass: Object.assign({ preset: 'custom' }, GLASS_PRESETS.frosted), solid: true };
   assert.deepEqual(parseLook(look), look);
+});
+
+test('slideshow: junk falls back, unknown and repeated names are dropped', () => {
+  const s = parseLook({ slideshow: { on: 'yes', minutes: 7, names: ['mesh', 'nope', 'mesh', 'waves', 3], variants: 0 } }).slideshow;
+  assert.deepEqual(s, { on: false, minutes: 30, names: ['mesh', 'waves'], variants: true });
+});
+
+test('nextSlide: the next name in order, round the list, a new seed only with variants', () => {
+  const show = { names: ['mesh', 'waves', 'ribbon'], variants: true };
+  assert.equal(nextSlide(show, { name: 'mesh' }, 0).name, 'waves');
+  assert.equal(nextSlide(show, { name: 'ribbon' }, 0).name, 'mesh');
+  assert.equal(nextSlide(show, { name: 'strands' }, 0).name, 'mesh'); // not in the list: its first
+  assert.equal(nextSlide(show, null, .5).seed, 500000);
+  assert.equal(nextSlide({ ...show, variants: false }, { name: 'mesh' }, .5).seed, 7);
 });
 
 test('relativeLuminanceOfWhiteIsOne', () => {

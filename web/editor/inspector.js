@@ -2,7 +2,7 @@
 // chosen in the sidebar, as inset grouped rows. Field edits go through ed.edit (undo, no rebuild of the
 // inspector), structural actions through ed.change.
 import { coerceSetting, movePage, removePage } from './model.js';
-import { GLASS_PRESETS } from '../shared/look.js';
+import { GLASS_PRESETS, SLIDESHOW_MINUTES } from '../shared/look.js';
 import { WALLPAPER_NAMES, makeWallpaper } from '../shared/wallpapers.js';
 import { uploadWallpaper } from './wallpaper-upload.js';
 import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
@@ -168,6 +168,11 @@ function pagePanel(ed, root) {
     ed.currentPage().duration = Math.max(5, Math.round(Number(v)) || 30);
     input.value = ed.currentPage().duration;
   }), { min: 5, step: 1 }), 's')));
+  // The page's own wallpaper, shown while it is up instead of the tablet's (and the slideshow's).
+  root.appendChild(box(row('Wallpaper', choice([['', 'Same as the tablet'], ...WALLPAPER_NAMES.map((n) => [n, title(n)])],
+    page.wallpaper ? page.wallpaper.name : '', (v) => ed.change(() => {
+      ed.currentPage().wallpaper = v ? { kind: 'generated', name: v, seed: 7 } : null;
+    })))));
   const move = (dir) => ed.change(() => { movePage(state.layout, state.page, dir); state.page += dir; });
   root.appendChild(box(
     action('Move Up', () => move(-1), false, state.page === 0),
@@ -222,11 +227,13 @@ function wallpaperPanel(ed, root) {
   const image = wp.kind === 'image';
   head(root, 'Wallpaper', 'Shown behind every page. The glass takes its color from it');
 
+  const show = look(ed).slideshow;
   const thumbs = el('div', 'thumbs');
   for (const name of WALLPAPER_NAMES) {
     // The current style shows its own seed; another style starts from its default one.
     const seed = name === wp.name ? wp.seed : 7;
-    const on = !image && name === wp.name;
+    // With the slideshow on, a thumbnail adds its wallpaper to the slideshow or takes it out.
+    const on = show.on ? show.names.includes(name) : !image && name === wp.name;
     const b = el('button', 'thumb' + (on ? ' on' : ''));
     b.type = 'button';
     b.id = 'wp-' + name;
@@ -234,7 +241,11 @@ function wallpaperPanel(ed, root) {
     b.setAttribute('aria-label', title(name));
     b.setAttribute('aria-pressed', String(on));
     b.style.backgroundImage = 'url("' + makeWallpaper(name, 160, 100, seed, document).toDataURL('image/jpeg', 0.85) + '")';
-    b.addEventListener('click', () => ed.change(() => { look(ed).wallpaper = { kind: 'generated', name, seed }; }));
+    b.addEventListener('click', () => ed.change(() => {
+      if (!show.on) { look(ed).wallpaper = { kind: 'generated', name, seed }; return; }
+      const s = look(ed).slideshow, picked = s.names.includes(name) ? s.names.filter((n) => n !== name) : s.names.concat(name);
+      s.names = WALLPAPER_NAMES.filter((n) => picked.includes(n));
+    }));
     thumbs.appendChild(b);
   }
 
@@ -275,6 +286,21 @@ function wallpaperPanel(ed, root) {
   root.appendChild(caption(image
     ? 'Your image is shown. Remove Image goes back to ' + title(wp.name)
     : 'Shuffle draws a new variant. Your own image is scaled to the screen and sent as a JPEG'));
+
+  root.appendChild(box(row('Slideshow', toggle(show.on, (on) => ed.change(() => {
+    const s = look(ed).slideshow;
+    s.on = on;
+    if (on && !s.names.length && wp.kind === 'generated') s.names = [wp.name];
+  })))));
+  if (show.on) {
+    root.appendChild(box(
+      row('Change every', choice(SLIDESHOW_MINUTES.map((m) => [String(m), m < 60 ? m + ' min' : m / 60 + ' h']), String(show.minutes),
+        (v) => ed.change(() => { look(ed).slideshow.minutes = Number(v); }))),
+      row('New variant each time', toggle(show.variants, (on) => ed.change(() => { look(ed).slideshow.variants = on; })))));
+  }
+  root.appendChild(caption(show.on
+    ? 'Tap the wallpapers above to add them to the slideshow or take them out. A page with its own wallpaper keeps it'
+    : 'Changes the wallpaper on its own, through the ones you pick'));
 
   root.appendChild(box(row('Reduce transparency', toggle(look(ed).solid, (on) => ed.edit(() => { look(ed).solid = on; })))));
   root.appendChild(caption('Solid widgets over a dimmed wallpaper, without glass'));
