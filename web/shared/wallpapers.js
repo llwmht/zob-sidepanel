@@ -2,13 +2,16 @@
 // Drawn on a canvas at the tablet's resolution: no licence, no network. The seed shapes each variant (curves, sizes,
 // a mirror, the colours), so Shuffle shows a different wallpaper every time.
 
-export const WALLPAPER_NAMES = ['strands', 'chrome', 'bloom', 'frames', 'orbs', 'dunes', 'rings', 'prism', 'waves', 'aurora', 'mesh', 'ribbon'];
+export const WALLPAPER_NAMES = ['strands', 'chrome', 'bloom', 'frames', 'orbs', 'dunes', 'rings', 'prism', 'waves', 'horizon', 'nebula',
+  'shards', 'lines', 'aurora', 'mesh', 'ribbon', 'lava', 'caustics'];
 /** The wallpapers that move, and how: drawn once, then the glass shader ripples them on the GPU (Glass.setWarp).
  * ax, ay: the ripple's reach as a share of the width and height; k: waves across the screen; speed: radians a second. */
 export const ANIMATED = {
   aurora: { ax: .012, ay: .05, k: 1.4, speed: .45 },
   mesh: { ax: .06, ay: .06, k: .6, speed: .25 },
   ribbon: { ax: .01, ay: .06, k: 1.1, speed: .35 },
+  lava: { ax: .04, ay: .07, k: .8, speed: .2 },
+  caustics: { ax: .02, ay: .02, k: 2.2, speed: .6 },
 };
 
 /** Seeded generator of numbers in [0, 1) (a 32-bit LCG): the same seed draws the same wallpaper. */
@@ -255,7 +258,122 @@ function ribbon(g, w, h, r, v) {
   g.globalCompositeOperation = 'source-over';
 }
 
-const WALLPAPERS = { strands, chrome, bloom, frames, orbs, dunes, rings, prism, waves, aurora, mesh, ribbon };
+// A planet's dark limb from orbit: a thin bright atmosphere arc, a glow above it, the night side below.
+function horizon(g, w, h, r, v) {
+  const m = Math.max(w, h), R = m * (1.1 + v() * .5), cx = w * (.5 + (v() - .5) * .4), cy = h * (.72 + v() * .25) + R;
+  const hue = 205 + (v() - .5) * 50;
+  const sky = g.createRadialGradient(cx, cy, R, cx, cy, R + m * .35);
+  sky.addColorStop(0, `hsla(${hue}, 100%, 55%, .55)`); sky.addColorStop(.08, `hsla(${hue + 20}, 100%, 35%, .25)`); sky.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const planet = g.createRadialGradient(cx, cy - R * .4, R * .2, cx, cy, R);
+  planet.addColorStop(0, '#000'); planet.addColorStop(.97, `hsl(${hue + 10}, 60%, 6%)`); planet.addColorStop(1, `hsl(${hue}, 80%, 18%)`);
+  g.fillStyle = planet; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.globalCompositeOperation = 'lighter';
+  for (const [blur, lw, a] of [[m * .012, m * .012, .5], [m * .002, m * .003, .9]]) {
+    g.filter = `blur(${blur}px)`; g.strokeStyle = `hsla(${hue - 10}, 100%, 70%, ${a})`; g.lineWidth = lw;
+    g.beginPath(); g.arc(cx, cy, R, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+  }
+  g.filter = 'none'; g.globalCompositeOperation = 'source-over';
+  // A sunrise point on the limb.
+  const sx = cx + Math.cos(Math.PI * (1.25 + v() * .5)) * R, sy = cy + Math.sin(Math.PI * (1.25 + v() * .5)) * R;
+  const sun = g.createRadialGradient(sx, sy, 0, sx, sy, m * .12);
+  sun.addColorStop(0, 'rgba(255,250,235,.95)'); sun.addColorStop(.15, `hsla(${hue + 160}, 100%, 70%, .35)`); sun.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sun; g.fillRect(sx - m * .12, sy - m * .12, m * .24, m * .24);
+}
+
+// A deep-space nebula: soft coloured clouds, a dark dust lane, fine stars.
+function nebula(g, w, h, r, v) {
+  const m = Math.max(w, h), hue = 280 + (v() - .5) * 100;
+  g.globalCompositeOperation = 'lighter';
+  const clouds = [[.35, .45, .32], [.6, .55, .28], [.5, .35, .2], [.72, .4, .16], [.25, .6, .18]];
+  clouds.forEach(([x, y, R], i) => {
+    const cx = w * (x + (v() - .5) * .25), cy = h * (y + (v() - .5) * .25), rr = m * R * (.8 + v() * .5);
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+    gr.addColorStop(0, `hsla(${hue + i * 35}, 90%, 55%, .38)`); gr.addColorStop(.5, `hsla(${hue + i * 35 + 20}, 90%, 35%, .16)`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  g.globalCompositeOperation = 'source-over';
+  g.filter = `blur(${m * .03}px)`; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = m * .05;
+  g.beginPath(); g.moveTo(-w * .1, h * (.3 + v() * .4)); g.bezierCurveTo(w * .3, h * v(), w * .6, h * (.4 + v() * .5), w * 1.1, h * (.3 + v() * .4)); g.stroke();
+  g.filter = 'none';
+  for (let i = 0; i < 260; i++) {
+    const x = r() * w, y = r() * h, s = r(), size = Math.max(.6, m * .0011 * (s < .97 ? s : 3));
+    g.fillStyle = `rgba(255,255,255,${.25 + s * .6})`; g.fillRect(x, y, size, size);
+  }
+}
+
+// Sharp shards of dark glass at angles, each edge catching a coloured light.
+function shards(g, w, h, r, v) {
+  const m = Math.max(w, h), hue = 190 + (v() - .5) * 120;
+  const REF = [[.15, .2, .3, .5], [.55, .1, .35, .45], [.35, .55, .4, .4], [.75, .5, .3, .45], [.05, .65, .25, .3]];
+  REF.forEach(([x, y, sw, sh], i) => {
+    const X = w * (x + (v() - .5) * .15), Y = h * (y + (v() - .5) * .15), W = w * sw, H = h * sh, a = (v() - .5) * 1.2;
+    g.save(); g.translate(X + W / 2, Y + H / 2); g.rotate(a);
+    const pts = [[-W / 2, -H / 2 + H * .2 * v()], [W / 2, -H / 2], [W / 2 - W * .3 * v(), H / 2], [-W / 2, H / 2 - H * .1]];
+    const path = () => { g.beginPath(); pts.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); };
+    const fill = g.createLinearGradient(-W / 2, -H / 2, W / 2, H / 2);
+    fill.addColorStop(0, `hsla(${hue + i * 25}, 60%, 14%, .85)`); fill.addColorStop(1, 'rgba(4,4,8,.92)');
+    g.fillStyle = fill; path(); g.fill();
+    g.globalCompositeOperation = 'lighter';
+    g.filter = `blur(${m * .004}px)`; g.strokeStyle = `hsla(${hue + i * 25}, 100%, 60%, .55)`; g.lineWidth = m * .004; path(); g.stroke();
+    g.filter = 'none'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, m * .0008); path(); g.stroke();
+    g.globalCompositeOperation = 'source-over'; g.restore();
+  });
+}
+
+// Hundreds of fine parallel lines bent by a smooth swell, brightest where they bunch.
+function lines(g, w, h, r, v) {
+  const n = 90, hue = 210 + (v() - .5) * 140, k = 1 + v() * 1.5, ph = v() * 6.3, amp = h * (.12 + v() * .1), cx = .3 + v() * .4;
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const s = i / (n - 1), y0 = h * (-.1 + s * 1.2);
+    g.beginPath();
+    for (let x = 0; x <= w + 1; x += w / 120) {
+      const u = x / w, bump = Math.exp(-Math.pow((u - cx) / .22, 2));
+      const y = y0 + Math.sin(u * k * 3.14 + ph + s * 2) * amp * .3 + bump * amp * Math.sin(s * 3.14);
+      if (x) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.strokeStyle = `hsla(${hue + s * 70}, 100%, ${42 + 30 * Math.sin(s * Math.PI)}%, .8)`; g.lineWidth = Math.max(1, h * .0016); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+
+// Animated (rippled by the GPU): warm blobs like a lava lamp, rising in the dark.
+function lava(g, w, h, r, v) {
+  const m = Math.max(w, h), hue = 15 + (v() - .5) * 40;
+  g.filter = `blur(${m * .02}px)`;
+  const REF = [[.3, .7, .14], [.55, .45, .11], [.7, .75, .17], [.42, .25, .08], [.82, .3, .1], [.15, .4, .07]];
+  REF.forEach(([x, y, R], i) => {
+    const cx = w * (x + (v() - .5) * .2), cy = h * (y + (v() - .5) * .2), rr = m * R * (.8 + v() * .4);
+    const gr = g.createRadialGradient(cx - rr * .3, cy - rr * .3, rr * .1, cx, cy, rr);
+    gr.addColorStop(0, `hsl(${hue + 30 + i * 4}, 100%, 62%)`); gr.addColorStop(.7, `hsl(${hue + i * 4}, 100%, 42%)`); gr.addColorStop(1, `hsla(${hue - 10}, 100%, 25%, 0)`);
+    g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, rr, rr * (1.1 + v() * .4), (v() - .5) * .8, 0, 7); g.fill();
+  });
+  g.filter = 'none';
+  const vg = g.createRadialGradient(w / 2, h / 2, m * .2, w / 2, h / 2, m * .7);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.8)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
+}
+
+// Animated (rippled by the GPU): light netting on the floor of a deep pool.
+function caustics(g, w, h, r, v) {
+  const m = Math.max(w, h), hue = 190 + (v() - .5) * 40;
+  const deep = g.createLinearGradient(0, 0, 0, h);
+  deep.addColorStop(0, `hsl(${hue + 20}, 90%, 4%)`); deep.addColorStop(1, `hsl(${hue}, 90%, 12%)`);
+  g.fillStyle = deep; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  const cells = 9 + Math.floor(v() * 5), cw = w / cells;
+  for (let j = 0; j < cells * h / w + 2; j++) for (let i = 0; i < cells + 1; i++) {
+    const x = (i + (j % 2) * .5) * cw + (r() - .5) * cw * .5, y = j * cw * .85 + (r() - .5) * cw * .5, R = cw * (.35 + r() * .2);
+    const lit = .25 + .75 * (y / h);
+    for (const [blur, lw, a] of [[m * .006, m * .006, .18], [m * .0012, m * .0018, .35]]) {
+      g.filter = `blur(${blur}px)`; g.strokeStyle = `hsla(${hue - 10}, 100%, 70%, ${a * lit})`; g.lineWidth = lw;
+      g.beginPath(); g.ellipse(x, y, R, R * .8, r() * 3, 0, 7); g.stroke();
+    }
+  }
+  g.filter = 'none'; g.globalCompositeOperation = 'source-over';
+}
+
+const WALLPAPERS = { strands, chrome, bloom, frames, orbs, dunes, rings, prism, waves, horizon, nebula, shards, lines, aurora, mesh, ribbon, lava, caustics };
 
 /** A wallpaper canvas of w x h device pixels; deterministic for a given name, seed and time, grain included.
  * `doc` is the document to draw with (defaults to the global one). */
