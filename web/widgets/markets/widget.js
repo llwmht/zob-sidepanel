@@ -153,9 +153,12 @@ export function mount(cell, ctx) {
   const timer = setInterval(tick, CHECK_MS);
   // Before the page shows: the data only, the Ticker and Spotlight start when it can be seen.
   const offWarm = ctx.onWarm?.(() => { if (Date.now() - fetchedAt >= REFRESH_MS) refresh(); });
+  // The moment the page shows (or the screen wakes): the Ticker runs at once, not at the next 5 s check.
+  const offShow = ctx.onShow?.(tick);
   return () => {
     dead = true;
     offWarm?.();
+    offShow?.();
     clearInterval(timer);
     clearTimeout(chipErrorTimer);
     cancelAnimationFrame(frame);
