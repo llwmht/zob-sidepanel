@@ -1,6 +1,7 @@
 package io.github.llwmht.sidepanel
 
 import java.util.Calendar
+import java.util.GregorianCalendar
 import java.util.TimeZone
 
 class IcsException(message: String) : Exception(message)
@@ -27,7 +28,7 @@ private const val DAY_MS = 86_400_000L
 private val KNOWN_IDS = TimeZone.getAvailableIDs().toSet()
 private val DAYS = mapOf("MO" to Calendar.MONDAY, "TU" to Calendar.TUESDAY, "WE" to Calendar.WEDNESDAY,
     "TH" to Calendar.THURSDAY, "FR" to Calendar.FRIDAY, "SA" to Calendar.SATURDAY, "SU" to Calendar.SUNDAY)
-private val UNSUPPORTED_KEYS = setOf("BYSETPOS", "BYHOUR", "BYMINUTE", "BYSECOND", "BYWEEKNO", "BYYEARDAY")
+private val RRULE_KEYS = setOf("FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "WKST")
 
 fun parseIcs(text: String, device: TimeZone): IcsFeed {
     if (!text.trimStart('﻿', ' ', '\r', '\n', '\t').startsWith("BEGIN:VCALENDAR", ignoreCase = true)) {
@@ -38,12 +39,16 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
     var event: MutableList<Prop>? = null
     var tzid: String? = null
     var inTz = false
+    var nested = 0 // depth of components (VALARM...) inside the current VEVENT
     for (p in unfold(text).mapNotNull(::parseLine)) {
         when {
-            p.name == "BEGIN" && p.value.equals("VEVENT", true) -> event = ArrayList()
+            p.name == "BEGIN" && p.value.equals("VEVENT", true) -> { event = ArrayList(); nested = 0 }
             p.name == "END" && p.value.equals("VEVENT", true) -> { event?.let { raw += it }; event = null }
             p.name == "BEGIN" && p.value.equals("VTIMEZONE", true) -> { inTz = true; tzid = null }
             p.name == "END" && p.value.equals("VTIMEZONE", true) -> inTz = false
+            event != null && p.name == "BEGIN" -> nested++
+            event != null && p.name == "END" && nested > 0 -> nested--
+            event != null && nested > 0 -> {}
             event != null -> event.add(p)
             inTz && p.name == "TZID" -> tzid = p.value
             inTz && p.name == "X-LIC-LOCATION" -> tzid?.let { vtzLocations[it] = p.value }
@@ -81,7 +86,7 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
         fun text(n: String) = props.firstOrNull { it.name == n }?.value?.let(::unescape)
         val exdates = props.filter { it.name == "EXDATE" }
             .flatMap { p -> p.value.split(',').mapNotNull { v -> if (allDay) parseTime(v.trim(), device) else instant(p, v.trim()) } }
-            .toMutableSet()
+            .toSet()
         val uid = text("UID") ?: start.toString()
         val rrule = props.firstOrNull { it.name == "RRULE" }?.let { parseRrule(it.value, evZone) }
         Built(
@@ -91,11 +96,11 @@ fun parseIcs(text: String, device: TimeZone): IcsFeed {
             text("STATUS").equals("CANCELLED", true),
         )
     }
-    val masters = built.filter { it.ev.recurrenceId == null }.associateBy { it.ev.uid }
-    for (b in built) if (b.cancelled && b.ev.recurrenceId != null) {
-        masters[b.ev.uid]?.let { (it.ev.exdates as MutableSet<Long>).add(b.ev.recurrenceId) }
-    }
-    return IcsFeed(built.filter { !it.cancelled }.map { it.ev })
+    val cancelledOverrides = built.filter { it.cancelled && it.ev.recurrenceId != null }
+        .groupBy({ it.ev.uid }, { it.ev.recurrenceId!! })
+    return IcsFeed(built.filter { !it.cancelled }.map {
+        if (it.ev.recurrenceId == null) it.ev.copy(exdates = it.ev.exdates + cancelledOverrides[it.ev.uid].orEmpty()) else it.ev
+    })
 }
 
 private fun unfold(text: String): List<String> {
@@ -153,10 +158,11 @@ private fun unescape(s: String): String {
 private fun parseTime(v: String, zone: TimeZone): Long? {
     if (v.length < 8 || !v.take(8).all { it.isDigit() }) return null
     val utc = v.endsWith("Z", true)
-    val c = Calendar.getInstance(if (utc) TimeZone.getTimeZone("UTC") else zone)
+    val c = GregorianCalendar(if (utc) TimeZone.getTimeZone("UTC") else zone)
     c.clear()
     val n = { a: Int, b: Int -> v.substring(a, b).toIntOrNull() }
-    val time = v.length >= 15 && v[8] == 'T'
+    val time = v.length != 8
+    if (time && !(v.length == 15 || v.length == 16 && utc) || time && v[8] != 'T') return null
     c.set(n(0, 4) ?: return null, (n(4, 6) ?: return null) - 1, n(6, 8) ?: return null,
         if (time) n(9, 11) ?: return null else 0, if (time) n(11, 13) ?: return null else 0, if (time) n(13, 15) ?: return null else 0)
     return c.timeInMillis
@@ -172,17 +178,26 @@ private fun parseDuration(v: String): Long? {
 }
 
 private fun parseRrule(v: String, zone: TimeZone): Rrule {
-    val kv = v.split(';').mapNotNull { p -> p.indexOf('=').takeIf { it > 0 }?.let { p.substring(0, it).uppercase() to p.substring(it + 1) } }.toMap()
+    val kv = v.split(';').filter { it.isNotBlank() }.associate { p ->
+        val eq = p.indexOf('=')
+        (if (eq > 0) p.substring(0, eq).uppercase() else p.uppercase()) to (if (eq > 0) p.substring(eq + 1) else "")
+    }
+    // Allowlist: any other key, or a value that does not parse, makes the rule unsupported (never read as infinite).
+    var supported = kv.keys.all { it in RRULE_KEYS }
     val freq = kv["FREQ"]?.uppercase() ?: ""
+    if (freq !in setOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY")) supported = false
+    fun int(k: String): Int? = kv[k]?.let { x -> x.toIntOrNull().also { if (it == null) supported = false } }
+    val interval = int("INTERVAL")?.coerceAtLeast(1) ?: 1
+    val count = int("COUNT")
     val untilRaw = kv["UNTIL"]
-    var supported = freq in setOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY") && kv.keys.none { it in UNSUPPORTED_KEYS }
+    val until = untilRaw?.let { x -> parseTime(x, zone).also { if (it == null) supported = false } }
     val byDay = (kv["BYDAY"] ?: "").split(',').filter { it.isNotBlank() }.mapNotNull { t ->
         val day = DAYS[t.takeLast(2).uppercase()]
         val ord = t.dropLast(2).ifEmpty { "0" }.toIntOrNull()
         if (day == null || ord == null) { supported = false; null } else ord to day
     }
-    fun ints(k: String) = (kv[k] ?: "").split(',').mapNotNull { it.trim().toIntOrNull() }
-    return Rrule(freq, kv["INTERVAL"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1, kv["COUNT"]?.toIntOrNull(),
-        untilRaw?.let { parseTime(it, zone) }, untilRaw != null && untilRaw.length == 8,
-        byDay, ints("BYMONTHDAY"), ints("BYMONTH"), DAYS[kv["WKST"]?.uppercase()] ?: Calendar.MONDAY, supported)
+    fun ints(k: String) = (kv[k] ?: "").split(',').filter { it.isNotBlank() }.mapNotNull { x -> x.trim().toIntOrNull().also { if (it == null) supported = false } }
+    val wkst = kv["WKST"]?.let { x -> DAYS[x.uppercase()].also { if (it == null) supported = false } } ?: Calendar.MONDAY
+    return Rrule(freq, interval, count, until, untilRaw != null && untilRaw.length == 8,
+        byDay, ints("BYMONTHDAY"), ints("BYMONTH"), wkst, supported)
 }
