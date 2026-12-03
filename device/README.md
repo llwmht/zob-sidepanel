@@ -22,7 +22,8 @@ never seen without asking (Magisk 31 on the Shield K1 does). Allow the app by ha
 grep userId`. Wait a minute, then tap the button again. Magisk's Superuser tab lists the app from then on, and can
 revoke it.
 
-If the tablet ever stops charging, restart it: every kernel starts with the charger on.
+If the tablet ever stops charging, untick **Limit charging**: the app turns the charger back on. If that does not
+help, restart it: every kernel starts with the charger on, until the app starts.
 
 ### The switches the app knows
 

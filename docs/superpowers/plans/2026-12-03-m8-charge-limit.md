@@ -27,7 +27,7 @@ Settings page gets a "Charge limit" section.
   battery below 95 % to test", "Testing <label>…", "No known switch works on this device", "No current reading on
   this device: the test cannot run", "Switch not found, find it again", "Now: charging", "Now: held (charger off)",
   "Limit off".
-- Settings help line, exactly: "If the tablet stops charging, restart it: the charger is always on after a restart."
+- Settings help line, exactly: "If the tablet stops charging, untick Limit charging. If that does not help, restart it."
 
 ## Review Focus
 
