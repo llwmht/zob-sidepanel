@@ -226,6 +226,9 @@ test('narrowNoClippedWord: a word wider than the chip or block puts the title on
   const title = (html, cls, t = 'Supercalifragilistic') => html.split(`<span class="${cls}`).find((x) => x.split('</span>')[0].includes(t));
   for (const [w, h] of [[3, 3], [3, 8]]) assert.match(title(STYLES.columns(m, boxFor(w, h), VIEW).html, 'cal-n'), /^ cal-one"/, `columns ${w}x${h}`);
   assert.match(title(STYLES.grid(m, boxFor(3, 8), VIEW).html, 'cal-bt'), /^ cal-one"/, 'grid 3x8');
+  // A no-break space (French typing puts one before ":" or "?") joins the words: the browser cannot break there.
+  const nb = merge([{ events: [ev('Tea time', at(3, 14), at(3, 16))] }], CALS, NOW);
+  assert.match(title(STYLES.columns(nb, boxFor(6, 4), VIEW).html, 'cal-n', 'Tea'), /^ cal-one"/, 'no-break space');
   // Every word fits: the title keeps its lines.
   assert.match(title(STYLES.columns(m, boxFor(12, 8), VIEW).html, 'cal-n', 'Quarterly'), /^">/, 'columns 12x8');
   assert.match(title(STYLES.grid(m, boxFor(12, 8), VIEW).html, 'cal-bt', 'Quarterly'), /^" style="-webkit-line-clamp/, 'grid 12x8');

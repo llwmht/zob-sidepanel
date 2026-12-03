@@ -21,8 +21,9 @@ const state = (e, now) => (e.end <= now ? ' cal-past' : !e.allDay && e.start <= 
 const lines = (s, size, wv) => (textW(s, size) > wv ? 2 : 1);
 // "+N more", or "+N" alone when that would not fit on one line of wv vmin.
 const more = (n, wv) => `<div class="cal-more w-muted">+${n}${wv && textW(`+${n} more`, 2) > wv ? '' : ' more'}</div>`;
-// A word wider than the line would be cut at the edge with no ellipsis: such a title goes on one line instead.
-const wordCut = (s, size, wv) => String(s).split(/\s+/).some((w) => textW(w, size) > wv);
+// A word wider than the line would be cut at the edge with no ellipsis: such a title goes on one line instead. Only
+// breaking spaces part words: a no-break space joins them as the browser does.
+const wordCut = (s, size, wv) => String(s).split(/[ \t\r\n]+/).some((w) => textW(w, size) > wv);
 const days = (n) => (n > 1 ? `${n} days` : 'All day');
 
 // An event's time on day `d`: its start, "until 01:00" when it began the day before, "All day".
