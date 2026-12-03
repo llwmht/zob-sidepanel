@@ -334,3 +334,17 @@ Tablet with the debug build, rooted, charger plugged in, battery below 95 %. On 
 5. [x] Untick Limit charging: the switch reads its on value at once, "Limit off".
 6. [x] With the limit on and held, force-stop the app: it comes back as the home app and the switch is still off (2026-12-03: off again 5 s after the restart). Restart the tablet: it charges until the app starts, then the limit holds again (2026-12-03: off again about 7 s after boot completed).
 7. [x] One root grant: the Magisk log shows one `su` request for the app, not one per minute.
+
+## M19 — Calendar
+
+Needs the owner's calendar links: Google (Settings → the calendar → "Secret address in iCal format"), iCloud (share the calendar as "Public Calendar"; on a calendar shared with you, its owner may have to turn that on), Outlook (Settings → Calendar → Shared calendars → Publish a calendar, "Can view titles and locations", the ICS link). Tablet with the debug build, editor open on the PC and paired.
+
+1. [ ] Paste the three links in the editor (Calendar 1 to 3, a name each) and Save: the week shows within a minute, in three colours.
+2. [ ] Compare one week with each provider's own week view, event by event, including a recurring event and an all-day event: same titles, days and times.
+3. [ ] Add an event in Google and see it on the tablet after the provider's lag. Note how long it took here: ______ (Google caches the secret address for up to several hours; Outlook's feed lags too).
+4. [ ] Wi-Fi off: the last week stays on screen, and after an hour it shows its age. Wi-Fi back: it refreshes by itself.
+5. [ ] A wrong link (change one character): `<name>: Link not found (404)` appears and the other calendars still show.
+6. [ ] Each style (Today, Columns, Agenda, Grid) at its size on the K1: readable from two metres.
+7. [ ] `adb logcat -s sidepanel` shows no link path (no host path or token of any calendar link).
+8. [ ] Legend: the calendar names appear with their colours in the styles that have room for it (Today, Agenda).
+9. [ ] First show with no cache (new widget or cleared data): "Loading calendars…" shows until the first week arrives.
