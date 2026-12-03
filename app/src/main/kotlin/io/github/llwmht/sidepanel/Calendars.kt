@@ -62,7 +62,7 @@ fun fetchIcs(url: String): String {
     throw IcsException("Too many redirects")
 }
 
-private fun java.io.InputStream.readNBytesUpTo(max: Int): ByteArray {
+internal fun java.io.InputStream.readNBytesUpTo(max: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buf = ByteArray(8192)
     while (out.size() < max) {

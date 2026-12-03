@@ -1,8 +1,10 @@
 package io.github.llwmht.sidepanel
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
 import org.json.JSONArray
@@ -49,6 +51,13 @@ fun deviceHandlers(a: PanelActivity): Map<String, (JSONObject) -> Any?> = mapOf(
     "launchApp" to { p ->
         val intent = a.packageManager.getLaunchIntentForPackage(p.optString("package"))
         if (intent == null) false else { a.startActivity(intent); true }
+    },
+    "openUrl" to { p ->
+        val url = p.optString("url")
+        if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) false
+        else try {
+            a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+        } catch (e: ActivityNotFoundException) { false }
     },
     "openDrawer" to { _ -> a.openDrawer(); null },
     "getLayout" to { _ -> (a.application as App).editorApi.currentLayout() },
