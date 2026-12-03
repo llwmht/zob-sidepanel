@@ -7,7 +7,7 @@ import { DAY, startOfDay, addDays, mondayOf, dayEvents, lanes, fmtTime, untilLab
 const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const FS_E = 2.4; // event titles
-const DAY_H = 3.6, MORE_H = 3, FOOT_H = 3.2, HEAD_H = 3.8, ROW_H = 4.4, ALLDAY_H = 4.5, GAP = 0.8;
+const DAY_H = 3.6, MORE_H = 3, FOOT_H = 3.2, LEGEND_H = 3.2, AD_ROWS = 2, HEAD_H = 3.8, ROW_H = 4.4, ALLDAY_H = 4.5, GAP = 0.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pc = (v) => +v.toFixed(2);
 const fs = (v) => `font-size:${pc(v)}vmin`;
@@ -54,12 +54,15 @@ function foot(m) {
 }
 
 // Every style: the first load and an error with nothing to show in the middle; inner(c) draws the rest.
-// c: grid cells gw/gh, and W/H the room in vmin above the notes.
-function frame(m, box, inner) {
-  const f = foot(m);
+// c: grid cells gw/gh, and W/H the room in vmin above the legend and the notes. cals ([{name, color}], Today and
+// Agenda only): a one-line legend from 8x4 when there are 2 calendars or more.
+function frame(m, box, inner, cals) {
+  const f = foot(m), g = cells(box);
   if (!m.events.length && (m.loading || m.error)) return { html: `<div class="cal-msg w-muted">${esc(m.loading ? 'Loading calendars…' : m.error)}</div>${f}` };
-  const c = { ...cells(box), W: box.w / box.u, H: Math.max(0, box.h / box.u - (f ? FOOT_H : 0)) };
-  return { html: `<div class="cal-main">${inner(c)}</div>${f}` };
+  const lg = cals && cals.length > 1 && g.gw >= 8 && g.gh >= 4
+    ? `<div class="cal-legend w-muted">${cals.map((k) => `<span><span class="cal-dot" style="background:${k.color || '#ffffff'}"></span>${esc(k.name)}</span>`).join('')}</div>` : '';
+  const c = { ...g, W: box.w / box.u, H: Math.max(0, box.h / box.u - (f ? FOOT_H : 0) - (lg ? LEGEND_H : 0)) };
+  return { html: `<div class="cal-main">${inner(c)}</div>${lg}${f}` };
 }
 
 // The week from Monday; from today, 4 days, below 6 cells wide.
@@ -95,7 +98,7 @@ function today(m, box, view) {
       six += `<div class="cal-cell"><div class="cal-day">${short(d)}</div>${stack(dayEvents(m.events, d), d, now, cw, ch)}</div>`;
     }
     return `<div class="cal-split">${left}<div class="cal-six">${six}</div></div>`;
-  });
+  }, view.cals);
 }
 
 // Columns: Monday to Sunday, one column a day with its events stacked, today's highlighted.
@@ -151,7 +154,7 @@ function agenda(m, box, view) {
     }
     if (!items.length) return '<div class="cal-msg w-muted">Nothing in the next 7 days</div>';
     return pack(items, c.gw >= 8 ? 2 : 1, c.H);
-  });
+  }, view.cals);
 }
 
 // Grid: the week as a time grid, all-day events in a row on top, the hours fitted to the events (at least 08-20),
@@ -163,30 +166,43 @@ function grid(m, box, view) {
     const segs = ds.map((d) => dayEvents(m.events, d).filter((e) => !e.allDay).map((e) => ({
       e, own: e.start >= d, s: e.start <= d ? 0 : hours(e.start), t: e.end >= addDays(d, 1) ? 24 : hours(e.end),
     })));
+    // A part that runs from or to midnight (the event goes on the day before or after) does not stretch the hours:
+    // only its own start or end counts, and the rest is clipped at the edge.
     let lo = 8, hi = 20;
-    for (const l of segs) for (const x of l) { if (x.own) lo = Math.min(lo, Math.floor(x.s)); hi = Math.max(hi, Math.ceil(x.t)); }
-    const allDay = m.events.filter((e) => e.allDay && e.end > ds[0] && e.start < addDays(ds[n - 1], 1));
-    const idx = (ms) => Math.round((startOfDay(ms) - ds[0]) / DAY);
-    const rowH = (c.H - DAY_H - (allDay.length ? ALLDAY_H : 0) - 2.4) / (hi - lo), step = rowH >= 3 ? 1 : rowH >= 1.5 ? 2 : 4;
+    for (const l of segs) for (const x of l) {
+      if (x.own) lo = Math.min(lo, Math.floor(x.s));
+      if (x.t < 24) hi = Math.max(hi, Math.ceil(x.t));
+      else if (x.own) hi = Math.max(hi, Math.floor(x.s) + 1);
+    }
+    // All-day events in the first row where their days are free; past AD_ROWS rows, the last one says "+N more".
+    const idx = (ms) => Math.round((startOfDay(ms) - ds[0]) / DAY), rows = [];
+    const placed = m.events.filter((e) => e.allDay && e.end > ds[0] && e.start < addDays(ds[n - 1], 1)).map((e) => {
+      const a = Math.max(0, idx(e.start)), b = Math.max(a + 1, Math.min(n, idx(e.end)));
+      let r = rows.findIndex((row) => row.every(([x, z]) => b <= x || a >= z));
+      if (r < 0) { r = rows.length; rows.push([]); }
+      rows[r].push([a, b]);
+      return { e, a, b, r };
+    });
+    const cut = rows.length > AD_ROWS ? placed.filter((p) => p.r >= AD_ROWS - 1).length : 0;
+    const adRows = Math.min(rows.length, AD_ROWS);
+    const rowH = (c.H - DAY_H - adRows * ALLDAY_H - 2.4) / (hi - lo), step = rowH >= 3 ? 1 : rowH >= 1.5 ? 2 : 4;
     const y = (h) => pc((clamp(h, lo, hi) - lo) / (hi - lo) * 100);
     const tpl = `grid-template-columns:${wide ? 6.4 : 3.4}vmin repeat(${n},minmax(0,1fr))`;
     const head = '<div></div>' + ds.map((d) => `<div class="cal-day${d === d0 ? ' cal-today' : ''}">${short(d)}</div>`).join('');
-    const ad = allDay.map((e) => {
-      const a = Math.max(0, idx(e.start)), b = Math.max(a + 1, Math.min(n, idx(e.end)));
-      return `<div class="cal-ev${state(e, now)}" style="grid-column:${a + 2}/${b + 2};${tint(e)}"><span class="cal-n">${esc(e.title)}</span></div>`;
-    }).join('');
+    const ad = placed.filter((p) => !cut || p.r < AD_ROWS - 1).map(({ e, a, b, r }) => `<div class="cal-ev${state(e, now)}" style="grid-row:${r + 1};grid-column:${a + 2}/${b + 2};${tint(e)}"><span class="cal-n">${esc(e.title)}</span></div>`).join('')
+      + (cut ? `<div class="cal-more w-muted" style="grid-row:${AD_ROWS};grid-column:2/-1">+${cut} more</div>` : '');
     let labels = '';
     for (let h = Math.ceil(lo / step) * step; h <= hi; h += step) labels += `<span style="top:${y(h)}%">${String(h % 24).padStart(2, '0')}${wide ? ':00' : ''}</span>`;
     const cols = ds.map((d, i) => {
       let s = '';
-      for (const { e, col, cols: k } of lanes(segs[i].filter((x) => x.t > lo && x.s < hi).map((x) => ({ ...x, start: x.s, end: x.t })))) {
+      for (const { e, col, cols: k } of lanes(segs[i].map((x) => ({ ...x, start: clamp(x.s, lo, hi), end: Math.max(clamp(x.t, lo, hi), clamp(x.s, lo, hi) + 0.25) })))) {
         const tall = wide && (e.t - e.s) * rowH >= 5;
         s += `<div class="cal-blk${state(e.e, now)}" style="top:${y(e.s)}%;height:${pc(y(e.t) - y(e.s))}%;left:${pc(col / k * 100)}%;width:${pc(100 / k)}%;${tint(e.e)}">${tall ? `<span class="cal-t">${timeOn(e.e, d)}</span>` : ''}${esc(e.e.title)}</div>`;
       }
       if (d === d0 && hours(now) >= lo && hours(now) <= hi) s += `<div class="cal-now" style="top:${y(hours(now))}%"></div>`;
       return `<div class="cal-col${d === d0 ? ' cal-today' : ''}" style="background-size:100% ${pc(100 / (hi - lo))}%">${s}</div>`;
     });
-    return `<div class="cal-grid" style="${tpl}">${head}</div>${allDay.length ? `<div class="cal-grid cal-allday" style="${tpl}">${ad}</div>` : ''}<div class="cal-grid cal-gbody" style="${tpl}"><div class="cal-hours">${labels}</div>${cols.join('')}</div>`;
+    return `<div class="cal-grid" style="${tpl}">${head}</div>${adRows ? `<div class="cal-grid cal-allday" style="${tpl}">${ad}</div>` : ''}<div class="cal-grid cal-gbody" style="${tpl}"><div class="cal-hours">${labels}</div>${cols.join('')}</div>`;
   });
 }
 

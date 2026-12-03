@@ -114,3 +114,39 @@ test('notesShown: notes, age, loading and error in every style', () => {
     assert.ok(STYLES[s](STATES.error, B84, VIEW).html.includes('Offline'), s);
   }
 });
+
+const allDayPart = (html) => html.slice(html.indexOf('cal-allday'), html.indexOf('cal-gbody'));
+const labelsOf = (html) => [...html.matchAll(/<span style="top:[^"]*">(\d\d)(?::00)?</g)].map((x) => x[1]);
+
+test('gridAllDayMore: the all-day row keeps 2 rows, the last one "+N more" when it cuts events', () => {
+  const extra = ['Fair', 'Market', 'Visit'].map((t) => ev(t, at(5), at(6), '', true));
+  const html = STYLES.grid(merge([...ROWS, { events: extra }], [...CALS, CALS[0]], NOW), B84, VIEW).html;
+  const part = allDayPart(html);
+  const shown = ['Weekend in Annecy', 'Fair', 'Market', 'Visit'].filter((t) => part.includes(t)).length;
+  assert.ok(shown >= 1 && shown < 4);
+  assert.ok(part.includes(`+${4 - shown} more`), part);
+  assert.ok(!allDayPart(STYLES.grid(BUSY, B84, VIEW).html).includes('more'));
+});
+
+test('gridMidnight: a tail from midnight is clipped at the top, it does not pull the hours to 00', () => {
+  const late = merge([{ events: [ev('Team sync', at(30, 9), at(30, 10)), ev('Late party', at(4, 23), at(5, 1))] }], CALS, NOW);
+  const html = STYLES.grid(late, B84, VIEW).html;
+  assert.equal(labelsOf(html)[0], '08');
+  const cols = html.split('<div class="cal-col').slice(1);
+  assert.match(cols[5], /top:0%[^"]*">Late party/, 'Saturday: the tail at the top edge');
+  assert.match(cols[4], /Late party/, 'Friday: the start');
+  const trip = merge([{ events: [ev('Team sync', at(30, 9), at(30, 10)), ev('Long trip', at(1, 18), at(3, 6))] }], CALS, NOW);
+  assert.deepEqual(labelsOf(STYLES.grid(trip, B84, VIEW).html).slice(-1), ['20'], 'a whole day inside the trip does not stretch to 24');
+});
+
+test('legend: names with their colour in Today and Agenda from 8x4 with 2+ calendars only', () => {
+  const cals = [...CALS.slice(0, 2), { name: '<b>Work</b>', color: '#ffb74d' }];
+  for (const s of ['today', 'agenda']) {
+    const html = STYLES[s](BUSY, B84, { now: NOW, cals }).html;
+    assert.ok(html.includes('cal-legend') && html.includes('Home') && html.includes('&lt;b&gt;Work'), s);
+    assert.ok(!html.includes('<b>Work'), s);
+    assert.ok(!STYLES[s](BUSY, boxFor(4, 2), { now: NOW, cals }).html.includes('cal-legend'), s + ' 4x2');
+    assert.ok(!STYLES[s](BUSY, B84, { now: NOW, cals: cals.slice(0, 1) }).html.includes('cal-legend'), s + ' one calendar');
+  }
+  for (const s of ['columns', 'grid']) assert.ok(!STYLES[s](BUSY, B84, { now: NOW, cals }).html.includes('cal-legend'), s);
+});
