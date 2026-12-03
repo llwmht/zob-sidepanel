@@ -34,6 +34,8 @@ canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display:
 /* A page change slides both pages (panel.js, slide.js); .sliding keeps the leaving page visible meanwhile. */
 .page.current, .page.sliding { visibility: visible; opacity: 1; }
 .page.sliding, .page.near { will-change: transform; }
+/* A sliding page takes no touch: a tap must not hit a button moving under the finger. */
+.page.sliding { pointer-events: none; }
 /* The neighbours of the current page stay painted off screen (panel.js placeNear), out of reach of touches. */
 .page.near { visibility: visible; opacity: 1; pointer-events: none; }
 

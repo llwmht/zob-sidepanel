@@ -177,3 +177,18 @@ test('moving panes keep the brightness measured at rest; off-screen and glass-of
   assert.equal(moving[0].x, -800);
   layer.destroy();
 });
+
+test('during a slide the moving redraws replace the animated wallpaper frames (one GPU draw per frame, not two)', async () => {
+  const host = fakeHost(true);
+  const look = Object.assign({}, DEFAULT_LOOK, { wallpaper: { kind: 'generated', name: 'aurora', seed: 7 } });
+  const layer = createGlassLayer(host, { look, loadImage: async () => null });
+  await new Promise((r) => setTimeout(r, 100));
+  const cell = { dataset: {}, getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 100 }) };
+  layer.redraw([cell]);
+  const before = host.gl.draws || 0;
+  let moving = 0;
+  for (let i = 0; i < 10; i++) { layer.redraw([cell], { moving: true }); moving++; await new Promise((r) => setTimeout(r, 16)); }
+  const during = (host.gl.draws || 0) - before;
+  layer.destroy();
+  assert.equal(during, moving, `${during} draws for ${moving} slide frames`);
+});

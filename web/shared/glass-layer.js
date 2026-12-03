@@ -125,12 +125,14 @@ export function createGlassLayer(host, opts) {
     anim = setInterval(() => {
       if (destroyed || doc.hidden || host.style.visibility === 'hidden' || isSolid()) return;
       glass.setWarp(motion, (Date.now() - t0) / 1000);
+      if (Date.now() - movedAt < 100) return; // a page slide draws every frame already, with this warp
       glass.draw(panes);
     }, 1000 / ANIM_FPS);
   }
 
   // Each cell's corner radius and dim at its resting place: a page slide redraws every frame without measuring again.
   const rest = new WeakMap();
+  let movedAt = 0; // the last redraw of moving panes
 
   function paneOf(el, base, moving) {
     const b = el.getBoundingClientRect();
@@ -152,6 +154,7 @@ export function createGlassLayer(host, opts) {
     if (!W || !H) return;
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const base = canvas.getBoundingClientRect(), moving = !!(opts && opts.moving);
+    if (moving) movedAt = Date.now();
     panes = cells.filter((el) => el.dataset.glass !== 'off').map((el) => paneOf(el, base, moving)).filter((p) => p.w > 0 && p.h > 0);
     glass.draw(panes);
     return panes;

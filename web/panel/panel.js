@@ -6,7 +6,7 @@ import { renderPage, loadManifests } from '../shared/render.js';
 import { isNight, burnInOffset } from './night.js';
 import { createGlassLayer } from '../shared/glass-layer.js';
 import { nextSlide } from '../shared/look.js';
-import { SLIDE_MS, offsets, dirOf } from './slide.js';
+import { dirOf, createSlider } from './slide.js';
 
 const BANNER_MS = 30000;
 const SWIPE_PX = 60;
@@ -86,7 +86,7 @@ function render(layout) {
       settings: w.settings,
       fetch: (url, opts) => fetch(url, opts),
       bridge,
-      active: () => pageIndex === currentIndex && !slide && !dimmed && document.visibilityState === 'visible',
+      active: () => pageIndex === currentIndex && !slider.running() && !dimmed && document.visibilityState === 'visible',
       onWarm: (fn) => { warmers[pageIndex].add(fn); return () => warmers[pageIndex].delete(fn); },
       onShow: (fn) => { showers[pageIndex].add(fn); return () => showers[pageIndex].delete(fn); },
     });
@@ -128,21 +128,20 @@ function wireSlideshow(look) {
   }, show.minutes * 60000);
 }
 
-// The running page slide: {out, in, frame}, or null.
-let slide = null;
 const cellsOf = (pageEl) => Array.from(pageEl.children).filter((c) => c.classList.contains('cell'));
 
-/** Ends the running slide at once: both pages back in place, the old one hidden, the glass drawn for the new one,
- * and the new page's widgets told it can be seen. */
-function endSlide() {
-  if (!slide) return;
-  cancelAnimationFrame(slide.frame);
-  for (const el of [slide.out, slide.in]) { el.style.transform = ''; el.classList.remove('sliding'); }
-  slide = null;
-  placeNear();
-  redrawGlass();
-  shown();
-}
+// One page slide at a time (slide.js). A page wakes its widgets when it lands: their first renders would stall the
+// slide on the K1. A slide cut short by another change never wakes the page it was bringing in.
+const slider = createSlider({
+  raf: (fn) => requestAnimationFrame(fn),
+  caf: (id) => cancelAnimationFrame(id),
+  cellsOf,
+  glass: {
+    measure: (cells) => { if (glassLayer) glassLayer.measure(cells); },
+    redraw: (cells, opts) => { if (glassLayer && !dimmed) glassLayer.redraw(cells, opts); },
+  },
+  onLand: () => { placeNear(); redrawGlass(); shown(); },
+});
 
 // The pages a slide can bring in next, kept painted just off screen: a page never drawn takes the K1 a few hundred ms
 // to paint, which would stall the first frames of its slide.
@@ -157,43 +156,19 @@ function placeNear() {
   });
 }
 
-/** Slides `outEl` away and `inEl` in (dir 1: to the left), the glass panes following their cells every frame. */
-function slideTo(outEl, inEl, dir) {
-  const dots = document.getElementById('dots');
-  const moving = cellsOf(outEl).concat(cellsOf(inEl), dots.hidden ? [] : [dots]);
-  if (glassLayer) glassLayer.measure(cellsOf(inEl));
-  const place = (t) => {
-    const o = offsets(t, dir);
-    outEl.style.transform = 'translateX(' + o.out + '%)';
-    inEl.style.transform = 'translateX(' + o.in + '%)';
-  };
-  place(0);
-  outEl.classList.add('sliding');
-  inEl.classList.add('sliding');
-  const start = performance.now();
-  const step = (now) => {
-    const t = (now - start) / SLIDE_MS;
-    place(t);
-    if (glassLayer && !dimmed) glassLayer.redraw(moving, { moving: true });
-    if (t >= 1) endSlide();
-    else slide.frame = requestAnimationFrame(step);
-  };
-  slide = { out: outEl, in: inEl, frame: requestAnimationFrame(step) };
-}
-
 /** Shows page `index`. cause: 'rotation' or 'next' (slides left), 'prev' (slides right), 'start' (no slide). */
 function show(pageEls, index, cause) {
   pageList = pageEls;
-  endSlide();
+  slider.end(false);
   const from = currentIndex;
   currentIndex = index;
   if (wallpapers) showWallpaper(index);
   const slides = cause !== 'start' && from !== index && pageEls[from] && !dimmed && document.visibilityState === 'visible' &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (slides) slideTo(pageEls[from], pageEls[index], dirOf(cause));
+  const dots = document.getElementById('dots');
+  if (slides) slider.start(pageEls[from], pageEls[index], dirOf(cause), dots.hidden ? [] : [dots]);
   pageEls.forEach((el, i) => el.classList.toggle('current', i === index));
   Array.from(document.querySelectorAll('#dots i')).forEach((d, i) => d.classList.toggle('on', i === index));
-  // A sliding page wakes its widgets when it lands (endSlide): their first renders would stall the slide on the K1.
   if (!slides) { placeNear(); redrawGlass(); shown(); }
   return index;
 }
