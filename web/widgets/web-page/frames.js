@@ -20,10 +20,14 @@ const icon = (n, s, c = 'currentColor') => `<svg viewBox="0 0 24 24" style="widt
 export const zoomOf = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.min(150, Math.max(50, n)) : 100; };
 
 // The iframe's inline style: laid out at 100/zoom of the slot then scaled to fit, colours inverted when dark, no touch when locked.
+// It has no background of its own: the holder paints it (pageBackdrop), inset from the rounded edge.
 export function pageStyle({ zoom, dark, locked } = {}) {
   const z = zoomOf(zoom) / 100, w = +(100 / z).toFixed(2);
-  return `border:0;display:block;width:${w}%;height:${w}%;transform:scale(${z});transform-origin:0 0;background:#fff;${dark ? 'filter:invert(1) hue-rotate(180deg);' : ''}${locked ? 'pointer-events:none;' : ''}`;
+  return `border:0;display:block;position:absolute;left:0;top:0;width:${w}%;height:${w}%;transform:scale(${z});transform-origin:0 0;${dark ? 'filter:invert(1) hue-rotate(180deg);' : ''}${locked ? 'pointer-events:none;' : ''}`;
 }
+
+// The colour under a page that sets no background: white, or black once the dark filter would have inverted it.
+export const pageBackdrop = (dark) => (dark ? '#000' : '#fff');
 
 // A message in the slot: the icon and the first line; the second line from 16vmin high; one row under 9vmin.
 // In the column the first line wraps to as many lines as the height leaves (2 to 4: a 2-cell-wide slot needs 3), the

@@ -2,7 +2,7 @@
 // cannot navigate the panel or open popups, and the native bridge is never injected into it (other origin).
 // The iframe is created once per mount and never leaves the DOM (taking an iframe out reloads it): it sits in its
 // own holder, placed over the frame's slot after each draw, so a resize or a redraw never reloads the page.
-import { FRAMES, pageStyle, messageHtml } from './frames.js';
+import { FRAMES, pageStyle, pageBackdrop, messageHtml } from './frames.js';
 
 const RETRY_MS = 5000; // after the network comes back: give DNS and routes a moment
 const pad = (n) => String(n).padStart(2, '0');
@@ -75,6 +75,7 @@ export function mount(cell, ctx) {
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.style.cssText = pageStyle({ zoom: s.zoom, dark: s.dark === true, locked: opts.locked });
+  holder.style.backgroundColor = pageBackdrop(s.dark === true);
   frame.addEventListener('load', () => {
     if (dead || refused) return;
     reloading = false;
