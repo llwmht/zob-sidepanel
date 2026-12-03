@@ -5,6 +5,7 @@ import { createRotation } from './rotation.js';
 import { renderPage, loadManifests } from '../shared/render.js';
 import { isNight, burnInOffset } from './night.js';
 import { createGlassLayer } from '../shared/glass-layer.js';
+import { nextSlide } from '../shared/look.js';
 
 const BANNER_MS = 30000;
 const SWIPE_PX = 60;
@@ -33,6 +34,10 @@ async function loadLayout() {
 let currentIndex = 0;
 let dimmed = null;
 let glassLayer = null;
+let wallpapers = null; // {look, pages, slide}: the tablet's look, each page's own wallpaper, the slideshow's current one
+let shownWallpaper = '';
+let fadeTimer = 0;
+const FADE_MS = 600; // matches the #glass-host transition in panel.css
 // Per page: callbacks widgets registered with ctx.onWarm(fn), called when the page is about to be shown.
 const warmers = [];
 
@@ -79,8 +84,40 @@ function render(layout) {
   });
 }
 
+/** The wallpaper for page `i`: its own, else the slideshow's, else the tablet's. */
+function wallpaperOf(i) {
+  return wallpapers.pages[i] || wallpapers.slide || wallpapers.look.wallpaper;
+}
+
+/** Shows page i's wallpaper; a change fades the glass out and in. */
+function showWallpaper(i) {
+  const wp = wallpaperOf(i), key = JSON.stringify(wp);
+  if (key === shownWallpaper) return;
+  const first = !shownWallpaper;
+  shownWallpaper = key;
+  const host = document.getElementById('glass-host');
+  const swap = () => { glassLayer.setLook(Object.assign({}, wallpapers.look, { wallpaper: wp })); host.classList.remove('fading'); };
+  clearTimeout(fadeTimer);
+  if (first) { swap(); return; }
+  host.classList.add('fading');
+  fadeTimer = setTimeout(swap, FADE_MS);
+}
+
+/** The slideshow: every `minutes`, the next wallpaper of its list for the pages without their own. */
+function wireSlideshow(look) {
+  const show = look.slideshow;
+  if (!show.on || !show.names.length) return;
+  wallpapers.slide = show.names.indexOf(look.wallpaper.name) >= 0 && look.wallpaper.kind === 'generated' ? look.wallpaper : nextSlide(show, null, Math.random());
+  showWallpaper(currentIndex);
+  setInterval(() => {
+    wallpapers.slide = nextSlide(show, wallpapers.slide, Math.random());
+    showWallpaper(currentIndex);
+  }, show.minutes * 60000);
+}
+
 function show(pageEls, index) {
   currentIndex = index;
+  if (wallpapers) showWallpaper(index);
   pageEls.forEach((el, i) => el.classList.toggle('current', i === index));
   Array.from(document.querySelectorAll('#dots i')).forEach((d, i) => d.classList.toggle('on', i === index));
   redrawGlass();
@@ -115,7 +152,10 @@ async function start() {
   const dots = document.getElementById('dots');
   dots.hidden = layout.pages.length < 2;
   dots.innerHTML = layout.pages.map(() => '<i></i>').join('');
+  wallpapers = { look: layout.settings.look, pages: layout.pages.map((p) => p.wallpaper), slide: null };
   glassLayer = createGlassLayer(document.getElementById('glass-host'), { look: layout.settings.look, loadImage: loadWallpaperImage });
+  shownWallpaper = JSON.stringify(layout.settings.look.wallpaper);
+  wireSlideshow(layout.settings.look);
   window.addEventListener('resize', redrawGlass);
   document.getElementById('pages').addEventListener('glasschange', redrawGlass);
   const rotation = createRotation({

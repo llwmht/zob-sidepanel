@@ -4,6 +4,7 @@
   "settings": {
     "look": {
       "wallpaper": { "kind": "generated", "name": "strands", "seed": 7 },
+      "slideshow": { "on": false, "minutes": 30, "names": [], "variants": true },
       "glass": { "preset": "clear", "refraction": 0.75, "edge": 32, "fringe": 0.1, "highlight": 0.12,
                  "blur": 0.8, "saturation": 1.1, "dim": 0.16, "shadow": 0.28 },
       "solid": false
