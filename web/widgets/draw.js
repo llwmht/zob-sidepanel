@@ -12,13 +12,13 @@ export function smooth(pts) {
   return d;
 }
 
-// o: color, area (opacity), base (dashed reference value), dot (radius), lo, hi, pad, width, id (gradient id).
+// o: color, area (opacity), base (dashed reference value), dot (radius), lo, hi, pad, padY (pad by default), width, id (gradient id).
 export function linePath(vals, w, h, o = {}) {
-  const pad = o.pad !== undefined ? o.pad : 4;
+  const pad = o.pad !== undefined ? o.pad : 4, padY = o.padY !== undefined ? o.padY : pad;
   const flat = vals.length < 2; // nothing to draw a curve through: a flat line at mid-height
   const lo = o.lo !== undefined ? o.lo : Math.min(...vals, o.base !== undefined ? o.base : Infinity);
   const hi = o.hi !== undefined ? o.hi : Math.max(...vals, o.base !== undefined ? o.base : -Infinity);
-  const y = (v) => pad + (1 - (v - lo) / (hi - lo || 1)) * (h - pad * 2);
+  const y = (v) => padY + (1 - (v - lo) / (hi - lo || 1)) * (h - padY * 2);
   const pts = flat ? [[pad, h / 2], [w - pad, h / 2]]
     : vals.map((v, i) => [pad + i * (w - pad * 2) / (vals.length - 1), y(v)]);
   const d = smooth(pts), id = o.id || 'g', col = o.color || '#fff', last = pts[pts.length - 1];

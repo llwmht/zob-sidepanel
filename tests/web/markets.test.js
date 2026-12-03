@@ -52,6 +52,12 @@ test('draw: linePath never outputs NaN', () => {
   assert.ok(linePath([1, 2, 3], 100, 40, { area: 0.3, id: 'g1' }).svg.includes('id="g1"'));
 });
 
+test('draw: linePath padY keeps the extremes off the top and bottom, the ends on the sides', () => {
+  const { pts } = linePath([1, 3, 2], 100, 40, { pad: 0, padY: 6 });
+  assert.deepEqual(pts.map((p) => p[0]), [0, 50, 100]);
+  assert.deepEqual(pts.map((p) => p[1]), [34, 6, 20]);
+});
+
 test('draw: fitGrid fills the box with tiles above the minimum', () => {
   for (const [gw, gh] of [[4, 4], [8, 4], [9, 2]]) {
     const { w, h, u } = boxFor(gw, gh);

@@ -11,6 +11,9 @@ const CLS = { up: 'w-up', down: 'w-down', flat: '' };
 // even across a clock change (Fri 13:30 → Mon 14:30 UTC), and a longer holiday breaks the line.
 const GAP = (win) => win.step * 3 + 36e5;
 const CHIPS = [['1d', '1D'], ['5d', '1W'], ['1mo', '1M'], ['1y', '1Y']];
+// A full-bleed curve keeps 1.5vmin above and below its extremes: on the pane's edge the stroke and the ends in the
+// rounded corners were cut off.
+const BLEED_Y = 1.5;
 
 // Change text, percent alone, colour and class; '—' and neutral when the change or the percent is missing.
 function chg(q) {
@@ -114,7 +117,7 @@ export const STYLES = {
         ${area({ dot: 3.5 })}${gw >= 8 ? `<div class="mk-minis" style="grid-template-columns:1fr;margin:0;flex:none;width:16vmin;align-content:center">${others(2)}</div>` : ''}</div>`;
     } else if (gw <= 3 && gh <= 2) { // small: figures over a full-bleed chart
       html = `<span class="w-title">${sym(q)}</span><span class="w-big" style="font-size:4.6vmin;position:relative;z-index:1">${price(q)}</span><span class="${x.cls}" style="font-weight:600;position:relative;z-index:1">${x.pct}</span>
-        ${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.35, width: 2.2, pad: 0, id }).svg, 'mk-bleed')}`;
+        ${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.35, width: 2.2, pad: 0, padY: BLEED_Y * c.u, id }).svg, 'mk-bleed')}`;
     } else {
       const big = gw >= 6 && gh >= 4, on = view.chipPeriod || view.period, k = Math.min(5, Math.floor(gw / 1.8));
       const chips = big ? `<div class="mk-chips">${CHIPS.map(([r, l]) => `<span class="${r === on ? 'on' : ''}" data-range="${r}">${l}</span>`).join('')}</div>` : '';
@@ -172,7 +175,7 @@ export const STYLES = {
       html = `<div class="${spot.trim()}" style="display:flex;flex-direction:column;flex:1;position:relative;z-index:1"><div class="mk-row"><span class="w-title">${sym(q)}</span>${gw >= 4 && q.name ? `<span class="w-tertiary mk-ell">${esc(q.name)}</span>` : ''}</div>
       <div class="w-big" style="font-size:${size}vmin;margin-top:auto">${price(q)}</div><div class="${x.cls}" style="font-weight:600;font-size:${Math.max(2.2, size * 0.3)}vmin">${gw >= 4 ? x.text : x.pct}</div>
       <div style="height:${gh >= 4 ? 45 : 30}%"></div></div>${dots}
-      ${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.35, base: base(q), width: 2.4, pad: 0, id }).svg, 'mk-bleed' + spot, `height:${curveH}%${shade}`)}`;
+      ${c.chart((cw, ch, id) => linePath(vals(q), cw, ch, { color: x.col, area: 0.35, base: base(q), width: 2.4, pad: 0, padY: BLEED_Y * u, id }).svg, 'mk-bleed' + spot, `height:${curveH}%${shade}`)}`;
     }
     return { html, charts: c.charts };
   },
