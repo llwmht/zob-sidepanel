@@ -90,10 +90,24 @@ class FeedParserTest {
         assertEquals(f.items.sortedByDescending { it.published }, f.items)
     }
 
-    @Test fun doctypeEntitiesAreNotLoaded() {
-        val xml = "<?xml version=\"1.0\"?><!DOCTYPE rss [<!ENTITY x SYSTEM \"file:///etc/hostname\">]>" +
-            "<rss><channel><title>t</title><item><title>&x;</title><link>https://a.example/1</link></item></channel></rss>"
-        val f = try { parseFeed(xml, base) } catch (e: FeedException) { null }
-        assertFalse(f != null && f.items.single().title.isNotEmpty())
+    @Test fun htmlEntitiesDoNotFailTheFeed() {
+        val xml = "<rss><channel><title>t</title><item><title>Caf&eacute;&nbsp;racer &hellip; &foo; &amp; &#233;</title>" +
+            "<link>https://a.example/1</link><content:encoded xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">" +
+            "<![CDATA[<p>a&nbsp;b</p>]]></content:encoded></item></channel></rss>"
+        val i = parseFeed(xml, base).items.single()
+        assertEquals("Café racer … &foo; & é", i.title)
+        assertEquals("<p>a&nbsp;b</p>", i.content)
+    }
+
+    @Test fun externalEntitiesAreNotLoaded() {
+        val marker = "XXE-MARKER-7f3a9c"
+        val file = FeedParserTest::class.java.classLoader!!.getResource("feeds/secret.txt")!!.toExternalForm()
+        val xml = "<?xml version=\"1.0\"?><!DOCTYPE rss [<!ENTITY x SYSTEM \"$file\">]>" +
+            "<rss><channel><title>t</title><item><title>a &x; b</title><link>https://a.example/1</link></item></channel></rss>"
+        try {
+            assertFalse(parseFeed(xml, base).items.joinToString { it.title }.contains(marker))
+        } catch (e: FeedException) {
+            assertEquals("Not a feed", e.message)
+        }
     }
 }
