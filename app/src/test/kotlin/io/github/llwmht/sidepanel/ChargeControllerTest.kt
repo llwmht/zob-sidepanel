@@ -13,11 +13,14 @@ class ChargeControllerTest {
         var exists: (String) -> Boolean = { true },
         var current: () -> String? = { "-900" },
         var root: Boolean = true,
+        /** After running this command, root goes away. */
+        var dieAfter: String? = null,
     ) : Shell {
         val commands = ArrayList<String>()
         override fun run(cmd: String): String? {
             if (!root) return null
             commands += cmd
+            if (cmd == dieAfter) root = false
             return when {
                 cmd == "id" -> "uid=0(root) gid=0(root)"
                 cmd.startsWith("test -e ") -> if (exists(cmd.substringAfter("'").substringBefore("'"))) "y" else ""
@@ -179,6 +182,54 @@ class ChargeControllerTest {
         // Only the first cut moves the current: drift, not the switch.
         shell.current = { if (shell.writes.lastOrNull() == write(k1, false) && shell.writes.count { it == write(k1, false) } == 1) "300" else "-900" }
         assertEquals("No known switch works on this device", controller(shell).detect(50, true))
+    }
+
+    @Test fun turningOffWithRootGoneRetriesLater() {
+        val shell = FakeShell(root = false)
+        val c = controller(shell, limitedK1(last = "off"))
+        c.setEnabled(false)
+        assertEquals("Root access was refused", c.state())
+        shell.root = true
+        c.onBattery(70, true)
+        c.onBattery(70, true)
+        assertEquals(listOf(write(k1, true)), shell.writes)
+        assertEquals("Limit off", c.state())
+    }
+
+    @Test fun startRestoreRetriesLater() {
+        val shell = FakeShell(root = false)
+        val c = controller(shell, MapStore().apply { map["switch"] = k1.path })
+        c.onStart()
+        shell.root = true
+        c.onBattery(70, false)
+        assertEquals(listOf(write(k1, true)), shell.writes)
+    }
+
+    @Test fun detectionRestoreRetriesLater() {
+        val shell = FakeShell(exists = { it == k1.path }, dieAfter = write(k1, false))
+        val c = controller(shell)
+        c.detect(50, true)
+        shell.root = true
+        shell.commands.clear()
+        c.onBattery(50, true)
+        assertEquals(listOf(write(k1, true)), shell.writes)
+    }
+
+    @Test fun driftingCurrentFails() {
+        var n = 0L
+        val shell = FakeShell(exists = { it == k1.path }, current = { (n++ * 100).toString() })
+        assertEquals("No known switch works on this device", controller(shell).detect(50, true))
+    }
+
+    @Test fun raisingStopWhileHeldResumes() {
+        val shell = FakeShell()
+        val c = controller(shell, limitedK1())
+        c.onBattery(60, true)
+        assertTrue(c.setThresholds(70, 55))
+        assertEquals(write(k1, true), shell.writes.last())
+        assertEquals("Now: charging", c.state())
+        assertTrue(c.setThresholds(50, 45))
+        assertEquals(write(k1, false), shell.writes.last())
     }
 
     @Test fun noCurrentReading() {

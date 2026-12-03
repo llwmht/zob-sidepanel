@@ -163,7 +163,7 @@ class SettingsActivity : Activity() {
             addView(chargeLimit)
             addView(levels)
             addView(chargeState)
-            addView(label("If the tablet stops charging, restart it: the charger is always on after a restart.", 14f, Color.GRAY))
+            addView(label("If the tablet stops charging, untick Limit charging. If that does not help, restart it.", 14f, Color.GRAY))
             addView(label("Spotify"))
             addView(label("Shows and controls what Spotify plays on your other devices. Sign in once in the browser.", 14f, Color.GRAY))
             addView(spotifyConnect)

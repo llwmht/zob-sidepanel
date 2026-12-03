@@ -138,7 +138,7 @@ Keeps the battery between two levels while plugged in. Needs root.
 Switch: TI bq2419x (Shield K1) — /sys/devices/…/charging_state
 [x] Limit charging     Stop at [60] %   Resume at [55] %
 Now: held at 60 % (charger off)
-If the tablet stops charging, restart it: the charger is always on after a restart.
+If the tablet stops charging, untick Limit charging. If that does not help, restart it.
 ```
 
 State line words: "Root not available", "Plug in the charger to test", "Charge the battery below 95 % to test",
