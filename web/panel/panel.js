@@ -41,10 +41,19 @@ const FADE_MS = 600; // matches the #glass-host transition in panel.css
 // Per page: callbacks widgets registered with ctx.onWarm(fn), called when the page is about to be shown.
 const warmers = [];
 
+// Per page: callbacks widgets registered with ctx.onShow(fn), called the moment the page can be seen.
+const showers = [];
+
 /** Lets the widgets of page `i` fetch once before it shows. Not at night or with the screen off: nothing will be seen. */
 function warm(i) {
   if (dimmed || document.visibilityState !== 'visible') return;
   for (const fn of warmers[i] || []) { try { fn(); } catch (e) { /* one widget must not stop the others */ } }
+}
+
+/** Tells the widgets of the current page that it can now be seen: shown, woken from the night, or the screen back on. */
+function shown() {
+  if (dimmed || document.visibilityState !== 'visible') return;
+  for (const fn of showers[currentIndex] || []) { try { fn(); } catch (e) { /* one widget must not stop the others */ } }
 }
 
 /** The uploaded wallpaper, or null when there is none (404): the look then falls back to a generated one. */
@@ -71,12 +80,14 @@ function render(layout) {
     const el = document.createElement('section');
     el.className = 'page';
     warmers[pageIndex] = new Set();
+    showers[pageIndex] = new Set();
     const makeCtx = (w) => ({
       settings: w.settings,
       fetch: (url, opts) => fetch(url, opts),
       bridge,
       active: () => pageIndex === currentIndex && !dimmed && document.visibilityState === 'visible',
       onWarm: (fn) => { warmers[pageIndex].add(fn); return () => warmers[pageIndex].delete(fn); },
+      onShow: (fn) => { showers[pageIndex].add(fn); return () => showers[pageIndex].delete(fn); },
     });
     renderPage(el, page, makeCtx);
     root.appendChild(el);
@@ -122,6 +133,7 @@ function show(pageEls, index) {
   pageEls.forEach((el, i) => el.classList.toggle('current', i === index));
   Array.from(document.querySelectorAll('#dots i')).forEach((d, i) => d.classList.toggle('on', i === index));
   redrawGlass();
+  shown();
   return index;
 }
 
@@ -166,6 +178,7 @@ async function start() {
     now: () => Date.now(),
   });
   show(pageEls, rotation.current());
+  document.addEventListener('visibilitychange', shown); // the screen turned back on
   document.addEventListener('pointerdown', () => rotation.touch());
   // Sent by the app for every touch, including touches inside framed pages that the panel cannot see.
   window.addEventListener('sidepanel:touch', () => rotation.touch());
@@ -206,7 +219,7 @@ function wireNight(night) {
       overlay.hidden = !want;
       // The wallpaper is hidden at night; the glass draws again when the panel wakes.
       document.getElementById('glass-host').style.visibility = want ? 'hidden' : '';
-      if (!want) redrawGlass();
+      if (!want) { redrawGlass(); shown(); }
       bridge.call('setBrightness', { level: want ? 1 : -1 }).catch(() => {});
       // In "off" mode the app also turns the screen off (it checks the mode and its permission itself).
       if (want) bridge.call('nightScreenOff').catch(() => {});
