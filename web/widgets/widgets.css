@@ -218,7 +218,7 @@
 .cal-cell { min-width: 0; min-height: 0; overflow: hidden; }
 .cal-ev { border-left: 0.5vmin solid; border-radius: 0.8vmin; padding: 0.5vmin 0.8vmin; margin-bottom: 0.6vmin; min-width: 0; overflow: hidden; }
 .cal-t { display: block; font-size: 2vmin; line-height: 1.25; font-weight: 600; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 2.4vmin; line-height: 1.2; font-weight: 500; overflow-wrap: anywhere; }
+.cal-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 2.4vmin; line-height: 1.2; font-weight: 500; }
 .cal-past { opacity: 0.45; }
 .cal-on { box-shadow: inset 0 0 0 0.25vmin rgba(255, 255, 255, .6); }
 .cal-more { font-size: 2vmin; line-height: 1.5; }
@@ -254,5 +254,9 @@
 .cal-hours span { position: absolute; right: 0.6vmin; transform: translateY(-50%); font-size: 2vmin; line-height: 1; color: var(--label-3); }
 .cal-col { border-radius: 0.6vmin; background-image: linear-gradient(rgba(255, 255, 255, .08) 1px, transparent 1px); }
 .cal-col.cal-today { background-color: rgba(255, 255, 255, .06); }
-.cal-blk { position: absolute; box-sizing: border-box; min-height: 2.4vmin; border-left: 0.5vmin solid; border-radius: 0.6vmin; padding: 0.2vmin 0.5vmin; font-size: 2vmin; font-weight: 500; line-height: 1.15; overflow: hidden; overflow-wrap: anywhere; }
+.cal-blk { position: absolute; box-sizing: border-box; min-height: 2.4vmin; border-left: 0.5vmin solid; border-radius: 0.6vmin; padding: 0.2vmin 0.5vmin; font-size: 2vmin; font-weight: 500; line-height: 1.15; overflow: hidden; }
+.cal-blk .cal-t { line-height: 1.15; }
+.cal-bt { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .cal-now { position: absolute; left: 0; right: 0; border-top: 0.3vmin solid var(--red); z-index: 1; }
+/* A title on one line with an ellipsis (small chips, short grid blocks); words never break in the middle */
+.cal-n.cal-one, .cal-bt.cal-one { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

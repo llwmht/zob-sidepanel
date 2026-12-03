@@ -133,7 +133,7 @@ test('gridMidnight: a tail from midnight is clipped at the top, it does not pull
   const html = STYLES.grid(late, B84, VIEW).html;
   assert.equal(labelsOf(html)[0], '08');
   const cols = html.split('<div class="cal-col').slice(1);
-  assert.match(cols[5], /top:0%[^"]*">Late party/, 'Saturday: the tail at the top edge');
+  assert.match(cols[5], /top:0%[^"]*">(<span[^>]*>)?Late party/, 'Saturday: the tail at the top edge');
   assert.match(cols[4], /Late party/, 'Friday: the start');
   const trip = merge([{ events: [ev('Team sync', at(30, 9), at(30, 10)), ev('Long trip', at(1, 18), at(3, 6))] }], CALS, NOW);
   assert.deepEqual(labelsOf(STYLES.grid(trip, B84, VIEW).html).slice(-1), ['20'], 'a whole day inside the trip does not stretch to 24');
@@ -149,4 +149,30 @@ test('legend: names with their colour in Today and Agenda from 8x4 with 2+ calen
     assert.ok(!STYLES[s](BUSY, B84, { now: NOW, cals: cals.slice(0, 1) }).html.includes('cal-legend'), s + ' one calendar');
   }
   for (const s of ['columns', 'grid']) assert.ok(!STYLES[s](BUSY, B84, { now: NOW, cals }).html.includes('cal-legend'), s);
+});
+
+test('agendaOverMidnight: a timed event past midnight is listed on both days', () => {
+  const html = STYLES.agenda(merge([{ events: [ev('Late party', at(4, 23), at(5, 1))] }], CALS, NOW), B84, VIEW).html;
+  assert.ok(html.includes('Friday 4') && html.includes('Saturday 5'));
+  assert.equal(html.split('Late party').length - 1, 2);
+  assert.ok(html.includes('23:00–01:00') && html.includes('until 01:00'));
+});
+
+test('gridShortBlocks: a block too short for two lines shows its title on one line, without its time', () => {
+  const html = STYLES.grid(BUSY, boxFor(8, 6), VIEW).html;
+  for (const t of ['Client Durand', 'Sprint review']) {
+    const blk = html.split('<div class="cal-blk').find((x) => x.includes(t));
+    assert.match(blk, /class="cal-bt cal-one"/, t);
+    assert.doesNotMatch(blk, /cal-t/, t);
+  }
+});
+
+test('columnsSmall: at 4x2 every day with events shows a chip first, titles on one line', () => {
+  const cellsOf = (html) => html.split('<div class="cal-cell').slice(1);
+  for (const m of [BUSY, STATES.notes]) {
+    const html = STYLES.columns(m, boxFor(4, 2), VIEW).html;
+    for (const c of cellsOf(html)) if (/more|\+\d/.test(c)) assert.match(c, /<div class="cal-ev/, c);
+    assert.match(cellsOf(html)[0], /Breakfast|Client Durand/);
+    assert.doesNotMatch(html, /class="cal-n"/);
+  }
 });
