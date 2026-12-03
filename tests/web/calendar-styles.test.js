@@ -33,7 +33,7 @@ const STATES = {
   loading: { ...EMPTY, loading: true },
   error: { ...EMPTY, notes: ['Work: Offline'], error: 'Offline' },
 };
-const SIZES = [[4, 2], [6, 3], [8, 4], [12, 4], [6, 6], [12, 8]];
+const SIZES = [[4, 2], [6, 3], [8, 4], [12, 4], [6, 6], [12, 8], [3, 3], [3, 8]];
 const B84 = boxFor(8, 4);
 
 test('STYLE_NAMES lists the 4 styles in the owner\'s order', () => {
@@ -218,4 +218,26 @@ test('gridShortThenNext: a 15 min block drawn at its minimum height does not cov
   const html = STYLES.grid(hours, boxFor(12, 8), VIEW).html;
   assert.equal(blkOf(html, 'Standup').width, 100);
   assert.equal(blkOf(html, 'Workshop').width, 100);
+});
+
+test('narrowNoClippedWord: a word wider than the chip or block puts the title on one line with an ellipsis', () => {
+  const m = merge([{ events: [ev('Supercalifragilistic', at(3, 14), at(3, 16)), ev('Quarterly budget review with the Durand team', at(4, 14), at(4, 16))] }], CALS, NOW);
+  // The class string after `cls` of the span whose text has `t`.
+  const title = (html, cls, t = 'Supercalifragilistic') => html.split(`<span class="${cls}`).find((x) => x.split('</span>')[0].includes(t));
+  for (const [w, h] of [[3, 3], [3, 8]]) assert.match(title(STYLES.columns(m, boxFor(w, h), VIEW).html, 'cal-n'), /^ cal-one"/, `columns ${w}x${h}`);
+  assert.match(title(STYLES.grid(m, boxFor(3, 8), VIEW).html, 'cal-bt'), /^ cal-one"/, 'grid 3x8');
+  // Every word fits: the title keeps its lines.
+  assert.match(title(STYLES.columns(m, boxFor(12, 8), VIEW).html, 'cal-n', 'Quarterly'), /^">/, 'columns 12x8');
+  assert.match(title(STYLES.grid(m, boxFor(12, 8), VIEW).html, 'cal-bt', 'Quarterly'), /^" style="-webkit-line-clamp/, 'grid 12x8');
+});
+
+test('narrowMore: "+N" alone where "+N more" would wrap', () => {
+  const evs = Array.from({ length: 6 }, (_, i) => ev('Item ' + i, at(3, 10 + i), at(3, 10 + i, 30)));
+  const m = merge([{ events: evs }], CALS, NOW);
+  const cell = STYLES.columns(m, boxFor(3, 3), VIEW).html.split('<div class="cal-cell').slice(1)[0];
+  const more = cell.match(/<div class="cal-more w-muted">([^<]*)<\/div>/);
+  assert.ok(more, cell);
+  assert.match(more[1], /^\+\d+$/);
+  const lots = merge([{ events: Array.from({ length: 30 }, (_, i) => ev('Item ' + i, at(3, 8, i), at(3, 8, i + 1))) }], CALS, NOW);
+  assert.match(STYLES.columns(lots, boxFor(12, 8), VIEW).html, /<div class="cal-more w-muted">\+\d+ more<\/div>/, 'wide: "+N more"');
 });
