@@ -205,6 +205,7 @@ const ANSWERS = {
   'calendar.events': calendarEvents,
   'news.items': newsItems,
   'news.article': newsArticle,
+  openUrl: () => true,
   'markets.quotes': (p) => ((p && p.symbols) || []).map((s) => quote(s, p && p.range)),
   'spotify.state': () => ({
     connected: true, playing: true, shuffle: true, repeat: 'context',
