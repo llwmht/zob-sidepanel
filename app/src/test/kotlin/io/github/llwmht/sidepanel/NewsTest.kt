@@ -21,7 +21,7 @@ class NewsTest {
     private val calls = ArrayList<String>()
     private var next: (String) -> String = { rss() }
     private val logs = ArrayList<String>()
-    private fun newsWith(budget: Int = 20 * 1024 * 1024) = News({ u -> calls.add(u); next(u) }, { clock }, Executor { queue.add(it) }, { logs.add(it) }, budget)
+    private fun newsWith(budget: Int = 10_000_000) = News({ u -> calls.add(u); next(u) }, { clock }, Executor { queue.add(it) }, { logs.add(it) }, budget)
     private val news = newsWith()
 
     private fun run() { while (queue.isNotEmpty()) queue.removeFirst().run() }
