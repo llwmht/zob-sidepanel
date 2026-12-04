@@ -70,3 +70,12 @@ test('upcoming is null when rotation is disabled or there is one page', () => {
   assert.equal(setup([10, 10], { enabled: false }).r.upcoming(1e9), null);
   assert.equal(setup([10]).r.upcoming(1e9), null);
 });
+
+test('hold stops tick and upcoming; release runs the page its full duration again', () => {
+  const { r, at } = setup([10, 20]);
+  r.hold(true);
+  at(100); assert.equal(r.tick(), false); assert.equal(r.upcoming(5000), null); assert.equal(r.current(), 0);
+  at(105); r.hold(false);
+  at(114); assert.equal(r.tick(), false);
+  at(115); assert.equal(r.tick(), true); assert.equal(r.current(), 1);
+});
