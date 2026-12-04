@@ -171,9 +171,40 @@ function calendarEvents(p) {
   return rows;
 }
 
+// Article art: generated gradients as SVG data URIs (no network, nothing licensed).
+const NEWS_HUES = [[210, 260], [20, 340], [150, 190]];
+const newsImage = (n, src) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${NEWS_HUES[src][0] + n * 9},70%,45%)"/><stop offset="1" stop-color="hsl(${NEWS_HUES[src][1] + n * 9},65%,30%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/></svg>`);
+const NEWS_SOURCES = ['Harbor Daily', 'Open Circuit', 'The Field Notes'];
+const NEWS_TITLES = ['City council approves new tram line', 'Local bakery wins national award', 'Chip makers announce open standard', 'Storm warning for the northern coast', 'Ten trails worth the weekend', 'Library extends its opening hours', 'Researchers map a quiet volcano', 'New firmware brings tablets longer battery life', 'Farmers market returns to the old square', 'Why small teams ship faster', 'Rail strike ends after three days', 'A beginner guide to sourdough'];
+
+// 12 invented items over 3 sources, dealt round-robin to one row per feed (3 rows when no feeds are given).
+function newsItems(p) {
+  const feeds = (p && p.feeds && p.feeds.length) ? p.feeds : ['sample-0', 'sample-1', 'sample-2'];
+  const rows = feeds.map((f, i) => ({ title: NEWS_SOURCES[i % 3], items: [], fetchedAt: Date.now() }));
+  NEWS_TITLES.forEach((title, n) => {
+    const row = rows[n % rows.length];
+    row.items.push({
+      id: 'a' + n, title, link: `https://news.example/${n}`, published: Date.now() - (n * 47 + 12) * MIN,
+      summary: `${title}. A short invented summary for the preview.`, image: newsImage(n, n % 3), hasContent: n % 3 !== 2,
+    });
+  });
+  return rows;
+}
+
+function newsArticle(p) {
+  const n = Math.max(0, parseInt(String(p && p.id || '').replace(/\D/g, ''), 10) || 0) % NEWS_TITLES.length;
+  return {
+    title: NEWS_TITLES[n], link: `https://news.example/${n}`, published: Date.now() - (n * 47 + 12) * MIN, source: NEWS_SOURCES[n % 3],
+    html: '<p>This is an invented article for the editor preview. It has a few paragraphs to show how long text wraps.</p><p>Second paragraph with <strong>bold</strong> and <a href="https://news.example/">a link</a>.</p><blockquote>A short quote, set apart.</blockquote><p>Last paragraph.</p>',
+    image: newsImage(n, n % 3),
+  };
+}
+
 const ANSWERS = {
   battery,
   'calendar.events': calendarEvents,
+  'news.items': newsItems,
+  'news.article': newsArticle,
   'markets.quotes': (p) => ((p && p.symbols) || []).map((s) => quote(s, p && p.range)),
   'spotify.state': () => ({
     connected: true, playing: true, shuffle: true, repeat: 'context',

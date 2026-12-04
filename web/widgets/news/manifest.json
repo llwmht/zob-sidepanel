@@ -1,0 +1,14 @@
+{
+  "name": "News",
+  "description": "Latest articles from your RSS feeds, readable on the tablet",
+  "defaultSize": { "w": 8, "h": 4 },
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "list", "preview": true,
+      "options": [["list", "List"], ["cards", "Cards"], ["hero", "Hero"], ["ticker", "Ticker"], ["mosaic", "Mosaic"], ["headlines", "Headlines"], ["photo", "Photo"], ["bysource", "By source"]]
+    },
+    "title": { "type": "string", "default": "", "label": "Title" },
+    "feeds": { "type": "feeds", "default": [], "label": "Feeds" },
+    "maxAgeDays": { "type": "number", "default": 7, "label": "Hide articles older than (days)" }
+  }
+}
