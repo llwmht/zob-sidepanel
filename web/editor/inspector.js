@@ -9,6 +9,7 @@ import { pickerKey, stylePicker, destroyPicker } from './style-picker.js';
 import { placeSearch, placeSettings } from './place-search.js';
 import { symbolSearch } from './symbol-search.js';
 import { citySearch } from './city-search.js';
+import { feedList } from './feed-list.js';
 import { whenPicker } from './when-picker.js';
 
 function el(tag, cls, text) {
@@ -125,14 +126,14 @@ function widgetPanel(ed, root) {
       s.node.removeAttribute('id');
       return r;
     }
-    if (spec.type === 'symbols' || spec.type === 'cities') {
+    if (spec.type === 'symbols' || spec.type === 'cities' || spec.type === 'feeds') {
       // Chips over the full width; each add or remove is one undo step, and the search field keeps focus.
       const onChange = (v) => {
         ed.change(() => { target().settings[key] = v; });
         const again = document.getElementById(r.id)?.querySelector('.symbols input');
         if (again && !again.disabled) again.focus();
       };
-      const s = spec.type === 'symbols' ? symbolSearch(cur, onChange, ed.api) : citySearch(cur, onChange);
+      const s = spec.type === 'symbols' ? symbolSearch(cur, onChange, ed.api) : spec.type === 'feeds' ? feedList(cur, onChange) : citySearch(cur, onChange);
       const r = row(spec.label, s.node);
       r.classList.add('stack');
       r.id = 'set-' + key; // stable across redraws, to put focus back in this control
