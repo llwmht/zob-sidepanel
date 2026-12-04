@@ -92,6 +92,7 @@ test('listStyle: the new dot only on items newer than lastSeen, none before a fi
   }
   assert.ok(rows.some((r) => r.includes('nw-new')) && rows.some((r) => !r.includes('nw-new')));
   assert.doesNotMatch(STYLES.list(BUSY, boxFor(8, 8), { now: NOW, lastSeen: undefined, turn: 0 }).html, /nw-new/);
+  assert.equal(ids(STYLES.list(BUSY, B84, { now: NOW, turn: 0 }).html).length, 4, 'four rows at 8x4, as the mockup');
 });
 
 test('tickerStyle: one line of every article, the tape twice for the loop, no ages', () => {
