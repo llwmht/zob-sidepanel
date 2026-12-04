@@ -47,3 +47,21 @@ test('suggested.opml: 25 feeds in 5 folders', () => {
   assert.equal(e[4].url, 'https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US');
   assert.ok(e.every((x) => /^https:\/\//.test(x.url) && x.title));
 });
+
+const fast = (fn) => { const t = Date.now(); const r = fn(); assert.ok(Date.now() - t < 200, 'slow'); return r; };
+
+test('attributes parse in linear time: an 80k bare token, 10 000 attributes', () => {
+  assert.deepEqual(fast(() => parseOpml(wrap('<outline ' + 'a'.repeat(80000) + '>'))), []);
+  const many = Array.from({ length: 10000 }, (_, i) => `a${i}="x"`).join(' ');
+  assert.equal(fast(() => parseOpml(wrap(`<outline ${many} xmlUrl="https://z.example/"/>`))).length, 1);
+});
+
+test('comments and CDATA are skipped', () => {
+  const e = parseOpml(wrap('<!-- <outline xmlUrl="https://no.example/"/> --><![CDATA[<outline xmlUrl="https://no2.example/"/>]]><outline xmlUrl="https://yes.example/"/>'));
+  assert.deepEqual(e.map((x) => x.url), ['https://yes.example/']);
+});
+
+test('a close tag with long padding still closes its folder', () => {
+  const e = parseOpml(wrap('<outline text="F"><outline xmlUrl="https://a.example/"/></outline' + ' '.repeat(100) + '><outline xmlUrl="https://b.example/"/>'));
+  assert.deepEqual(e.map((x) => x.folder), ['F', null]);
+});
