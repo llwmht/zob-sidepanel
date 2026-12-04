@@ -50,12 +50,12 @@ function lines(m, c) {
 }
 
 // Every style: the first load, an error or nothing recent in the middle; inner(c) draws the rest in c = {W, H}
-// (vmin) and the grid cells gw/gh. o.head: the title line on top; o.ticker: no one-line fallback; o.footTop: the
-// notes above (Photo bleeds to the bottom edge).
+// (vmin) and the grid cells gw/gh. o.head: the title line on top, from that body height (vmin); o.ticker: no
+// one-line fallback; o.footTop: the notes above (Photo bleeds to the bottom edge).
 function frame(m, box, view, inner, o = {}) {
   if (!m.items.length) return { html: `<div class="nw-msg w-muted">${esc(m.loading ? 'Loading news…' : m.error || 'No recent articles')}</div>${foot(m)}` };
   const W = box.w / box.u, H0 = box.h / box.u, f = H0 >= 12 ? foot(m) : '';
-  const hd = o.head && H0 >= 16 ? head(m, view) : '';
+  const hd = o.head && H0 >= o.head ? head(m, view) : '';
   const c = { ...cells(box), W, H: Math.max(0, H0 - (f ? FOOT_H : 0) - (hd ? HEAD_H : 0)) };
   const body = !o.ticker && c.H < ONE_LINE_H ? lines(m, c) : inner(c);
   return { html: o.footTop ? `${f}<div class="nw-main">${body}</div>` : `${hd}<div class="nw-main">${body}</div>${f}` };
@@ -67,18 +67,19 @@ function list(m, box, view) {
     const nl = c.H >= 20 ? 2 : 1, th = nl * FS * 1.2 + META_H, thumb = c.W >= 40 && c.H >= 11;
     const k = clamp(Math.floor(c.H / (th + ROW_PAD)), 1, m.items.length), tw = c.W - (thumb ? th * 1.45 + 1.6 : 0);
     return m.items.slice(0, k).map((it, i) => `<div class="nw-row" data-i="${i}">${thumb ? pic(it, ' nw-thumb', `;width:${pc(th * 1.45)}vmin;height:${pc(th)}vmin`) : ''}<div class="nw-txt">${title(it.title, FS, tw, nl, isNew(it, view.lastSeen))}${meta(it, view.now)}</div></div>`).join('');
-  }, { head: true });
+  }, { head: 16 });
 }
 
 // Cards: a grid of pictures with the title and the source under each.
 function cards(m, box, view) {
   return frame(m, box, view, (c) => {
     const txt = 2 * FS * 1.2 + META_H + 0.6;
-    const rows = Math.max(1, Math.floor((c.H + GAP) / (txt + 12 + GAP))), cols = Math.max(1, Math.floor((c.W + GAP) / (24 + GAP)));
+    // One column: the cards stack, a wide picture can be short.
+    const cols = Math.max(1, Math.floor((c.W + GAP) / (24 + GAP))), rows = Math.max(1, Math.floor((c.H + GAP) / (txt + (cols > 1 ? 12 : 8) + GAP)));
     const k = Math.min(m.items.length, rows * cols), cw = (c.W - (cols - 1) * GAP) / cols;
     const html = m.items.slice(0, k).map((it, i) => `<div class="nw-card" data-i="${i}">${pic(it, ' nw-fill')}${title(it.title, FS, cw)}${meta(it, view.now)}</div>`).join('');
     return `<div class="nw-cards" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${Math.ceil(k / cols)},minmax(0,1fr))">${html}</div>`;
-  }, { head: true });
+  }, { head: 24 });
 }
 
 // The article at view.turn large, its title over its picture.
@@ -145,7 +146,7 @@ function headlines(m, box, view) {
       out += `<div class="nw-hl" data-i="${i}" style="color:${SHADES[Math.min(i, 3)]}">${title(s, fs, c.W)}</div>`;
     }
     return out;
-  }, { head: true });
+  }, { head: 16 });
 }
 
 // Photo: the article at view.turn fills the cell, its title over it (the widget turns it every 10 s, a swipe too).

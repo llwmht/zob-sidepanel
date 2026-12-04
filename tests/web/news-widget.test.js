@@ -31,7 +31,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
 
 const FEEDS = ['https://a.test/rss', 'https://b.test/feed'];
-const ok = (feeds) => feeds.map((f, i) => ({ title: 'Source ' + i, fetchedAt: NOW, items: [{ id: 'x' + i, title: 'Headline ' + i, link: 'https://n.test/' + i, published: NOW - (i + 1) * 10 * MIN }] }));
+const ok = (feeds) => feeds.map((f, i) => ({ title: 'Source ' + i, fetchedAt: NOW, items: [{ id: 'x' + i, title: 'Headline ' + i, link: 'https://n.test/' + i, published: NOW - (i + 1) * 10 * MIN, image: 'https://img.test/' + i + '.jpg' }] }));
 
 function setup(settings, { answer = ok, active = true, overlay = true } = {}) {
   mock.timers.enable({ apis: ['setInterval', 'Date'], now: NOW });
@@ -169,4 +169,48 @@ test('hero turns every 10 s while on screen', async () => {
   mock.timers.tick(10000);
   assert.equal(big(), '1');
   unmount();
+});
+
+test('an image that fails is drawn as none from then on, the reader still gets it', async () => {
+  const { root, opened, unmount } = setup({ style: 'list', feeds: FEEDS });
+  await flush();
+  const html = () => root.children[0].innerHTML;
+  assert.ok(html().includes('src="https://img.test/0.jpg"'));
+  root.on.error({ target: { tagName: 'IMG', getAttribute: (a) => (a === 'src' ? 'https://img.test/0.jpg' : null), remove() {} } });
+  mock.timers.tick(60000); // the minute's re-render
+  assert.ok(!html().includes('img.test/0.jpg'));
+  assert.ok(html().includes('src="https://img.test/1.jpg"'));
+  tap(root, 0);
+  assert.equal(opened[0][1][0].image, 'https://img.test/0.jpg');
+  unmount();
+});
+
+test('shown: Hero waits a full turn after a show, and lastSeen counts from the first render with articles', async () => {
+  const { root, shows, unmount } = setup({ style: 'hero', feeds: FEEDS }, { answer: (feeds, n) => (n === 1 ? feeds.map(() => ({ loading: true })) : ok(feeds)) });
+  await flush();
+  mock.timers.tick(5000); // the second answer arrives at 3 s
+  await flush();
+  shows[0]();
+  const big = () => root.children[0].innerHTML.match(/class="nw-big[^"]*" data-i="(\d+)"/)[1];
+  const at = big();
+  mock.timers.tick(9000);
+  assert.equal(big(), at);
+  mock.timers.tick(1000);
+  assert.notEqual(big(), at);
+  unmount();
+  mock.timers.reset();
+  store.clear();
+
+  const late = setup({ style: 'list', feeds: FEEDS }, { answer: (feeds, n) => (n === 1 ? feeds.map(() => ({ loading: true })) : ok(feeds)) });
+  await flush();
+  late.shows[0]();
+  mock.timers.tick(2000); // still loading: nothing seen yet
+  assert.equal(store.size, 0);
+  mock.timers.tick(1000); // the articles arrive at 3 s
+  await flush();
+  mock.timers.tick(1000);
+  assert.equal(store.size, 0);
+  mock.timers.tick(1000);
+  assert.equal(store.size, 1);
+  late.unmount();
 });
