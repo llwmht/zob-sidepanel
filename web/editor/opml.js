@@ -8,10 +8,26 @@ const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m
   return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
 });
 
+// One forward pass: names are runs up to space, `=` or `/`; only quoted values count.
 function attrsOf(s) {
   const out = {};
-  const re = /([^\s=\/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  for (let m; (m = re.exec(s));) out[m[1].toLowerCase()] = decode(m[2] ?? m[3]).trim();
+  const n = s.length;
+  for (let i = 0; i < n;) {
+    if (/[\s\/]/.test(s[i])) { i++; continue; }
+    const from = i;
+    while (i < n && !/[\s=\/]/.test(s[i])) i++;
+    const name = s.slice(from, i).toLowerCase();
+    while (i < n && /\s/.test(s[i])) i++;
+    if (s[i] !== '=') continue;
+    i++;
+    while (i < n && /\s/.test(s[i])) i++;
+    const q = s[i];
+    if (q !== '"' && q !== "'") continue;
+    const e = s.indexOf(q, i + 1);
+    if (e < 0) break;
+    out[name] = decode(s.slice(i + 1, e)).trim();
+    i = e + 1;
+  }
   return out;
 }
 
@@ -26,8 +42,15 @@ export function parseOpml(text) {
   const stack = []; // the folder name in force inside each open outline
   const folder = () => (stack.length ? stack[stack.length - 1] : null);
   for (let i = 0; (i = s.indexOf('<', i)) >= 0;) {
-    const close = /^<\/outline\s*>/i.exec(s.slice(i, i + 20));
-    if (close) { stack.pop(); i += close[0].length; continue; }
+    const skip = s.startsWith('<!--', i) ? '-->' : s.startsWith('<![CDATA[', i) ? ']]>' : '';
+    if (skip) { const e = s.indexOf(skip, i + 4); if (e < 0) break; i = e + 3; continue; }
+    if (/^<\/outline[\s>]/i.test(s.slice(i, i + 10))) {
+      const e = s.indexOf('>', i);
+      if (e < 0) break;
+      stack.pop();
+      i = e + 1;
+      continue;
+    }
     if (!/^<outline[\s\/>]/i.test(s.slice(i, i + 10))) { i++; continue; }
     // The tag ends at the first `>` outside quotes; none means the rest of the file is cut off.
     let q = '', j = i + 8;
