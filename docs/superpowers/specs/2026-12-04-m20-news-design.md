@@ -68,8 +68,9 @@ Bridge method on its own pool, shaped like `calendar.events`:
 - Result: one row per feed, in order: `{title, items: [...], fetchedAt}`, `{loading: true}` or
   `{error, items?, fetchedAt?}`. Item: `{id, title, link, published (epoch ms), summary, image?, hasContent}`; at most
   30 items per feed, newest first.
-- `news.article {feed, id}` → `{title, link, published, source, html, image?}`: the item's content (or summary),
-  **sanitized by the shell** (see Security). Kept apart so the list stays small.
+- `news.article {feed, id, link}` → `{title, link, published, source, html, image?}`: the item (matched by id, else by
+  link: some feeds change their ids on every refresh), its content (or summary) **sanitized by the shell** (see
+  Security). Kept apart so the list stays small.
 - `openUrl {url}` (https only) → opens the tablet's browser (`ACTION_VIEW`). The panel stays the launcher; Home brings
   it back.
 - Parsing: RSS 2.0, Atom, RSS 1.0/RDF; dates RFC 822 and ISO 8601; image from `media:content`/`media:thumbnail`,
@@ -132,7 +133,7 @@ Morningstar, Moneyvox, Yahoo Finance's general feed.
 
 - **Reader overlay:** the panel gives widgets `ctx.overlay(el)` → `close()`. It shows `el` in a layer above the pages,
   the glass and the page dots; while open, rotation is paused, the edge swipes are off, and touches stay in the
-  reader. The night dim or the screen turning off closes it.
+  reader. The night dim, the screen turning off, or 5 minutes without a touch close it.
 - **OPML import runs in the editor** (a file picker in the PC's browser; the file is parsed there with `DOMParser`), so
   the import needs no bridge method. The editor's sample bridge answers `news.items` and `news.article` for the
   miniatures, as it does for the calendar.
@@ -141,12 +142,13 @@ Morningstar, Moneyvox, Yahoo Finance's general feed.
 - **Threads:** `news.*` gets its own pool (a route in `App.executorFor`), so slow sites never hold up Spotify, markets
   or the calendar. `openUrl` runs on the main thread with the other activity handlers.
 - **Cache:** in memory only, one entry per feed URL shared by every widget; at most 30 items per feed, an article body
-  kept up to 200 KB, all bodies together up to 20 MB (the oldest dropped first). `news.article` for an item no longer
+  kept up to 200 KB, all bodies together up to 10 million characters (the oldest dropped first). `news.article` for an item no longer
   cached → "Article no longer available", and the reader offers **Read on the site**.
 - **New dot:** per widget (its layout id); the widget stores the time it was last on screen for 2 s or more; an article
   published after that time is new.
-- **http:** feeds and article links may be http or https (some feeds are http only); the sanitized body and the
-  sandboxed iframe make the content safe either way. `openUrl` accepts http and https links only.
+- **http:** feeds are fetched over https only: the app allows no cleartext, so an `http://` feed link is upgraded to
+  https (in the editor and in the shell) and a redirect to http is refused with "http-only feed (not supported)".
+  Article links may be http or https; `openUrl` accepts both (it opens the browser, not the app's network).
 
 ## Left to the builder
 

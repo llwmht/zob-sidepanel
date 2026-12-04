@@ -72,9 +72,10 @@ see them too (it edits them). A new event can take hours to appear: the provider
 `news` shows the latest articles from your RSS feeds in eight styles: List, Cards, Hero, Ticker, Mosaic, Headlines,
 Photo and By source. Add feeds by pasting a link, or with **Import OPML**: Feedly exports one at
 feedly.com/i/opml (from the web app). `docs/feeds/suggested.opml` holds 25 suggested feeds in 5 folders; import it
-the same way. Tap an article to read it: the full article when the feed carries it, otherwise the summary and
-**Read on the site**, which opens the browser. Two honest notes: some sites refuse automated readers (403) and show
-as failing; paywalled sites show only the start of their articles.
+the same way. Feeds are fetched over https (an `http://` link is upgraded). Tap an article to read it: the full
+article when the feed carries it, otherwise the summary and **Read on the site**, which opens the browser. Three
+honest notes: some sites refuse automated readers (403) and show as failing; a feed served only over http shows as
+failing too; paywalled sites show only the start of their articles.
 
 ## The look
 
