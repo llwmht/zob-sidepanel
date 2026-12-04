@@ -350,3 +350,17 @@ Needs the owner's calendar links: Google (Settings → the calendar → "Secret 
 9. [ ] First show with no cache (new widget or cleared data): "Loading calendars…" shows until the first week arrives.
 10. [ ] Record the Outlook feed size (it must stay under 8 MB): ______. Above 8 MB the calendar shows `<name>: Too large`.
 11. [ ] An unnamed calendar shows its host or "Calendar N" in the legend and notes, never its link.
+
+## M20 — News
+
+Needs the owner's Feedly OPML (feedly.com/i/opml, from the web app). Tablet with the debug build, editor open on the PC and paired.
+
+1. [ ] In the editor, News widget, Feeds: Import OPML with the Feedly file: the feeds and folders appear, and after Save the articles show within a minute.
+2. [ ] One News widget per theme (a feed folder each): each shows only its own feeds.
+3. [ ] Each of the 8 styles (List, Cards, Hero, Ticker, Mosaic, Headlines, Photo, By source) at its default size: readable from two metres.
+4. [ ] Open an article from a feed that carries the full text: the whole article shows in the reader.
+5. [ ] Open an article from a summary-only feed: the summary and "Read on the site" show.
+6. [ ] "Read on the site" opens the browser; coming back (Home) returns to the panel.
+7. [ ] A feed that refuses automated readers shows its name with `Refuses automated readers (403)`, and the other feeds still show.
+8. [ ] The reader closes by itself at night (screen off / night mode).
+9. [ ] `adb logcat -s sidepanel` shows no errors and no article text.
