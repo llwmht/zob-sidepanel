@@ -27,6 +27,7 @@ private const val MAX_SUMMARY = 300
 private const val MAX_DEPTH = 100 // bounds the recursive walks; real feeds nest a dozen levels at most
 private const val MAX_IMG_SCAN = 50_000 // chars searched for a first <img>
 private const val MAX_PLAIN = 20_000 // chars of an element read for a title or summary
+private const val MAX_TEXT = 8_000_000 // characters of text one parse collects (the tree holds each twice)
 
 /** A parsed element: local name (namespaces are matched leniently by local name), attributes by local name. */
 private class Node(val name: String, val attrs: Map<String, String>, val uri: String = "") {
@@ -46,6 +47,8 @@ private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").rep
 
 private class TreeHandler : DefaultHandler() {
     var root: Node? = null
+    var tooLarge = false
+    private var total = 0L
     private val stack = ArrayList<Node>()
     override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(StringReader(""))
     override fun startElement(uri: String?, localName: String?, qName: String?, atts: Attributes) {
@@ -60,6 +63,8 @@ private class TreeHandler : DefaultHandler() {
     override fun endElement(uri: String?, localName: String?, qName: String?) { stack.removeAt(stack.size - 1) }
     override fun characters(ch: CharArray, start: Int, length: Int) {
         val n = stack.lastOrNull() ?: return
+        total += length
+        if (total > MAX_TEXT) { tooLarge = true; throw SAXException("Too large") }
         n.text.append(ch, start, length)
         val last = n.children.lastOrNull()?.takeIf { it.name == "#text" } ?: Node("#text", emptyMap()).also { n.children.add(it) }
         last.text.append(ch, start, length)
@@ -74,7 +79,7 @@ private val IMG = Regex("<img\\b[^>]{0,1000}?\\ssrc\\s*=\\s*[\"']([^\"']+)[\"']"
 private fun decodeEntities(s: String) = ENTITY.replace(s) { m ->
     val e = m.groupValues[1]
     when {
-        e[0] != '#' -> ENTITIES[e] ?: m.value
+        e[0] != '#' -> ENTITIES[e] ?: LATIN[e]?.let { String(Character.toChars(it)) } ?: m.value
         else -> (if (e[1] == 'x' || e[1] == 'X') e.substring(2).toIntOrNull(16) else e.substring(1).toIntOrNull())
             ?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: m.value
     }
@@ -115,13 +120,13 @@ private val LATIN = mapOf("nbsp" to 160, "copy" to 169, "reg" to 174, "eacute" t
     "agrave" to 224, "acirc" to 226, "ccedil" to 231, "ocirc" to 244, "ucirc" to 251, "ugrave" to 249, "icirc" to 238,
     "iuml" to 239, "euml" to 235, "rsquo" to 8217, "lsquo" to 8216, "rdquo" to 8221, "ldquo" to 8220, "hellip" to 8230,
     "mdash" to 8212, "ndash" to 8211, "laquo" to 171, "raquo" to 187, "euro" to 8364, "deg" to 176, "middot" to 183,
-    "trade" to 8482, "bull" to 8226)
+    "trade" to 8482, "bull" to 8226, "Eacute" to 201, "Egrave" to 200, "Ecirc" to 202, "Agrave" to 192, "Acirc" to 194,
+    "Ccedil" to 199, "Ocirc" to 212, "Ucirc" to 219, "Icirc" to 206, "oelig" to 339, "OElig" to 338, "aelig" to 230,
+    "AElig" to 198, "uuml" to 252, "ouml" to 246, "auml" to 228, "szlig" to 223)
 private val XML_ENTITIES = setOf("amp", "lt", "gt", "quot", "apos")
-private val DECLARED = Regex("<!ENTITY\\s+([^\\s>]+)")
 
-/** Real feeds use HTML entities XML does not know; they must not fail the parse. CDATA and declared entities stay as they are. One forward pass. */
+/** Real feeds use HTML entities XML does not know; they must not fail the parse. CDATA stays as it is. One forward pass. */
 private fun fixEntities(text: String): String {
-    val declared = if (text.contains("<!ENTITY")) DECLARED.findAll(text).map { it.groupValues[1] }.toSet() else emptySet()
     val out = StringBuilder(text.length + 16)
     var i = 0
     while (i < text.length) {
@@ -136,7 +141,7 @@ private fun fixEntities(text: String): String {
             if (j >= text.length || text[j] != ';' || j - i > 32) { out.append(c); i++; continue }
             val name = text.substring(i + 1, j)
             when {
-                name in XML_ENTITIES || name in declared -> out.append(text, i, j + 1)
+                name in XML_ENTITIES -> out.append(text, i, j + 1)
                 else -> out.append(LATIN[name]?.let { "&#$it;" } ?: "&amp;$name;")
             }
             i = j + 1
@@ -146,6 +151,8 @@ private fun fixEntities(text: String): String {
 }
 
 private fun secureParse(text: String): Node {
+    // Real feeds declare no entities; declared ones can expand without bound (billion laughs).
+    if (text.contains("<!ENTITY")) throw FeedException("Not a feed")
     val f = SAXParserFactory.newInstance()
     f.isNamespaceAware = true
     // Each feature is best effort: Android's parser knows fewer of them than Xerces, and ignores external DTDs anyway.
@@ -160,8 +167,8 @@ private fun secureParse(text: String): Node {
         val r = f.newSAXParser().xmlReader
         r.contentHandler = h
         r.entityResolver = h
-        r.parse(InputSource(StringReader(fixEntities(text).trimStart('﻿', ' ', '\r', '\n', '\t'))))
-    } catch (e: Exception) { throw FeedException("Not a feed") }
+        r.parse(InputSource(StringReader(fixEntities(text).trimStart('\uFEFF', ' ', '\r', '\n', '\t'))))
+    } catch (e: Exception) { throw FeedException(if (h.tooLarge) "Too large" else "Not a feed") }
     return h.root ?: throw FeedException("Not a feed")
 }
 
@@ -215,18 +222,19 @@ private fun item(n: Node, baseUrl: String): FeedItem? {
 
 private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 private val ZONES = mapOf("gmt" to 0, "ut" to 0, "utc" to 0, "z" to 0, "est" to -5, "edt" to -4, "cst" to -6, "cdt" to -5,
-    "mst" to -7, "mdt" to -6, "pst" to -8, "pdt" to -7)
+    "mst" to -7, "mdt" to -6, "pst" to -8, "pdt" to -7, "wet" to 0, "west" to 1, "cet" to 1, "cest" to 2, "met" to 1,
+    "mest" to 2, "bst" to 1, "eet" to 2, "eest" to 3)
 private val RFC822 = Regex("^(?:[A-Za-z]{3,9},?\\s*)?(\\d{1,2})\\s+([A-Za-z]{3})[A-Za-z]*\\s+(\\d{2,4})\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*([A-Za-z]+|[+-]\\d{4})?$")
 private val ISO = Regex("^(\\d{4})-(\\d{2})-(\\d{2})(?:[Tt ](\\d{2}):(\\d{2})(?::(\\d{2}))?(?:[.,]\\d+)?\\s*([Zz]|[+-]\\d{2}(?::?\\d{2})?)?)?$")
 
-private fun offsetMs(z: String?): Long? = when {
+private fun offsetMs(z: String?): Long = when {
     z.isNullOrEmpty() -> 0L
     z[0] == '+' || z[0] == '-' -> {
         val d = z.substring(1).replace(":", "")
         val h = d.take(2).toInt(); val m = if (d.length > 2) d.substring(2).toInt() else 0
         (if (z[0] == '-') -1 else 1) * (h * 60L + m) * 60_000
     }
-    else -> ZONES[z.lowercase(Locale.US)]?.let { it * 3_600_000L }
+    else -> (ZONES[z.lowercase(Locale.US)] ?: 0) * 3_600_000L // an unknown zone name reads as UTC
 }
 
 private fun utcMs(y: Int, mo: Int, d: Int, h: Int, mi: Int, s: Int, offset: Long): Long? {
@@ -244,12 +252,12 @@ fun parseFeedDate(s: String): Long? {
         val mo = MONTHS.indexOf(m.groupValues[2].lowercase(Locale.US)).takeIf { it >= 0 } ?: return null
         var y = m.groupValues[3].toInt()
         if (m.groupValues[3].length == 2) y += if (y < 50) 2000 else 1900
-        val off = offsetMs(m.groupValues[7]) ?: return null
+        val off = offsetMs(m.groupValues[7])
         return utcMs(y, mo, m.groupValues[1].toInt(), m.groupValues[4].toInt(), m.groupValues[5].toInt(),
             m.groupValues[6].ifEmpty { "0" }.toInt(), off)
     }
     ISO.matchEntire(t)?.let { m ->
-        val off = offsetMs(m.groupValues[7].uppercase(Locale.US)) ?: return null
+        val off = offsetMs(m.groupValues[7].uppercase(Locale.US))
         return utcMs(m.groupValues[1].toInt(), m.groupValues[2].toInt() - 1, m.groupValues[3].toInt(),
             m.groupValues[4].ifEmpty { "0" }.toInt(), m.groupValues[5].ifEmpty { "0" }.toInt(),
             m.groupValues[6].ifEmpty { "0" }.toInt(), off)

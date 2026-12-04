@@ -156,4 +156,41 @@ class NewsTest {
         assertEquals(Charsets.UTF_8, feedCharset("<rss/>".toByteArray(), "text/xml; charset=bad name"))
         assertEquals(Charsets.UTF_8, feedCharset("<rss/>".toByteArray(), null))
     }
+    @Test fun httpFeedFetchedOverHttps() {
+        val rows = feeds("http://x/rss", "HTTP://x/rss", "https://x/rss")
+        run()
+        assertEquals(3, rows.length())
+        assertEquals(listOf("https://x/rss"), calls)
+        assertEquals("Harbor", feeds("http://x/rss").row().getString("title"))
+    }
+
+    @Test fun redirectToHttpRefused() {
+        assertEquals("https://b.example/f", redirectTarget("https://a.example/x", "https://b.example/f"))
+        assertEquals("https://a.example/g", redirectTarget("https://a.example/x", "/g"))
+        assertEquals(null, redirectTarget("https://a.example/x", "ftp://a.example/g"))
+        assertEquals("http-only feed (not supported)",
+            assertThrows(FeedException::class.java) { redirectTarget("https://a.example/x", "http://a.example/g") }.message)
+    }
+
+    @Test fun articleByIdOrLink() {
+        next = { rss(count = 2).replace("</channel>", "<item><title>No link</title><guid>g9</guid></item></channel>") }
+        feeds("https://a"); run()
+        assertEquals("T2", news.article("https://a", "changed-id", "https://h.example/2").getString("title"))
+        assertEquals("T1", news.article("https://a", "g1", "https://h.example/2").getString("title"))
+        assertEquals("Article no longer available",
+            assertThrows(IllegalArgumentException::class.java) { news.article("https://a", "changed-id", "") }.message)
+    }
+
+    @Test fun futureDatesClampedToFetchTime() {
+        next = {
+            "<rss><channel><title>H</title>" +
+                "<item><title>Future</title><link>https://h.example/f</link><pubDate>Thu, 04 Dec 2036 09:41:00 GMT</pubDate></item>" +
+                "<item><title>Past</title><link>https://h.example/p</link><pubDate>Thu, 01 Jan 1970 00:00:10 GMT</pubDate></item>" +
+                "</channel></rss>"
+        }
+        feeds("https://a"); run()
+        val items = feeds("https://a").row().getJSONArray("items")
+        assertEquals(clock, items.getJSONObject(0).getLong("published"))
+        assertEquals(10_000L, items.getJSONObject(1).getLong("published"))
+    }
 }

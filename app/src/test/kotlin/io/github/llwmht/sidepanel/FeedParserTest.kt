@@ -146,4 +146,38 @@ class FeedParserTest {
         assertEquals("Right", i.title)
         assertEquals("Right text", i.summary)
     }
+    @Test fun entityDeclarationsAreRefused() {
+        val xml = "<?xml version=\"1.0\"?><!DOCTYPE rss [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]>" +
+            "<rss><channel><title>t</title><item><title>&b;</title><link>https://a.example/1</link></item></channel></rss>"
+        assertEquals("Not a feed", assertThrows(FeedException::class.java) { parseFeed(xml, base) }.message)
+    }
+
+    @Test fun tooMuchTextStopsTheParse() {
+        val text = "x".repeat(90_000)
+        val xml = "<rss><channel><title>t</title>" + (1..100).joinToString("") {
+            "<item><title>a</title><link>https://a.example/$it</link><description>$text</description></item>"
+        } + "</channel></rss>"
+        assertEquals("Too large", assertThrows(FeedException::class.java) { parseFeed(xml, base) }.message)
+    }
+
+    @Test fun namedEntitiesInCdataAndEscapedHtml() {
+        val names = "Eacute Egrave Ecirc Agrave Acirc Ccedil Ocirc Ucirc Icirc oelig OElig aelig AElig uuml ouml auml szlig"
+        val xml = "<rss><channel><title>t</title>" +
+            "<item><title><![CDATA[L&rsquo;essai]]></title><link>https://a.example/1</link>" +
+            "<description>&lt;p&gt;Caf&amp;eacute; &amp;Eacute;t&amp;eacute;&lt;/p&gt;</description></item>" +
+            "<item><title>&lt;b&gt;${names.split(" ").joinToString("") { "&amp;$it;" }}&lt;/b&gt;</title><link>https://a.example/2</link>" +
+            "<description><![CDATA[<p>&laquo;&nbsp;&OElig;uvre&nbsp;&raquo;</p>]]></description></item></channel></rss>"
+        val (a, b) = parseFeed(xml, base).items
+        assertEquals("L’essai", a.title)
+        assertEquals("Café Été", a.summary)
+        assertEquals("ÉÈÊÀÂÇÔÛÎœŒæÆüöäß", b.title)
+        assertEquals("« Œuvre »", b.summary)
+    }
+
+    @Test fun zoneNames() {
+        for ((zone, h) in listOf("CET" to 8, "CEST" to 7, "BST" to 8, "MET" to 8, "MEST" to 7, "EET" to 7, "EEST" to 6,
+            "WET" to 9, "WEST" to 8, "XYZ" to 9, "A" to 9)) {
+            assertEquals(zone, utc(2026, 12, 4, h, 41), parseFeedDate("Thu, 04 Dec 2026 09:41:00 $zone"))
+        }
+    }
 }

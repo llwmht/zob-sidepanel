@@ -90,7 +90,7 @@ class App : Application() {
         "pc.cover" to { p -> pcLink.cover(p.optString("v")) },
         "calendar.events" to { p -> calendars.events(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList(), p.optLong("from"), p.optLong("to")) },
         "news.items" to { p -> news.items(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
-        "news.article" to { p -> news.article(p.optString("feed"), p.optString("id")) },
+        "news.article" to { p -> news.article(p.optString("feed"), p.optString("id"), p.optString("link")) },
         "web.framing" to { p ->
             val url = p.optString("url")
             require(url.startsWith("https://", true)) { "Only https pages can be shown" }

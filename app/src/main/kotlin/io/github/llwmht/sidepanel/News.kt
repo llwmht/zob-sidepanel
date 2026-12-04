@@ -13,14 +13,15 @@ private const val NEWS_RETRY_MS = 5 * 60_000L
 private const val NEWS_MAX_FEEDS = 40
 private const val NEWS_MAX_BYTES = 4 * 1024 * 1024
 private const val NEWS_MAX_BODY = 200 * 1024
-private const val NEWS_BODY_BUDGET = 20 * 1024 * 1024
+private const val NEWS_BODY_BUDGET = 10_000_000 // characters of article bodies kept in all (about 20 MB of heap)
 private const val NEWS_MAX_REDIRECTS = 3
 
-/** The link trimmed, `feed://` turned into `https://`; anything but http or https is refused. */
+/** The link trimmed, `http://` and `feed://` turned into `https://` (the app allows no cleartext); any other scheme is refused. */
 fun normalizeNewsUrl(url: String): String {
-    val u = url.trim().let { if (it.startsWith("feed://", true)) "https://" + it.substring(7) else it }
-    require(u.startsWith("https://", true) || u.startsWith("http://", true)) { "Only http or https feeds" }
-    return u
+    val u = url.trim()
+    if (u.startsWith("https://", true)) return u
+    require(u.startsWith("http://", true) || u.startsWith("feed://", true)) { "Only http or https feeds" }
+    return "https://" + u.substring(7)
 }
 
 /** The charset of a feed: its XML declaration, else the Content-Type header, else UTF-8 (also for an unknown name). */
@@ -50,12 +51,11 @@ fun fetchFeed(url: String): String {
                 in 200..299 -> {
                     val body = try { c.inputStream.use { it.readNBytesUpTo(NEWS_MAX_BYTES + 1) } } catch (e: OutOfMemoryError) { throw FeedException("Too large") }
                     if (body.size > NEWS_MAX_BYTES) throw FeedException("Too large")
-                    return String(body, feedCharset(body.copyOf(minOf(body.size, 200)), c.contentType)).removePrefix("﻿")
+                    return String(body, feedCharset(body.copyOf(minOf(body.size, 200)), c.contentType)).removePrefix("\uFEFF")
                 }
                 in 300..399 -> {
                     val loc = c.getHeaderField("Location") ?: throw FeedException("HTTP $code")
-                    next = URI(next).resolve(loc).toString()
-                    if (!next.startsWith("https://", true) && !next.startsWith("http://", true)) throw FeedException("HTTP $code")
+                    next = redirectTarget(next, loc) ?: throw FeedException("HTTP $code")
                 }
                 404, 410 -> throw FeedException("Feed not found (404)")
                 401, 403 -> throw FeedException("Refuses automated readers (403)")
@@ -70,6 +70,13 @@ fun fetchFeed(url: String): String {
         }
     }
     throw FeedException("Too many redirects")
+}
+
+/** Where a redirect from [from] to [location] leads, or null for a scheme other than https; http is refused (no cleartext). */
+fun redirectTarget(from: String, location: String): String? {
+    val to = URI(from).resolve(location).toString()
+    if (to.startsWith("http://", true)) throw FeedException("http-only feed (not supported)")
+    return to.takeIf { it.startsWith("https://", true) }
 }
 
 /** Parsed news feeds by link: answers from the cache at once, refreshes on [pool] (one fetch per link at a time). */
@@ -105,10 +112,11 @@ class News(
         return rows
     }
 
-    fun article(feed: String, id: String): JSONObject {
+    fun article(feed: String, id: String, link: String = ""): JSONObject {
         val url = try { normalizeNewsUrl(feed) } catch (e: IllegalArgumentException) { throw IllegalArgumentException("Article no longer available") }
         val f = synchronized(cache) { cache[url]?.feed }
-        val item = f?.items?.firstOrNull { it.id == id } ?: throw IllegalArgumentException("Article no longer available")
+        // By id, else by link: some feeds give their items a new id on every refresh.
+        val item = f?.items?.let { all -> all.firstOrNull { it.id == id } ?: all.firstOrNull { link.isNotEmpty() && it.link == link } } ?: throw IllegalArgumentException("Article no longer available")
         val raw = item.content ?: "<p>" + item.summary.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</p>"
         return JSONObject().put("title", item.title).put("link", item.link).put("source", f.title)
             .put("html", sanitizeHtml(raw, item.link))
@@ -146,8 +154,7 @@ class News(
         var error: String? = "Offline" // fixed text: an exception message could carry the link
         // Throwable: an error escaping the pool's worker would kill the app, again on every start.
         try {
-            val f = parseFeed(fetch(url), url)
-            feed = f.copy(items = f.items.map { if ((it.content?.length ?: 0) > NEWS_MAX_BODY) it.copy(content = null) else it })
+            feed = parseFeed(fetch(url), url)
             error = null
         } catch (e: FeedException) {
             error = e.message ?: "Offline"
@@ -159,7 +166,12 @@ class News(
             val t = now()
             synchronized(cache) {
                 val e = cache.getValue(url)
-                if (feed != null) { e.feed = feed; e.fetchedAt = t; e.error = null } else e.error = error
+                val f = feed
+                if (f != null) {
+                    // Bodies over 200 KB are dropped; a date in the future shows as now, so it cannot stay first or hold back the new dots.
+                    e.feed = f.copy(items = f.items.map { it.copy(content = it.content?.takeIf { c -> c.length <= NEWS_MAX_BODY }, published = it.published?.coerceAtMost(t)) })
+                    e.fetchedAt = t; e.error = null
+                } else e.error = error
                 e.lastAttempt = t
                 e.inFlight = false
                 trimBodies()
