@@ -44,7 +44,7 @@ afterEach(() => mock.timers.reset());
 
 test('asks the article; sandbox is empty and set before srcdoc; html inserted as given', async () => {
   const { calls, iframe } = setup(article);
-  assert.deepEqual(calls[0], ['news.article', { feed: 'https://f.test/rss', id: 'a0' }]);
+  assert.deepEqual(calls[0], ['news.article', { feed: 'https://f.test/rss', id: 'a0', link: 'https://n.test/0' }]);
   await flush();
   assert.equal(iframe.getAttribute('sandbox'), '');
   assert.ok(iframe.log.indexOf('attr:sandbox') < iframe.log.indexOf('srcdoc'));

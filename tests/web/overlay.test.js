@@ -4,6 +4,7 @@ import { createOverlay } from '../../web/panel/overlay.js';
 
 function setup() {
   const held = [], changes = [];
+  const clock = { t: 0 };
   const kids = [];
   const host = {
     hidden: true,
@@ -11,8 +12,8 @@ function setup() {
     removeChild: (e) => { e.parentNode = null; kids.splice(kids.indexOf(e), 1); },
   };
   const mk = () => ({ parentNode: null });
-  const o = createOverlay({ host, rotation: { hold: (on) => held.push(on) }, onChange: (open) => changes.push(open) });
-  return { o, host, kids, held, changes, mk };
+  const o = createOverlay({ host, rotation: { hold: (on) => held.push(on) }, onChange: (open) => changes.push(open), now: () => clock.t });
+  return { o, host, kids, held, changes, mk, clock };
 }
 
 test('open holds rotation and shows the host; close releases and empties it', () => {
@@ -42,4 +43,23 @@ test('close with nothing open is harmless', () => {
   const { o, held } = setup();
   o.close();
   assert.deepEqual(held, []);
+});
+
+test('closes by itself after 5 min untouched and releases the rotation; a touch keeps it open', () => {
+  const { o, held, clock, mk } = setup();
+  o.open(mk());
+  clock.t = 4 * 60000; o.touch();
+  clock.t = 8 * 60000; o.tick();
+  assert.equal(o.isOpen(), true);
+  clock.t = 9 * 60000 - 1; o.tick();
+  assert.equal(o.isOpen(), true);
+  clock.t = 9 * 60000; o.tick();
+  assert.equal(o.isOpen(), false); assert.deepEqual(held, [true, false]);
+});
+
+test('untouched from opening: closed at 5 min', () => {
+  const { o, clock, mk } = setup();
+  clock.t = 1000; o.open(mk());
+  clock.t = 1000 + 5 * 60000; o.tick();
+  assert.equal(o.isOpen(), false);
 });

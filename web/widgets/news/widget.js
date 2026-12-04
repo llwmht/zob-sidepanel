@@ -58,6 +58,10 @@ export function mount(cell, ctx, open = openReader) {
     if (dead || !rows) return;
     renderedAt = view.now = Date.now();
     m = merge(rows, feeds, view.now, Number(ctx.settings.maxAgeDays));
+    if (failed.size) { // forget images no longer among the articles: the set stays small over weeks
+      const images = new Set(m.items.map((it) => it.image));
+      for (const u of failed) if (!images.has(u)) failed.delete(u);
+    }
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
     // An image that failed is drawn as none (the gradient), so it is not asked for again; the reader gets m as it is.
     const drawn = failed.size ? { ...m, items: m.items.map((it) => (failed.has(it.image) ? { ...it, image: undefined } : it)) } : m;

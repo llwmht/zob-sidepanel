@@ -223,12 +223,14 @@ async function start() {
   });
   show(pageEls, rotation.current(), 'start');
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') overlay.close(); else shown(); }); // the screen turned back on
-  document.addEventListener('pointerdown', () => rotation.touch());
-  // Sent by the app for every touch, including touches inside framed pages that the panel cannot see.
-  window.addEventListener('sidepanel:touch', () => rotation.touch());
+  const touched = () => { rotation.touch(); overlay.touch(); };
+  document.addEventListener('pointerdown', touched);
+  // Sent by the app for every touch, including touches inside framed pages (and the reader) that the panel cannot see.
+  window.addEventListener('sidepanel:touch', touched);
   wireSwipes(rotation, pageEls);
   let warmed = null; // the page last warmed up, so each upcoming page fetches once per arrival
   setInterval(() => {
+    overlay.tick(); // first: a reader closed for idling releases the rotation before it ticks
     if (rotation.tick()) show(pageEls, rotation.current(), 'rotation');
     const next = rotation.upcoming(WARM_MS);
     if (next !== warmed && next !== null) warm(next);

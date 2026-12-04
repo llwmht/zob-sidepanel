@@ -185,6 +185,21 @@ test('an image that fails is drawn as none from then on, the reader still gets i
   unmount();
 });
 
+test('a failed image no longer among the articles is forgotten: back later, it is asked for again', async () => {
+  const noFirst = (feeds) => ok(feeds).map((r, i) => (i ? r : { ...r, items: [{ ...r.items[0], image: undefined }] }));
+  const { root, unmount } = setup({ style: 'list', feeds: FEEDS }, { answer: (feeds, n) => (n === 2 ? noFirst(feeds) : ok(feeds)) });
+  await flush();
+  const html = () => root.children[0].innerHTML;
+  root.on.error({ target: { tagName: 'IMG', getAttribute: (a) => (a === 'src' ? 'https://img.test/0.jpg' : null), remove() {} } });
+  mock.timers.tick(5 * 60000); // refresh: the image is gone from the articles
+  await flush();
+  assert.ok(!html().includes('img.test/0.jpg'));
+  mock.timers.tick(5 * 60000); // refresh: it is back
+  await flush();
+  assert.ok(html().includes('src="https://img.test/0.jpg"'));
+  unmount();
+});
+
 test('shown: Hero waits a full turn after a show, and lastSeen counts from the first render with articles', async () => {
   const { root, shows, unmount } = setup({ style: 'hero', feeds: FEEDS }, { answer: (feeds, n) => (n === 1 ? feeds.map(() => ({ loading: true })) : ok(feeds)) });
   await flush();

@@ -56,7 +56,7 @@ export function openReader(ctx, items, index) {
     if (!it.hasContent) return show(it.summary || '', true);
     show('Loading…', false);
     try {
-      const a = await ctx.bridge.call('news.article', { feed: it.feed, id: it.id });
+      const a = await ctx.bridge.call('news.article', { feed: it.feed, id: it.id, link: it.link });
       if (mine !== turn) return;
       if (!a || typeof a.html !== 'string') throw new Error((a && a.error) || 'Article no longer available');
       if (a.image) picture(a.image);
