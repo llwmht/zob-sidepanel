@@ -23,6 +23,15 @@ fun normalizeNewsUrl(url: String): String {
     return u
 }
 
+/** The charset of a feed: its XML declaration, else the Content-Type header, else UTF-8 (also for an unknown name). */
+fun feedCharset(head: ByteArray, contentType: String?): java.nio.charset.Charset {
+    if (head.size >= 3 && head[0] == 0xEF.toByte() && head[1] == 0xBB.toByte() && head[2] == 0xBF.toByte()) return Charsets.UTF_8
+    val decl = Regex("""^\s*<\?xml[^>]*?encoding\s*=\s*["']([^"']+)["']""").find(String(head, Charsets.US_ASCII))?.groupValues?.get(1)
+    val header = contentType?.let { Regex("""charset\s*=\s*["']?([^\s;"']+)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+    val name = decl ?: header ?: return Charsets.UTF_8
+    return try { java.nio.charset.Charset.forName(name) } catch (e: IllegalArgumentException) { Charsets.UTF_8 }
+}
+
 /** The feed text behind [url]. No message or exception here may contain the link. */
 fun fetchFeed(url: String): String {
     var next = url
@@ -41,7 +50,7 @@ fun fetchFeed(url: String): String {
                 in 200..299 -> {
                     val body = try { c.inputStream.use { it.readNBytesUpTo(NEWS_MAX_BYTES + 1) } } catch (e: OutOfMemoryError) { throw FeedException("Too large") }
                     if (body.size > NEWS_MAX_BYTES) throw FeedException("Too large")
-                    return String(body, Charsets.UTF_8)
+                    return String(body, feedCharset(body.copyOf(minOf(body.size, 200)), c.contentType)).removePrefix("﻿")
                 }
                 in 300..399 -> {
                     val loc = c.getHeaderField("Location") ?: throw FeedException("HTTP $code")
@@ -145,6 +154,7 @@ class News(
         } catch (e: OutOfMemoryError) {
             error = "Too large"
         } catch (e: Throwable) {
+            log("news ${hostOf(url)}: unexpected ${e.javaClass.simpleName}")
         } finally {
             val t = now()
             synchronized(cache) {

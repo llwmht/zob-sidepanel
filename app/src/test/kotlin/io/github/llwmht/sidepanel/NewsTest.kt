@@ -143,6 +143,17 @@ class NewsTest {
         feeds("https://news.example.com/feed?token=SECRET"); run()
         val text = feeds("https://news.example.com/feed?token=SECRET").toString() + logs.joinToString()
         assertFalse(text.contains("SECRET"))
-        assertTrue(logs.single().contains("news.example.com"))
+        assertTrue(logs.isNotEmpty() && logs.all { it.contains("news.example.com") })
+    }
+
+    @Test fun charsetFromDeclarationHeaderOrUtf8() {
+        assertEquals("é", String(byteArrayOf(0xE9.toByte()), feedCharset("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss/>".toByteArray(), null)))
+        assertEquals("’", String(byteArrayOf(0x92.toByte()), feedCharset("<rss/>".toByteArray(), "text/xml; charset=windows-1252")))
+        assertEquals("’", String(byteArrayOf(0x92.toByte()), feedCharset("<?xml version='1.0' encoding='windows-1252'?>".toByteArray(), "text/xml; charset=utf-8")))
+        assertEquals(Charsets.UTF_8, feedCharset(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "<?xml encoding=\"ISO-8859-1\"?>".toByteArray(), null))
+        assertEquals(Charsets.UTF_8, feedCharset("<?xml version=\"1.0\" encoding=\"UTF-8\"?>".toByteArray(), "text/xml; charset=iso-8859-1"))
+        assertEquals(Charsets.UTF_8, feedCharset("<?xml encoding=\"nonsense-9\"?>".toByteArray(), null))
+        assertEquals(Charsets.UTF_8, feedCharset("<rss/>".toByteArray(), "text/xml; charset=bad name"))
+        assertEquals(Charsets.UTF_8, feedCharset("<rss/>".toByteArray(), null))
     }
 }
