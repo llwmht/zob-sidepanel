@@ -22,7 +22,7 @@ function el(tag, cls, text) {
  *   lookup?(item, done): checks an unknown item, then calls done() (the chip fills itself in),
  *   search(q) → Promise<[{value, title, detail}]>, exact(results, q) → the result Enter adds, or null,
  *   typed?(q) → the value Enter adds when the search has no exact result or fails (null: nothing),
- *   max?, key?(item) for duplicates, placeholder, fullNote, noneNote, wait? (ms before searching)
+ *   display?(item) → the chip's text (default: the item), max?, key?(item) for duplicates, placeholder, fullNote, noneNote, wait? (ms before searching)
  * }
  * Returns {node, input}.
  */
@@ -42,11 +42,13 @@ export function chipList(opts) {
   };
   items.forEach((item, i) => {
     const chip = el('span', 'chip');
+    const shown = opts.display ? opts.display(item) : item;
     const x = el('button', 'chip-x', '×');
     x.type = 'button';
-    x.setAttribute('aria-label', 'Remove ' + item);
+    x.setAttribute('aria-label', 'Remove ' + shown);
     x.addEventListener('click', () => onChange(items.filter((_, j) => j !== i)));
-    chip.append(el('span', 'chip-sym', item), el('span', 'chip-name'), el('span', 'chip-exch'), x);
+    chip.append(el('span', 'chip-sym', shown), el('span', 'chip-name'), el('span', 'chip-exch'), x);
+    if (shown !== item) chip.title = item;
     chips.appendChild(chip);
     if (!fill(chip, item) && lookup) lookup(item, () => fill(chip, item));
   });

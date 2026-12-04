@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>zob-sidepanel suggested feeds</title></head>
+  <body>
+    <outline text="Markets US" title="Markets US">
+      <outline type="rss" text="CNBC Top News" title="CNBC Top News" xmlUrl="https://www.cnbc.com/id/100003114/device/rss/rss.html"/>
+      <outline type="rss" text="CNBC Markets" title="CNBC Markets" xmlUrl="https://www.cnbc.com/id/20910258/device/rss/rss.html"/>
+      <outline type="rss" text="MarketWatch Top Stories" title="MarketWatch Top Stories" xmlUrl="https://feeds.content.dowjones.io/public/rss/mw_topstories"/>
+      <outline type="rss" text="Seeking Alpha Market Currents" title="Seeking Alpha Market Currents" xmlUrl="https://seekingalpha.com/market_currents.xml"/>
+      <outline type="rss" text="Yahoo Finance S&amp;P 500" title="Yahoo Finance S&amp;P 500" xmlUrl="https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&amp;region=US&amp;lang=en-US"/>
+    </outline>
+    <outline text="Markets Europe" title="Markets Europe">
+      <outline type="rss" text="Financial Times" title="Financial Times" xmlUrl="https://www.ft.com/rss/home"/>
+      <outline type="rss" text="BFM Bourse" title="BFM Bourse" xmlUrl="https://www.tradingsat.com/rssbourse.xml"/>
+      <outline type="rss" text="Investing.com France" title="Investing.com France" xmlUrl="https://fr.investing.com/rss/news.rss"/>
+      <outline type="rss" text="ABC Bourse" title="ABC Bourse" xmlUrl="https://www.abcbourse.com/rss/displaynewsrss"/>
+    </outline>
+    <outline text="Investing" title="Investing">
+      <outline type="rss" text="Kiplinger" title="Kiplinger" xmlUrl="https://www.kiplinger.com/feeds/all"/>
+      <outline type="rss" text="Café de la Bourse" title="Café de la Bourse" xmlUrl="https://www.cafedelabourse.com/feed"/>
+    </outline>
+    <outline text="Crypto" title="Crypto">
+      <outline type="rss" text="CoinDesk" title="CoinDesk" xmlUrl="https://www.coindesk.com/arc/outboundfeeds/rss/"/>
+      <outline type="rss" text="Cointelegraph" title="Cointelegraph" xmlUrl="https://cointelegraph.com/rss"/>
+      <outline type="rss" text="Decrypt" title="Decrypt" xmlUrl="https://decrypt.co/feed"/>
+      <outline type="rss" text="The Block" title="The Block" xmlUrl="https://www.theblock.co/rss.xml"/>
+      <outline type="rss" text="Cryptoast" title="Cryptoast" xmlUrl="https://cryptoast.fr/feed/"/>
+      <outline type="rss" text="Journal du Coin" title="Journal du Coin" xmlUrl="https://journalducoin.com/feed/"/>
+    </outline>
+    <outline text="AI" title="AI">
+      <outline type="rss" text="TechCrunch AI" title="TechCrunch AI" xmlUrl="https://techcrunch.com/category/artificial-intelligence/feed/"/>
+      <outline type="rss" text="The Verge AI" title="The Verge AI" xmlUrl="https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"/>
+      <outline type="rss" text="MIT Technology Review AI" title="MIT Technology Review AI" xmlUrl="https://www.technologyreview.com/topic/artificial-intelligence/feed"/>
+      <outline type="rss" text="Hacker News" title="Hacker News" xmlUrl="https://news.ycombinator.com/rss"/>
+      <outline type="rss" text="Simon Willison" title="Simon Willison" xmlUrl="https://simonwillison.net/atom/everything/"/>
+      <outline type="rss" text="Numerama" title="Numerama" xmlUrl="https://www.numerama.com/feed/"/>
+      <outline type="rss" text="Frandroid" title="Frandroid" xmlUrl="https://www.frandroid.com/feed"/>
+      <outline type="rss" text="Journal du Geek" title="Journal du Geek" xmlUrl="https://www.journaldugeek.com/feed/"/>
+    </outline>
+  </body>
+</opml>
