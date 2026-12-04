@@ -7,7 +7,7 @@ import { isNew, age, colorOf } from './model.js';
 
 const FS = 2.6; // a title in a list
 const META_H = 2.6; // the source · age line (2vmin, line-height 1.3)
-const ROW_PAD = 1.6, HEAD_H = 3.6, FOOT_H = 3.2, GAP = 1.6;
+const ROW_PAD = 1.2, HEAD_H = 3.6, FOOT_H = 3.2, GAP = 1.6;
 const ONE_LINE_H = 7.5; // below this, every style but the Ticker is one-line rows
 const TAPE_SPEED = 12; // vmin per second, as the markets Ticker
 const TAPE_MAX = 30;
@@ -40,7 +40,7 @@ function foot(m) {
 function head(m, view) {
   const n = m.items.filter((it) => isNew(it, view.lastSeen)).length;
   if (!view.title && !n) return '';
-  return `<div class="w-title nw-head"><span class="nw-one">${esc(view.title || '')}</span>${n ? `<span>${n} new</span>` : ''}</div>`;
+  return `<div class="w-title nw-head"><span class="nw-one">${esc(view.title || '')}</span>${n ? `<span class="nw-cnt">${n} new</span>` : ''}</div>`;
 }
 
 // One-line rows, for a cell one high: the source then the title.
@@ -109,7 +109,7 @@ function hero(m, box, view) {
 function ticker(m, box, view) {
   return frame(m, box, view, (c) => {
     const fs = clamp(c.H * 0.5, 2.4, 3.6), list = m.items.slice(0, TAPE_MAX);
-    const span = list.reduce((a, it) => a + textW(it.source, fs * 0.8) + textW(it.title, fs) + 3.2 * fs, 0);
+    const span = list.reduce((a, it) => a + textW(it.source, fs) + textW(it.title, fs) + 3 * fs, 0);
     const dur = Math.max(4, Math.round(span / TAPE_SPEED)), delay = ((view.now || 0) / 1000) % dur;
     const items = list.map((it, i) => `<span class="nw-tk" data-i="${i}"><span class="nw-s">${esc(it.source)}</span>${esc(it.title)}</span>`).join('');
     return `<div class="nw-lane" style="font-size:${pc(fs)}vmin"><div style="animation-duration:${dur}s;animation-delay:-${pc(delay)}s">${items}${items}</div></div>`;
@@ -119,8 +119,8 @@ function ticker(m, box, view) {
 // Mosaic: one large picture and up to four small ones, the titles over them, as a magazine cover.
 function mosaic(m, box, view) {
   return frame(m, box, view, (c) => {
-    const n = m.items.length, rows = c.H >= 24 ? 2 : 1, sc = c.W >= 70 ? 2 : c.W >= 40 ? 1 : 0;
-    const small = Math.min(n - 1, sc * rows), cols = Math.ceil(small / rows), unit = (c.W - cols * 1.2) / (2 + cols);
+    const n = m.items.length, two = c.H >= 24 ? 2 : 1, sc = c.W >= 70 ? 2 : c.W >= 40 ? 1 : 0;
+    const small = Math.min(n - 1, sc * two), rows = small % two ? 1 : two, cols = Math.ceil(small / rows), unit = (c.W - cols * 1.2) / (2 + cols);
     const b = big(m, { ...view, turn: 0 }, 'nw-tile', clamp(c.H / 9, 2.6, 4.4), unit * 2 - 3.2, null, ` style="grid-row:1/${rows + 1}"`);
     const sfs = clamp(c.H / rows / 7, 2.2, 3);
     let tiles = '';

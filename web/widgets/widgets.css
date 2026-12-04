@@ -270,7 +270,7 @@
 .nw-msg { margin: auto; text-align: center; font-size: 2.6vmin; }
 .nw-notes { position: relative; z-index: 1; flex: none; margin-top: 0.6vmin; font-size: 2vmin; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nw-head { flex: none; justify-content: space-between; line-height: 1.2; margin-bottom: 0.8vmin; white-space: nowrap; }
-.nw-head > span:last-child { flex: none; color: var(--blue); }
+.nw-cnt { flex: none; color: var(--blue); }
 .nw-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; line-height: 1.2; }
 /* A title on one line with an ellipsis (a word too wide for its column, one-cell-high rows); words never break */
 .nw-one, .nw-t.nw-one { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -281,7 +281,7 @@
 .nw-img img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .nw-fill { flex: 1; min-height: 4vmin; }
 /* List, and the Hero's list beside it */
-.nw-row { display: flex; align-items: center; gap: 1.6vmin; padding: 0.8vmin 0; border-top: 1px solid rgba(255, 255, 255, .08); min-width: 0; overflow: hidden; flex: none; }
+.nw-row { display: flex; align-items: center; gap: 1.6vmin; padding: 0.6vmin 0; border-top: 1px solid rgba(255, 255, 255, .08); min-width: 0; overflow: hidden; flex: none; }
 .nw-row:first-child { border-top: 0; }
 .nw-txt { flex: 1; min-width: 0; }
 .nw-line { font-size: 2.6vmin; line-height: 1.25; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -304,7 +304,7 @@
 .nw-lane { flex: 1; display: flex; align-items: center; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
 .nw-lane > div { display: flex; white-space: nowrap; animation: mk-tape linear infinite; }
 .nw-tk { padding-right: 2.4em; font-weight: 600; }
-.nw-s { color: var(--label-2); font-size: 0.8em; margin-right: 0.6em; }
+.nw-s { color: var(--label-2); margin-right: 0.6em; }
 .nw-paused .nw-lane > div { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .nw-lane > div { animation: none; } }
 /* Headlines */

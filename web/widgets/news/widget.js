@@ -120,7 +120,8 @@ export function mount(cell, ctx, open = openReader) {
 
   // One timer, only while the page is shown: turns Hero and Photo, re-renders each minute for the ages, asks when
   // due, and stores lastSeen once the page has been seen for 2 s. Inactive, the Ticker's tape stops.
-  let shownAt = null;
+  // The panel's first show can come before this module loads: on screen at mount counts as shown (not in the editor).
+  let shownAt = ctx.onShow && ctx.active() ? Date.now() : null;
   const catchUp = () => {
     if (Date.now() - renderedAt >= TICK_MS) render();
     if (!busy && Date.now() - fetchedAt >= wait) refresh();
