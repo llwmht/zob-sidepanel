@@ -103,6 +103,9 @@ canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; display:
 }
 
 /* Night: dimmed black clock above everything; a touch shows the panel for a minute. */
+#overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 25; }
+#overlay[hidden] { display: none; }
+body.overlay-open .edge { pointer-events: none; }
 #night { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #000; display: flex; align-items: center; justify-content: center; }
 #night[hidden] { display: none; }
 #night-clock { color: #2e2e2e; font-size: 24vmin; font-weight: 300; font-variant-numeric: tabular-nums; }

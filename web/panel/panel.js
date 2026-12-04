@@ -7,6 +7,7 @@ import { isNight, burnInOffset } from './night.js';
 import { createGlassLayer } from '../shared/glass-layer.js';
 import { nextSlide } from '../shared/look.js';
 import { dirOf, createSlider } from './slide.js';
+import { createOverlay } from './overlay.js';
 
 const BANNER_MS = 30000;
 const SWIPE_PX = 60;
@@ -35,6 +36,7 @@ async function loadLayout() {
 let currentIndex = 0;
 let dimmed = null;
 let glassLayer = null;
+let overlay = null; // the reader overlay (overlay.js); widgets reach it through ctx.overlay
 let wallpapers = null; // {look, pages, slide}: the tablet's look, each page's own wallpaper, the slideshow's current one
 let shownWallpaper = '';
 let fadeTimer = 0;
@@ -89,6 +91,7 @@ function render(layout) {
       active: () => pageIndex === currentIndex && !slider.running() && !dimmed && document.visibilityState === 'visible',
       onWarm: (fn) => { warmers[pageIndex].add(fn); return () => warmers[pageIndex].delete(fn); },
       onShow: (fn) => { showers[pageIndex].add(fn); return () => showers[pageIndex].delete(fn); },
+      overlay: (el) => overlay.open(el),
     });
     renderPage(el, page, makeCtx);
     root.appendChild(el);
@@ -213,8 +216,13 @@ async function start() {
     pauseAfterTouch: layout.rotation.pauseAfterTouch,
     now: () => Date.now(),
   });
+  overlay = createOverlay({
+    host: document.getElementById('overlay'),
+    rotation,
+    onChange: (open) => document.body.classList.toggle('overlay-open', open),
+  });
   show(pageEls, rotation.current(), 'start');
-  document.addEventListener('visibilitychange', shown); // the screen turned back on
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') overlay.close(); else shown(); }); // the screen turned back on
   document.addEventListener('pointerdown', () => rotation.touch());
   // Sent by the app for every touch, including touches inside framed pages that the panel cannot see.
   window.addEventListener('sidepanel:touch', () => rotation.touch());
@@ -240,7 +248,7 @@ const pad = (n) => String(n).padStart(2, '0');
  */
 function wireNight(night) {
   bridge.call('setNight', night).catch(() => { /* outside the app: dim only */ });
-  const overlay = document.getElementById('night');
+  const nightEl = document.getElementById('night');
   const clock = document.getElementById('night-clock');
   const nightNow = () => night.enabled && isNight(new Date(), night.from, night.to);
   // A panel (re)started at night stays awake for a minute first: after a reboot, a crash or a reload while
@@ -252,7 +260,8 @@ function wireNight(night) {
     const want = nightNow() && Date.now() >= awakeUntil;
     if (want !== dimmed) {
       dimmed = want;
-      overlay.hidden = !want;
+      nightEl.hidden = !want;
+      if (want) overlay.close();
       // The wallpaper is hidden at night; the glass draws again when the panel wakes.
       document.getElementById('glass-host').style.visibility = want ? 'hidden' : '';
       if (!want) { redrawGlass(); shown(); }
