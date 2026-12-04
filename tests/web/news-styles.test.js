@@ -101,6 +101,7 @@ test('tickerStyle: one line of every article, the tape twice for the loop, no ag
     assert.equal(html.split('class="nw-lane"').length - 1, 1, `${w}x${h}`);
     assert.equal(ids(html).length, BUSY.items.length * 2);
     assert.doesNotMatch(html, / min| h</);
+    assert.ok(html.includes('<span class="nw-s">Harbor Daily</span>Story number 0'), 'the source before each title');
   }
 });
 
@@ -133,6 +134,13 @@ test('bysourceStyle: one column per feed, at most 4, each with its own articles'
   const six = ['A', 'B', 'C', 'D', 'E', 'F'];
   const many = merge(six.map((t, k) => ({ title: t, items: [it(k, { link: 'https://n.test/' + k })] })), six.map((t) => 'https://' + t + '.test'), NOW, 7);
   assert.equal(STYLES.bysource(many, B84, VIEW).html.split('class="nw-col"').length - 1, 4);
+});
+
+test('cardsStyle: two cards stacked at 4x4, three side by side at 8x4, no title line at 4x2', () => {
+  assert.equal(ids(STYLES.cards(BUSY, boxFor(4, 4), VIEW).html).length, 2);
+  assert.equal(ids(STYLES.cards(BUSY, B84, VIEW).html).length, 3);
+  assert.doesNotMatch(STYLES.cards(BUSY, boxFor(4, 2), { ...VIEW, title: 'Moto' }).html, /nw-head/);
+  assert.match(STYLES.cards(BUSY, boxFor(4, 4), { ...VIEW, title: 'Moto' }).html, /nw-head/);
 });
 
 test('long words: a title with a word wider than a narrow column goes on one line with an ellipsis', () => {
