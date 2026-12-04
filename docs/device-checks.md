@@ -355,7 +355,7 @@ Needs the owner's calendar links: Google (Settings → the calendar → "Secret 
 
 Needs the owner's Feedly OPML (feedly.com/i/opml, from the web app). Tablet with the debug build, editor open on the PC and paired.
 
-1. [ ] In the editor, News widget, Feeds: Import OPML with the Feedly file: the feeds and folders appear, and after Save the articles show within a minute.
+1. [ ] In the editor, News widget, Feeds: Import OPML with the Feedly file: a folder choice appears (All feeds, then each folder); pick one and that folder's feeds are added as chips; after Save the articles show within a minute.
 2. [ ] One News widget per theme (a feed folder each): each shows only its own feeds.
 3. [ ] Each of the 8 styles (List, Cards, Hero, Ticker, Mosaic, Headlines, Photo, By source) at its default size: readable from two metres.
 4. [ ] Open an article from a feed that carries the full text: the whole article shows in the reader.
@@ -364,3 +364,6 @@ Needs the owner's Feedly OPML (feedly.com/i/opml, from the web app). Tablet with
 7. [ ] A feed that refuses automated readers shows its name with `Refuses automated readers (403)`, and the other feeds still show.
 8. [ ] The reader closes by itself at night (screen off / night mode).
 9. [ ] `adb logcat -s sidepanel` shows no errors and no article text.
+10. [ ] An `http://` feed in the OPML loads: its chip is stored as https and its articles show.
+11. [ ] While the reader is open the pages do not rotate; after Close the rotation resumes.
+12. [ ] The reader left untouched closes by itself after 5 minutes, and the rotation resumes.
