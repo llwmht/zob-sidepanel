@@ -364,6 +364,6 @@ Needs the owner's Feedly OPML (feedly.com/i/opml, from the web app). Tablet with
 7. [ ] A feed that refuses automated readers shows its name with `Refuses automated readers (403)`, and the other feeds still show.
 8. [ ] The reader closes by itself at night (screen off / night mode).
 9. [ ] `adb logcat -s sidepanel` shows no errors and no article text.
-10. [ ] An `http://` feed in the OPML loads: its chip is stored as https and its articles show.
+10. [ ] An `http://` feed in the OPML loads (upgraded to https): its articles show.
 11. [ ] While the reader is open the pages do not rotate; after Close the rotation resumes.
 12. [ ] The reader left untouched closes by itself after 5 minutes, and the rotation resumes.
