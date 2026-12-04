@@ -213,9 +213,10 @@ Each milestone ends with something the owner can install and check on the tablet
 - Screen-off with root is dropped: the device-admin permission (M4) does it on any device, rooted or not.
 - Document how to add a device's switch.
 
-Later, not planned: Linux and macOS agents, more widgets (RSS, Home Assistant, crypto
+Later, not planned: Linux and macOS agents, more widgets (Home Assistant, crypto
 prices), community widget folder. The calendar is built: M19, see
-docs/superpowers/specs/2026-12-03-m19-calendar-design.md.
+docs/superpowers/specs/2026-12-03-m19-calendar-design.md. RSS is built: M20, see
+docs/superpowers/specs/2026-12-04-m20-news-design.md.
 
 **M7 — Alerts and presence** (moved to the very end by the owner on 2026-12-03: not important now)
 - Local push endpoint (`/api/notify`) so the owner's own services can make the panel speak or flash.

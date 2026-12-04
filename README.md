@@ -69,6 +69,13 @@ Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`lon
 The links are private: anyone holding one can read that calendar. They stay on the tablet, and a paired editor can
 see them too (it edits them). A new event can take hours to appear: the provider's feed lags behind its own app.
 
+`news` shows the latest articles from your RSS feeds in eight styles: List, Cards, Hero, Ticker, Mosaic, Headlines,
+Photo and By source. Add feeds by pasting a link, or with **Import OPML**: Feedly exports one at
+feedly.com/i/opml (from the web app). `docs/feeds/suggested.opml` holds 25 suggested feeds in 5 folders; import it
+the same way. Tap an article to read it: the full article when the feed carries it, otherwise the summary and
+**Read on the site**, which opens the browser. Two honest notes: some sites refuse automated readers (403) and show
+as failing; paywalled sites show only the start of their articles.
+
 ## The look
 
 Every widget sits on a pane of clear glass over a wallpaper; the light bends at the rim of each pane. In the
