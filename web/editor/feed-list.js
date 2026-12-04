@@ -4,9 +4,9 @@ import { hostOf, MAX_FEEDS } from '../widgets/news/model.js';
 import { chipList } from './chip-list.js';
 import { parseOpml, foldersOf } from './opml.js';
 
-/** The link a typed or imported text stands for (`feed://` read as https), or null when it is not an http(s) link. */
+/** The link a typed or imported text stands for (`feed://` and http stored as https: the app fetches no cleartext), or null when it is not an http(s) link. */
 export function normalizeFeedUrl(text) {
-  const t = String(text ?? '').trim().replace(/^feed:(\/\/)?/i, (_, s) => (s ? 'https://' : ''));
+  const t = String(text ?? '').trim().replace(/^feed:(\/\/)?/i, (_, s) => (s ? 'https://' : '')).replace(/^http:\/\//i, 'https://');
   return /^https?:\/\/[^\s\/?#]+\S*$/i.test(t) ? t : null;
 }
 

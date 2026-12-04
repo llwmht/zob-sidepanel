@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeFeedUrl, choicesOf, addFeeds } from '../../web/editor/feed-list.js';
 
-test('normalizeFeedUrl accepts http(s), maps feed://, rejects the rest', () => {
+test('normalizeFeedUrl accepts http(s), stores http and feed:// as https, rejects the rest', () => {
   assert.equal(normalizeFeedUrl(' https://a.example/rss '), 'https://a.example/rss');
-  assert.equal(normalizeFeedUrl('HTTP://a.example/x'), 'HTTP://a.example/x');
+  assert.equal(normalizeFeedUrl('HTTP://a.example/x'), 'https://a.example/x');
+  assert.equal(normalizeFeedUrl('http://a.example/rss?x=http://b'), 'https://a.example/rss?x=http://b');
+  assert.equal(normalizeFeedUrl('feed:http://a.example/rss'), 'https://a.example/rss');
   assert.equal(normalizeFeedUrl('feed://a.example/rss'), 'https://a.example/rss');
   assert.equal(normalizeFeedUrl('feed:https://a.example/rss'), 'https://a.example/rss');
   for (const bad of ['', 'a.example', 'ftp://a.example', 'javascript:alert(1)', 'https://', 'https://a b', null]) assert.equal(normalizeFeedUrl(bad), null);
