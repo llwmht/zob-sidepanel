@@ -193,4 +193,18 @@ class NewsTest {
         assertEquals(clock, items.getJSONObject(0).getLong("published"))
         assertEquals(10_000L, items.getJSONObject(1).getLong("published"))
     }
+
+    @Test fun futureDateKeepsItsFirstTimeOnRefresh() {
+        next = {
+            "<rss><channel><title>H</title>" +
+                "<item><title>Future</title><guid>f</guid><link>https://h.example/f</link><pubDate>Thu, 04 Dec 2036 09:41:00 GMT</pubDate></item>" +
+                "</channel></rss>"
+        }
+        feeds("https://a"); run()
+        val first = clock
+        clock += 16 * 60_000L
+        feeds("https://a"); run()
+        assertEquals(2, calls.size)
+        assertEquals(first, feeds("https://a").row().getJSONArray("items").getJSONObject(0).getLong("published"))
+    }
 }

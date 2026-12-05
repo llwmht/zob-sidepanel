@@ -168,8 +168,13 @@ class News(
                 val e = cache.getValue(url)
                 val f = feed
                 if (f != null) {
-                    // Bodies over 200 KB are dropped; a date in the future shows as now, so it cannot stay first or hold back the new dots.
-                    e.feed = f.copy(items = f.items.map { it.copy(content = it.content?.takeIf { c -> c.length <= NEWS_MAX_BODY }, published = it.published?.coerceAtMost(t)) })
+                    // Bodies over 200 KB are dropped. A date in the future shows as the time it was first seen, so it
+                    // cannot stay first or hold back the new dots, and a refresh does not make it new again.
+                    val seen = e.feed?.items?.associate { it.id to it.published }.orEmpty()
+                    e.feed = f.copy(items = f.items.map {
+                        it.copy(content = it.content?.takeIf { c -> c.length <= NEWS_MAX_BODY },
+                            published = it.published?.let { p -> if (p > t) seen[it.id] ?: t else p })
+                    })
                     e.fetchedAt = t; e.error = null
                 } else e.error = error
                 e.lastAttempt = t
