@@ -49,10 +49,12 @@ secure, and contributors stay in JavaScript. Android code stays welcome by PR, w
 - `https://` only; up to 3 redirects, each https. Before each request the host's addresses are resolved and every one
   must be public: not loopback, any-local, link-local, site-local (10/8, 172.16/12, 192.168/16), CGNAT (100.64/10),
   multicast, IPv6 unique-local (fc00::/7), or a literal `localhost`. Else error "Private address".
-- Body at most 2 MiB ("Too large"); decoded with the Content-Type charset, else UTF-8. Timeouts: connect 4 s, read 4 s.
+- Body at most 2 MiB ("Too large"); decoded with the Content-Type charset, else UTF-8. One deadline of 4.5 s for the
+  whole call, checked before each hop and after each read ("Too slow"); connect and read timeouts are what is left of it.
 - No cookies, no cache, User-Agent `zob-sidepanel (widget)`. Logs carry the host only, on failure.
 - Its own pool (`net.` prefix in `App.executorFor`, 2 threads).
-- Errors: "Only https", "Private address", "Too large", "Too many redirects", "Offline".
+- Errors: "Only https", "Private address", "Too large", "Too slow", "Too many redirects", "Offline".
+- IPv6 forms that carry an IPv4 (IPv4-compatible, NAT64 64:ff9b::/96, 6to4 2002::/16) are judged by that IPv4.
 - The editor's sample bridge answers `net.fetch` with the browser's own `fetch` (works for CORS-open APIs).
 
 Shortcut (in the code): the address check resolves the host before the connection resolves it again, so a DNS answer

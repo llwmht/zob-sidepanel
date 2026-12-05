@@ -64,12 +64,12 @@ function that stops everything it started (timers, observers, listeners). It may
 |---|---|
 | `settings` | The widget's settings from the layout. Never trust them as HTML: set `textContent`, or escape with `esc` from `web/widgets/draw.js`. |
 | `active()` | True while the widget's page is on screen and the screen is on. Refresh and animate only then. |
-| `onWarm(fn)` | `fn` runs when the page is about to come on screen; returns a function that removes it. |
-| `onShow(fn)` | `fn` runs when the page has landed on screen; returns a function that removes it. |
+| `onWarm(fn)` | `fn` runs when the page is about to come on screen; returns a function that removes it. Absent in the editor and the preview: call `ctx.onWarm?.(fn)`. |
+| `onShow(fn)` | `fn` runs when the page has landed on screen; returns a function that removes it. Absent in the editor and the preview: call `ctx.onShow?.(fn)`. |
 | `fetch(url, opts)` | The browser's `fetch`, for sites that allow browsers (CORS). |
 | `bridge.call(method, params)` | Asks the app (a promise). The methods are in [docs/bridge.md](bridge.md). |
-| `overlay(el)` | Shows `el` over the whole panel (like the news reader); returns `close()`. |
-| `mini` | True in the editor's miniatures and the preview page: show something even without data. |
+| `overlay(el)` | Shows `el` over the whole panel (like the news reader); returns `close()`. Absent in the editor and the preview: check `if (ctx.overlay)`. |
+| `mini` | True in the editor's small miniatures (Add Widget, style picker): show something even without data. False on the tablet, on the editor's stage and in the preview page. |
 
 Helpers you can import: `web/widgets/draw.js` (`esc`, `linePath`, `fitGrid`…), `web/widgets/fit.js` (`fitText`), and
 `pollWhileActive(ctx, ms, fn)` from `web/widgets/pc-shared.js` (runs `fn` now and every `ms` while active). Base classes
@@ -79,8 +79,8 @@ from `widgets.css`: `.w` (the widget's root), `.w-title` (a title line), `.w-mut
 
 - A site that allows browsers: `ctx.fetch(url)`.
 - Any other public https site: `ctx.bridge.call('net.fetch', { url })` answers `{status, contentType, text}`. The app
-  fetches it for you (GET, https only, public addresses only, at most 2 MiB). In the preview it falls back to the
-  browser's `fetch`.
+  fetches it for you (GET, https only, public addresses only, at most 2 MiB, within 4.5 s, hosts in ASCII). In the
+  preview it falls back to the browser's `fetch`.
 - The app's own data (weather, markets, news, calendars, Spotify, the PC): the methods in [docs/bridge.md](bridge.md).
 
 Be gentle with sites: ask only while `ctx.active()`, not more than every few minutes, and show the last answer in between.
