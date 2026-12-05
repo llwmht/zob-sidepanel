@@ -165,6 +165,12 @@ function pagePanel(ed, root) {
   const page = ed.currentPage();
   const n = state.layout.pages.length;
   head(root, 'Page ' + (state.page + 1), page.id + ' · ' + page.widgets.length + (page.widgets.length === 1 ? ' widget' : ' widgets'));
+  // The name is the page's id: the panel only shows it, so any short text will do.
+  root.appendChild(box(row('Name', field('text', page.id, (v, input) => {
+    const name = v.trim().slice(0, 40);
+    if (!name || name === ed.currentPage().id) { input.value = ed.currentPage().id; return; }
+    ed.change(() => { ed.currentPage().id = name; });
+  }, { maxlength: 40 }))));
   root.appendChild(box(row('Shown for', field('number', page.duration, (v, input) => ed.edit(() => {
     ed.currentPage().duration = Math.max(5, Math.round(Number(v)) || 30);
     input.value = ed.currentPage().duration;
