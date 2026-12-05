@@ -1,0 +1,110 @@
+package io.github.llwmht.sidepanel
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URL
+
+class NetFetchTest {
+    private class FakeConn(url: String, val code: Int, val body: ByteArray = ByteArray(0), val headers: Map<String, String> = emptyMap(), val type: String? = null) :
+        HttpURLConnection(URL(url)) {
+        override fun disconnect() {}
+        override fun usingProxy() = false
+        override fun connect() {}
+        override fun getResponseCode() = code
+        override fun getHeaderField(name: String?) = headers[name]
+        override fun getInputStream(): InputStream = ByteArrayInputStream(body)
+        override fun getContentType() = type
+    }
+
+    private val ip = { s: String -> InetAddress.getByName(s) }
+    private val dns = mutableMapOf<String, List<InetAddress>>("api.example" to listOf(ip("93.184.216.34")), "other.example" to listOf(ip("8.8.8.8")))
+    private val replies = mutableMapOf<String, () -> HttpURLConnection>()
+    private val opened = ArrayList<FakeConn>()
+    private val logs = ArrayList<String>()
+    private val net = NetFetch(
+        resolve = { h -> dns[h] ?: throw java.net.UnknownHostException(h) },
+        open = { u -> (replies[u] ?: error("no reply for $u"))().also { opened.add(it as FakeConn) } },
+        log = { logs.add(it) },
+    )
+
+    private fun reply(url: String, code: Int, body: String = "", headers: Map<String, String> = emptyMap(), type: String? = "application/json") {
+        replies[url] = { FakeConn(url, code, body.toByteArray(Charsets.ISO_8859_1), headers, type) }
+    }
+
+    private fun failsWith(message: String, block: () -> Unit) {
+        try { block(); fail("expected $message") } catch (e: NetException) { assertEquals(message, e.message) }
+    }
+
+    @Test fun privateAndSpecialAddressesAreNotPublic() {
+        for (a in listOf("127.0.0.1", "::1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.62", "169.254.1.1",
+            "100.64.0.1", "224.0.0.1", "fd00::1", "fe80::1", "::ffff:192.168.1.1")) assertFalse(a, isPublicAddress(ip(a)))
+        for (a in listOf("8.8.8.8", "172.32.0.1", "100.128.0.1", "2606:4700::1111")) assertTrue(a, isPublicAddress(ip(a)))
+    }
+
+    @Test fun answersStatusTypeAndText() {
+        reply("https://api.example/v1?q=1", 200, "{\"ok\":true}")
+        val r = net.fetch("https://api.example/v1?q=1")
+        assertEquals(200, r.getInt("status"))
+        assertEquals("application/json", r.getString("contentType"))
+        assertEquals("{\"ok\":true}", r.getString("text"))
+        assertEquals("zob-sidepanel (widget)", opened[0].getRequestProperty("User-Agent"))
+        assertFalse(opened[0].useCaches)
+    }
+
+    @Test fun anyFinalStatusIsPassedThrough() {
+        reply("https://api.example/missing", 404, "nope")
+        assertEquals(404, net.fetch("https://api.example/missing").getInt("status"))
+    }
+
+    @Test fun decodesTheDeclaredCharset() {
+        reply("https://api.example/latin", 200, "café", type = "text/plain; charset=ISO-8859-1")
+        assertEquals("café", net.fetch("https://api.example/latin").getString("text"))
+    }
+
+    @Test fun onlyHttps() {
+        failsWith("Only https") { net.fetch("http://api.example/") }
+        failsWith("Only https") { net.fetch("ftp://api.example/") }
+    }
+
+    @Test fun privateHostsAreRefused() {
+        dns["mixed.example"] = listOf(ip("8.8.8.8"), ip("10.0.0.1"))
+        failsWith("Private address") { net.fetch("https://mixed.example/") }
+        failsWith("Private address") { net.fetch("https://localhost/") }
+        failsWith("Private address") { net.fetch("https://192.168.1.62:8770/api/layout") }
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test fun redirectsAreCheckedLikeTheFirstRequest() {
+        reply("https://api.example/a", 302, headers = mapOf("Location" to "https://127.0.0.1/secret"))
+        failsWith("Private address") { net.fetch("https://api.example/a") }
+        reply("https://api.example/b", 301, headers = mapOf("Location" to "http://other.example/"))
+        failsWith("Only https") { net.fetch("https://api.example/b") }
+        reply("https://api.example/c", 302, headers = mapOf("Location" to "/d"))
+        reply("https://api.example/d", 200, "done")
+        assertEquals("done", net.fetch("https://api.example/c").getString("text"))
+    }
+
+    @Test fun atMostThreeRedirects() {
+        for (i in 0..4) reply("https://api.example/r$i", 302, headers = mapOf("Location" to "https://api.example/r${i + 1}"))
+        failsWith("Too many redirects") { net.fetch("https://api.example/r0") }
+    }
+
+    @Test fun bodiesOverTwoMebibytesAreRefused() {
+        replies["https://api.example/big"] = { FakeConn("https://api.example/big", 200, ByteArray(2 * 1024 * 1024 + 1)) }
+        failsWith("Too large") { net.fetch("https://api.example/big") }
+    }
+
+    @Test fun logsCarryTheHostOnly() {
+        replies["https://api.example/secret-path?token=abc"] = { throw java.io.IOException("boom") }
+        failsWith("Offline") { net.fetch("https://api.example/secret-path?token=abc") }
+        assertTrue(logs.isNotEmpty())
+        assertTrue(logs.none { it.contains("secret") || it.contains("token") })
+    }
+}
