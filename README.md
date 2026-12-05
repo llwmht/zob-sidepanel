@@ -1,43 +1,95 @@
-# zob-sidepanel
+<p align="center">
+  <img src="docs/images/home.jpg" alt="The Home page on a tablet: a day-ring clock, the moon, the battery, the year in dots and today's calendar, on clear glass panes over a red wallpaper" width="100%">
+</p>
 
-Turn an old Android phone or tablet into an always-on widget panel next to your computer.
+<h1 align="center">zob-sidepanel</h1>
 
-zob-sidepanel replaces the Android home screen with pages of widgets: a clock, the weather, any web
-page, your music. It works on its own with just Wi-Fi and a charger. Later it will also pair with a
-small agent on your PC for hardware stats, what is playing, Claude Code sessions and macro buttons.
+<p align="center">
+  <b>Turn an old Android tablet or phone into an always-on widget panel next to your computer.</b><br>
+  Clocks, weather, calendars, markets, news, music and your PC, on panes of liquid glass.
+</p>
 
-**Status: early development.** Nothing is usable yet. The design and roadmap are in
-[docs/PLAN.md](docs/PLAN.md).
+<p align="center">
+  <a href="https://github.com/llwmht/zob-sidepanel/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/llwmht/zob-sidepanel?label=download"></a>
+  <img alt="Android 7.0 or newer" src="https://img.shields.io/badge/Android-7.0%2B-3ddc84">
+  <img alt="No root needed" src="https://img.shields.io/badge/root-not%20needed-555">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-- Android 7.0 or newer, no root needed (root unlocks extras such as a charge limit).
-- Widgets are plain HTML and JavaScript.
-- Layouts are edited from a browser on another device.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#the-editor">Editor</a> ·
+  <a href="#install-a-release">Install</a> ·
+  <a href="#connected-mode-windows-pc">PC agent</a>
+</p>
+
+zob-sidepanel replaces the Android home screen with pages of widgets that turn by themselves. It runs on its own
+with Wi-Fi and a charger: no account, no cloud, no PC needed. Pair it with the small Windows agent and it also
+shows your PC's stats, what it plays, your Claude Code sessions and buttons for your shortcuts.
+
+## Features
+
+- **13 widgets, about 130 styles.** Clock (18 styles, from a flip clock to the moon and a world clock), weather,
+  calendar, markets, news, Spotify, battery, web page, and five PC widgets.
+- **Works on its own.** Weather from Open-Meteo, quotes from Yahoo Finance, news from any RSS feed, your iCloud,
+  Google or Outlook calendars, any web page that allows framing, Spotify with your own account.
+- **Liquid glass.** Each widget sits on a pane of clear glass that bends the light at its rim, over 18
+  generated wallpapers (some animated) or your own photo. Frosted and subtle presets, or tune it with sliders.
+- **Edit from any browser** on your Wi-Fi: drag, resize, pick a style with a live preview, then preview it on
+  the tablet or save. **Add Page** starts from a blank page or one of 13 templates.
+- **Read the news** on the tablet: touch an article and it opens in a reader, with the full text when the feed
+  carries it.
+- **Made to stay on.** Pages slide from one to the next, a night schedule dims to a clock, a burn-in guard moves
+  the panel a few pixels, and with root a charge limit keeps the battery healthy.
+- **Connected mode.** The Windows agent adds CPU, GPU and RAM gauges, now playing with volume, Claude Code usage
+  and sessions, shortcut buttons, and switching between several PCs.
+- **Old hardware welcome.** Android 7.0 with a Chromium 88+ WebView is enough. Built and tested on an NVIDIA
+  Shield Tablet K1 (2 GB of RAM).
+
+## Screenshots
+
+Rendered from the app's page templates with its sample data, at the tablet's 1920 × 1200.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/my-day.jpg" alt="My day: a large clock, the hourly weather, today's agenda and headlines"><br><b>My day</b>: the time, the hours ahead, your agenda and the headlines.</td>
+    <td width="50%"><img src="docs/images/markets.jpg" alt="Markets: a ticker, a spotlight on one index, a 30-day comparison and the day's range"><br><b>Markets</b>: a ticker, a spotlight, 30 days compared, the day's range.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/news.jpg" alt="News: a ticker, a hero article and lists of headlines from several feeds"><br><b>News</b>: one widget per topic, eight styles.</td>
+    <td><img src="docs/images/weather.jpg" alt="Weather: a seven-day band, a week heatmap and a weather clock"><br><b>Weather</b>: the week, hour by hour, and a weather clock.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/bedside.jpg" alt="Bedside: a big flip clock, the moon phase, the coming days and the battery"><br><b>Bedside</b>: readable from across the room.</td>
+    <td><img src="docs/images/kitchen.jpg" alt="Kitchen: a focus timer, a countdown, the weather, today's calendar and a news photo"><br><b>Kitchen</b>: a timer, a countdown, the weather and the day.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/gaming.jpg" alt="Gaming setup: PC gauges, the cover of what plays, shortcut keys and a PC switcher"><br><b>Gaming setup</b>: your PC at a glance (needs the agent).</td>
+    <td><img src="docs/images/spotify.jpg" alt="Spotify: the queue, a spectrum, the playing track in a ring and recently played"><br><b>Spotify</b>: what plays, what comes next, what played.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/crypto.jpg" alt="Crypto: a ticker, coin tiles, a bitcoin chart and crypto news"><br><b>Crypto</b>: the main coins and their news.</td>
+    <td><img src="docs/images/world.jpg" alt="World: clocks in several cities, a day timeline and world indices"><br><b>World</b>: clocks around the world and market opens.</td>
+  </tr>
+</table>
+
+## The editor
+
+Open the editor from any browser on the same Wi-Fi. It shows your pages with the real widgets: drag to move, drag
+a corner to resize, pick a style from live previews, then **Preview on Tablet** or **Save**.
+
+<p align="center"><img src="docs/images/editor.jpg" alt="The editor: the list of pages on the left, the tablet's page in the middle, the page's settings on the right" width="100%"></p>
+
+**Add Page** offers a blank page or a ready-made template, each shown as a live miniature.
+
+<p align="center"><img src="docs/images/editor-add-page.jpg" alt="The Add Page sheet: Blank page and thirteen page templates with live miniatures" width="100%"></p>
 
 ## Install a release
 
 Download `zob-sidepanel-vX.Y.Z.apk` from the [releases](https://github.com/llwmht/zob-sidepanel/releases),
 allow installing apps from your browser or file manager, and open it. The first run asks you to make it the
 home screen and to pick a starting layout. Android 7.0 or newer.
-
-## Try it (developers)
-
-Needs JDK 17+ and the Android SDK. Build and install the debug APK on a device with USB debugging:
-
-```powershell
-.\gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-Make it the home app, and go back to the stock launcher:
-
-```powershell
-adb shell cmd package set-home-activity io.github.llwmht.sidepanel/.PanelActivity
-adb shell cmd package set-home-activity com.android.launcher3/.Launcher
-```
-
-The second command uses the stock launcher of the reference device; use your launcher's component
-(`adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME`).
-On the device: Settings, Apps, gear icon, Home app. Uninstalling the app also restores the previous home.
 
 ## Layouts
 
@@ -57,8 +109,10 @@ For scripted setups, a layout file can also be pushed to a debug build:
 .\device\push-layout.ps1 path\to\layout.json
 ```
 
-Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, set `latitude`/`longitude`),
-`web-page` (a web page in a frame, with zoom, dark and locked options).
+Built-in widgets: `clock`, `battery`, `weather` (Open-Meteo, pick a city), `web-page` (a web page in a frame,
+with zoom, dark and locked options), `markets` (Yahoo Finance quotes: indices, stocks, crypto, currencies) and
+`spotify` (Spotify Premium; bring your own Spotify developer client id, set in the editor, then **Connect Spotify**
+in the panel's Settings).
 
 `calendar` shows your week from up to four calendar links (Google, iCloud, Outlook) in four styles. Where to find a link:
 
@@ -82,8 +136,8 @@ failing too; paywalled sites show only the start of their articles.
 Every widget sits on a pane of clear glass over a wallpaper; the light bends at the rim of each pane. In the
 editor, under **Tablet**:
 
-- **Wallpaper**: four generated wallpapers (Strands, Chrome, Bloom and Frames); **Shuffle** draws a new variant of
-  the current one. **Upload Image** sends your own picture: the editor scales it to cover the tablet's
+- **Wallpaper**: 18 generated wallpapers, some animated, or a slideshow of them; **Shuffle** draws a new variant
+  of the current one. **Upload Image** sends your own picture: the editor scales it to cover the tablet's
   screen and sends it as a JPEG (at most 3 MiB; a busy photo is encoded again at a lower quality first).
   The tablet shows it at once as a preview (**Discard** drops it), and it stays after a Save. **Remove Image**
   goes back to the last generated wallpaper, also at once.
@@ -116,6 +170,26 @@ Optional requirements:
   file instead (format in [docs/agent.md](docs/agent.md)).
 - [PawnIO](https://pawnio.eu/) for the CPU temperature, installed by you with its official installer; the
   agent must also run as administrator (the installed logon task does).
+
+## Try it (developers)
+
+Needs JDK 17+ and the Android SDK. Build and install the debug APK on a device with USB debugging:
+
+```powershell
+.\gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Make it the home app, and go back to the stock launcher:
+
+```powershell
+adb shell cmd package set-home-activity io.github.llwmht.sidepanel/.PanelActivity
+adb shell cmd package set-home-activity com.android.launcher3/.Launcher
+```
+
+The second command uses the stock launcher of the reference device; use your launcher's component
+(`adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME`).
+On the device: Settings, Apps, gear icon, Home app. Uninstalling the app also restores the previous home.
 
 ## Credits
 
