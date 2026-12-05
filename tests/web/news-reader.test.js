@@ -90,3 +90,30 @@ test('Close calls the overlay close', () => {
   btn(el, 'Close').on.click();
   assert.equal(closed.length, 1);
 });
+
+test('the picture opens the article and scrolls with it, once, its URL escaped', async () => {
+  const pic = (html) => (_m, p) => Promise.resolve({ html, link: 'l', source: 's', image: 'https://i.test/a.jpg?x=1&y="2"' });
+  let { iframe } = setup(pic('<p>Body</p>'));
+  await flush();
+  assert.ok(iframe._srcdoc.includes('<body><img class="nr-lead" alt="" src="https://i.test/a.jpg?x=1&amp;y=&quot;2&quot;"><p>Body</p>'));
+  mock.timers.reset();
+  ({ iframe } = setup(pic('<img src="https://i.test/a.jpg?x=1&y="2""><p>Body</p>')));
+  await flush();
+  assert.ok(!iframe._srcdoc.includes('class="nr-lead"'));
+  mock.timers.reset();
+  ({ iframe } = setup(pic('<img src="https://i.test/a.jpg?x=1&amp;y=&quot;2&quot;"><p>Body</p>'))); // as the sanitizer writes it
+  await flush();
+  assert.ok(!iframe._srcdoc.includes('class="nr-lead"'));
+});
+
+test('summary-only: the picture sits in the scrolling text, above the summary', async () => {
+  const items = ITEMS.map((x) => ({ ...x, image: 'https://i.test/' + x.id + '.jpg' }));
+  let el;
+  mock.timers.enable({ apis: ['Date'], now: NOW });
+  openReader({ overlay: (e) => { el = e; return () => {}; }, bridge: { call: () => Promise.resolve({}) } }, items, 2);
+  await flush();
+  const text = find(el, (x) => x.className === 'nr-text');
+  assert.equal(text.children[0].tag, 'img');
+  assert.equal(text.children[0].src, 'https://i.test/a2.jpg');
+  assert.match(text.textContent, /Summary 2/);
+});
