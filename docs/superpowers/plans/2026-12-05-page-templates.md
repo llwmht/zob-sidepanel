@@ -221,7 +221,7 @@ git commit -m "feat(editor): Add Page offers a blank page or a template"
 ### Task 4: Docs and the K1 check
 
 **Files:**
-- Modify: `README.md` (the editor section: Add Page offers templates)
+- Modify: `README.md` (after the "Edit from another device" paragraph, ~line 47: Add Page offers templates)
 - Modify: `docs/device-checks.md` (CRLF line endings: keep them) — a "Page templates" section
 
 **Interfaces:** none.
