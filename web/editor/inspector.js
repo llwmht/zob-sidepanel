@@ -217,13 +217,61 @@ function spotifyPanel(ed, root) {
     if (!/^[A-Za-z0-9]{1,64}$/.test(id) && id !== '') { input.value = ed.state.layout.settings.spotify.clientId; ed.status('A client ID has letters and digits only', true); return; }
     ed.edit(() => { ed.state.layout.settings.spotify.clientId = id; });
   }))));
-  const cap = caption('Create an app on the ');
-  const a = el('a', '', 'Spotify developer dashboard');
-  a.href = 'https://developer.spotify.com/dashboard';
-  a.target = '_blank';
-  a.rel = 'noopener';
-  cap.append(a, ' and register the redirect URI ', el('code', '', 'http://127.0.0.1:8770/spotify/callback'), '. Then connect from Settings on the tablet');
-  root.appendChild(cap);
+  root.appendChild(caption('Each person brings their own Spotify app: Spotify only opens its API to apps it has reviewed. It takes five minutes, once'));
+  root.appendChild(spotifySteps(ed));
+}
+
+const REDIRECT_URI = 'http://127.0.0.1:8770/spotify/callback';
+
+/** Copies text; the editor is plain HTTP on the LAN, where navigator.clipboard is missing, so a selection fallback. */
+function copyText(text) {
+  const bySelection = () => {
+    const t = el('textarea');
+    t.value = text;
+    t.setAttribute('readonly', '');
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { /* refused */ }
+    t.remove();
+    return ok;
+  };
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, bySelection);
+  return Promise.resolve(bySelection());
+}
+
+/** The step-by-step guide to create a Spotify app and connect the tablet. */
+function spotifySteps(ed) {
+  const ol = el('ol', 'steps');
+  const step = (...parts) => { const li = el('li'); li.append(...parts); ol.appendChild(li); return li; };
+  const link = el('a', '', 'Spotify developer dashboard');
+  link.href = 'https://developer.spotify.com/dashboard';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  step('Open the ', link, ' and sign in with your Spotify account (Premium, to control playback).');
+  step('Click ', el('b', '', 'Create app'), '. Any name and description will do.');
+  const uri = el('input', 'copyable');
+  uri.type = 'text';
+  uri.readOnly = true;
+  uri.value = REDIRECT_URI;
+  uri.setAttribute('aria-label', 'Redirect URI');
+  uri.addEventListener('focus', () => uri.select());
+  const copy = el('button', 'tb', 'Copy');
+  copy.type = 'button';
+  copy.addEventListener('click', () => copyText(REDIRECT_URI).then((ok) => {
+    if (ok) ed.status('Redirect URI copied');
+    else { uri.focus(); ed.status('Press Ctrl+C to copy it', true); }
+  }));
+  const line = el('span', 'copyline');
+  line.append(uri, copy);
+  step('Under ', el('b', '', 'Redirect URIs'), ', add this one exactly, then click Add:', line);
+  step('Tick ', el('b', '', 'Web API'), ', accept the terms and click ', el('b', '', 'Save'), '.');
+  step("Open the app's ", el('b', '', 'Settings'), ', copy its ', el('b', '', 'Client ID'), ', paste it above and click ', el('b', '', 'Save'), ' in the editor.');
+  step('On the tablet: ', el('b', '', 'Settings'), ', ', el('b', '', 'Connect Spotify'), ', and sign in.');
+  step('Someone else on the same app? Add their Spotify email under ', el('b', '', 'User Management'), ' in the dashboard (Spotify allows a few people per app).');
+  return ol;
 }
 
 const look = (ed) => ed.state.layout.settings.look;
