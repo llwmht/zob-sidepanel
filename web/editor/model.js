@@ -58,6 +58,16 @@ export function addPage(layout) {
   return page;
 }
 
+/** Appends a copy of a template's page, named after it ("Weather", then "Weather 2"…), and returns it. */
+export function addPageFrom(layout, template) {
+  const taken = new Set(layout.pages.map((p) => p.id));
+  let id = template.name;
+  for (let n = 2; taken.has(id); n++) id = template.name + ' ' + n;
+  const page = { id, duration: template.duration, wallpaper: null, widgets: JSON.parse(JSON.stringify(template.widgets)) };
+  layout.pages.push(page);
+  return page;
+}
+
 /** Removes page i unless it is the last one. Returns whether it removed. */
 export function removePage(layout, i) {
   if (layout.pages.length < 2) return false;
