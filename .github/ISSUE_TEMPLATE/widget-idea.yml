@@ -1,0 +1,22 @@
+name: Widget idea
+description: Suggest a widget, or say you would like to build one
+labels: ["widget idea"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would it show?
+      description: The information or controls, and why you'd want them on an always-on panel.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where does the data come from?
+      description: A public API, a website, the app's existing data (weather, markets, news, calendar, Spotify, your PC)…
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it
+      options:
+        - label: I'd like to build it myself (see CONTRIBUTING.md)

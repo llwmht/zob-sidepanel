@@ -21,7 +21,8 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#the-editor">Editor</a> ·
   <a href="#install-a-release">Install</a> ·
-  <a href="#connected-mode-windows-pc">PC agent</a>
+  <a href="#connected-mode-windows-pc">PC agent</a> ·
+  <a href="#contributing">Contributing</a>
 </p>
 
 zob-sidepanel replaces the Android home screen with pages of widgets that turn by themselves. It runs on its own
@@ -190,6 +191,13 @@ adb shell cmd package set-home-activity com.android.launcher3/.Launcher
 The second command uses the stock launcher of the reference device; use your launcher's component
 (`adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME`).
 On the device: Settings, Apps, gear icon, Home app. Uninstalling the app also restores the previous home.
+
+## Contributing
+
+Widgets are folders of plain JavaScript: copy the starter in [docs/widget-template/](docs/widget-template/), preview it
+in your browser without a tablet, and send a pull request. Widgets that need data from any public site can ask the app
+to fetch it (`net.fetch`). Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/widgets.md](docs/widgets.md);
+Android pull requests are welcome too.
 
 ## Credits
 
