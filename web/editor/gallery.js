@@ -16,8 +16,8 @@ function el(tag, cls, text) {
   return e;
 }
 
-/** Mounts a miniature of a `type` widget, `w` × `h` cells with `settings`, in `pv` once its frame has loaded. Returns its unmount. */
-export function miniature(ed, pv, type, w, h, settings) {
+/** A hidden frame.html?mini sized to the tablet in `pv`; `fit(frame)` renders and places it once loaded. Returns its unmount. */
+function miniFrame(ed, pv, fit) {
   const { width, height } = ed.state.device;
   const iframe = el('iframe', 'mini');
   iframe.tabIndex = -1;
@@ -27,41 +27,38 @@ export function miniature(ed, pv, type, w, h, settings) {
   iframe.style.height = height + 'px';
   iframe.src = 'frame.html?mini';
   iframe.addEventListener('load', () => {
-    const frame = iframe.contentWindow.frame;
-    frame.render({ widgets: [{ id: 'mini', type, x: 0, y: 0, w, h, settings }] });
-    const r = frame.cellRect();
-    if (!r) return;
-    // Fit the cell inside the preview box, centred.
-    const k = Math.min(pv.clientWidth / r.width, pv.clientHeight / r.height) * 0.9;
-    const x = (pv.clientWidth - r.width * k) / 2 - r.left * k;
-    const y = (pv.clientHeight - r.height * k) / 2 - r.top * k;
-    iframe.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + k + ')';
+    const frame = iframe.contentWindow && iframe.contentWindow.frame;
+    if (!frame) return; // frame.js failed to load: the card stays without a miniature
+    const t = fit(frame, width, height);
+    if (!t) return;
+    iframe.style.transform = t;
     iframe.classList.add('ready');
   });
   pv.appendChild(iframe);
   return () => { try { iframe.contentWindow.frame.destroy(); } catch (e) { /* not loaded yet */ } iframe.remove(); };
 }
 
+/** Mounts a miniature of a `type` widget, `w` × `h` cells with `settings`, in `pv` once its frame has loaded. Returns its unmount. */
+export function miniature(ed, pv, type, w, h, settings) {
+  return miniFrame(ed, pv, (frame) => {
+    frame.render({ widgets: [{ id: 'mini', type, x: 0, y: 0, w, h, settings }] });
+    const r = frame.cellRect();
+    if (!r) return null;
+    // Fit the cell inside the preview box, centred.
+    const k = Math.min(pv.clientWidth / r.width, pv.clientHeight / r.height) * 0.9;
+    const x = (pv.clientWidth - r.width * k) / 2 - r.left * k;
+    const y = (pv.clientHeight - r.height * k) / 2 - r.top * k;
+    return 'translate(' + x + 'px, ' + y + 'px) scale(' + k + ')';
+  });
+}
+
 /** Mounts a miniature of a whole page (its `widgets`), the tablet's screen scaled to fit `pv`. Returns its unmount. */
 export function pageMiniature(ed, pv, widgets) {
-  const { width, height } = ed.state.device;
-  const iframe = el('iframe', 'mini');
-  iframe.tabIndex = -1;
-  iframe.title = '';
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.width = width + 'px';
-  iframe.style.height = height + 'px';
-  iframe.src = 'frame.html?mini';
-  iframe.addEventListener('load', () => {
-    iframe.contentWindow.frame.render({ widgets });
+  return miniFrame(ed, pv, (frame, width, height) => {
+    frame.render({ widgets });
     const k = Math.min(pv.clientWidth / width, pv.clientHeight / height);
-    const x = (pv.clientWidth - width * k) / 2;
-    const y = (pv.clientHeight - height * k) / 2;
-    iframe.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + k + ')';
-    iframe.classList.add('ready');
+    return 'translate(' + (pv.clientWidth - width * k) / 2 + 'px, ' + (pv.clientHeight - height * k) / 2 + 'px) scale(' + k + ')';
   });
-  pv.appendChild(iframe);
-  return () => { try { iframe.contentWindow.frame.destroy(); } catch (e) { /* not loaded yet */ } iframe.remove(); };
 }
 
 /** A card: preview box, name, description. */

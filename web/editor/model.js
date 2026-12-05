@@ -63,7 +63,7 @@ export function addPageFrom(layout, template) {
   const taken = new Set(layout.pages.map((p) => p.id));
   let id = template.name;
   for (let n = 2; taken.has(id); n++) id = template.name + ' ' + n;
-  const page = { id, duration: template.duration, wallpaper: null, widgets: JSON.parse(JSON.stringify(template.widgets)) };
+  const page = { id, duration: template.duration, widgets: JSON.parse(JSON.stringify(template.widgets)) };
   layout.pages.push(page);
   return page;
 }

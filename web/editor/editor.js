@@ -112,15 +112,20 @@ function drawSidebar() {
       refresh();
     }));
   });
-  const add = item('plus', 'Add Page', '', false, () => openPageSheet(ed, (tpl) => ed.change(() => {
-    if (tpl) {
-      // Settings the template leaves out start from the manifest, as for a widget added from the gallery.
-      for (const w of addPageFrom(state.layout, tpl).widgets) w.settings = Object.assign(defaultSettings(manifestOf(w.type)), w.settings);
-    } else addPage(state.layout);
-    state.page = state.layout.pages.length - 1;
-    state.selected = null;
-    state.panel = 'page';
-  })));
+  const add = item('plus', 'Add Page', '', false, () => openPageSheet(ed, (tpl) => {
+    ed.change(() => {
+      if (tpl) {
+        // Settings the template leaves out start from the manifest, as for a widget added from the gallery.
+        for (const w of addPageFrom(state.layout, tpl).widgets) w.settings = Object.assign(defaultSettings(manifestOf(w.type)), w.settings);
+      } else addPage(state.layout);
+      state.page = state.layout.pages.length - 1;
+      state.selected = null;
+      state.panel = 'page';
+    });
+    // The sidebar was drawn again: keep the keyboard on the new page.
+    const items = document.querySelectorAll('#pages .item');
+    if (items[state.page]) items[state.page].focus();
+  }));
   add.classList.add('add');
   pages.appendChild(add);
 
