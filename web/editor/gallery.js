@@ -61,6 +61,14 @@ export function pageMiniature(ed, pv, widgets) {
   });
 }
 
+/** A contributed widget's credit from its manifest's `author` ("Name" or {name, url}): "by Name", or "" without one. */
+export function authorOf(manifest) {
+  const a = manifest && manifest.author;
+  const name = typeof a === 'string' ? a : a && typeof a === 'object' && typeof a.name === 'string' ? a.name : '';
+  const n = name.trim().slice(0, 60);
+  return n ? 'by ' + n : '';
+}
+
 /** A card: preview box, name, description. */
 function card(name, description, onClick) {
   const c = el('button', 'card');
@@ -125,6 +133,8 @@ export function openGallery(ed) {
     for (const entry of ed.state.catalog) {
       const m = entry.manifest;
       const { card: c, pv } = card(m.name, m.description, () => { close(); ed.addWidget(entry.type); });
+      const by = authorOf(m);
+      if (by) c.appendChild(el('div', 'by', by));
       gallery.appendChild(c);
       const size = m.defaultSize || { w: 4, h: 2 };
       unmounts.push(miniature(ed, pv, entry.type, size.w, size.h, Object.assign(ed.defaultSettings(m), SAMPLE_SETTINGS[entry.type])));
