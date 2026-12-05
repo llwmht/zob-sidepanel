@@ -113,3 +113,15 @@ test('markets.quotes rolling windows: times parallel to series, crypto around th
     assert.equal(btc.series[btc.series.length - 1], btc.price);
   }
 });
+
+test('net.fetch in the sample bridge uses the browser fetch and refuses plain http', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => ({ status: 200, headers: { get: (h) => (h === 'content-type' ? 'application/json' : null) }, text: async () => '{"u":"' + url + '"}' });
+  try {
+    assert.deepEqual(await sampleBridge.call('net.fetch', { url: 'https://api.example/x' }),
+      { status: 200, contentType: 'application/json', text: '{"u":"https://api.example/x"}' });
+    await assert.rejects(sampleBridge.call('net.fetch', { url: 'http://api.example/x' }), /Only https/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -196,6 +196,7 @@ input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offs
 .pv .mini.ready { visibility: visible; }
 .card .n { font-weight: 600; padding: 0 4px; }
 .card .d { font-size: 12px; color: var(--label-2); padding: 0 4px 4px; }
+.card .by { font-size: 11px; color: var(--label-3); padding: 0 4px 4px; margin-top: -2px; }
 .gallery.pages .card .pv { aspect-ratio: 16 / 10; }
 .card .pv.blank { display: flex; align-items: center; justify-content: center; color: var(--label-2); }
 .card .pv.blank svg { width: 40px; height: 40px; }

@@ -234,6 +234,13 @@ const ANSWERS = {
   'pc.action': () => ({ ok: true }),
   'pc.select': () => null,
   'web.framing': () => ({ framing: 'allowed' }),
+  // The browser's own fetch: works in the preview for sites that allow CORS; the tablet's net.fetch has no such limit.
+  'net.fetch': async (p) => {
+    const url = String((p && p.url) || '');
+    if (!/^https:\/\//i.test(url)) throw new Error('Only https');
+    const r = await fetch(url);
+    return { status: r.status, contentType: r.headers.get('content-type') || '', text: await r.text() };
+  },
 };
 for (const a of ['play', 'pause', 'next', 'previous', 'seek', 'volume', 'transfer', 'shuffle', 'repeat', 'addToQueue', 'like']) ANSWERS['spotify.' + a] = () => null;
 
