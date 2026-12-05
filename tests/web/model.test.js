@@ -135,11 +135,11 @@ test('the style picker is keyed by widget, size and every setting but the style'
 
 const TPL = { key: 'weather', name: 'Weather', duration: 45, widgets: [{ id: 'band', type: 'weather', x: 0, y: 0, w: 12, h: 4, settings: { style: 'band', latitude: 48.8566 } }] };
 
-test('a page from a template: appended, its name, duration, no wallpaper, widgets copied deep', () => {
+test('a page from a template: appended, its name, duration, no wallpaper key, widgets copied deep', () => {
   const layout = { pages: [{ id: 'home', duration: 30, widgets: [] }] };
   const p = addPageFrom(layout, TPL);
   assert.equal(layout.pages[1], p);
-  assert.deepEqual([p.id, p.duration, p.wallpaper], ['Weather', 45, null]);
+  assert.deepEqual([p.id, p.duration, 'wallpaper' in p], ['Weather', 45, false]); // like a blank page: no wallpaper key
   p.widgets[0].settings.style = 'now';
   p.widgets[0].x = 3;
   assert.equal(TPL.widgets[0].settings.style, 'band');
