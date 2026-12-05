@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Widget preview</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <style>
+    body { margin: 0; padding: 24px; background: #0b0d12; color: var(--label); font: 14px/1.4 Inter, system-ui, sans-serif; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    p { margin: 0 0 16px; color: var(--label-2); }
+    a { color: #7fb2ff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); gap: 20px; }
+    figure { margin: 0; }
+    .box { position: relative; width: 480px; height: 300px; overflow: hidden; border-radius: 12px; background: #000; }
+    .box iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; visibility: hidden; }
+    .box iframe.ready { visibility: visible; }
+    figcaption { margin-top: 6px; color: var(--label-2); }
+    .bad { color: #ff6b6b; }
+  </style>
+  <script type="module" src="preview.js"></script>
+</head>
+<body>
+  <h1 id="title">Widget preview</h1>
+  <p id="info">Open this page as <code>/dev/preview.html?type=&lt;widget folder&gt;</code>, optionally with <code>&amp;w=6&amp;h=4</code>.</p>
+  <div class="grid" id="grid"></div>
+</body>
+</html>

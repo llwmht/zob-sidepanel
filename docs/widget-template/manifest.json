@@ -1,0 +1,13 @@
+{
+  "name": "Quote",
+  "description": "A short quote that changes every minute",
+  "author": { "name": "Your Name", "url": "https://github.com/your-name" },
+  "defaultSize": { "w": 6, "h": 2 },
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "card", "preview": true,
+      "options": [["card", "Card"], ["big", "Big"]]
+    },
+    "title": { "type": "string", "default": "Quote", "label": "Title (empty = none)" }
+  }
+}
