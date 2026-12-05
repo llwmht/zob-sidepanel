@@ -367,3 +367,12 @@ Needs the owner's Feedly OPML (feedly.com/i/opml, from the web app). Tablet with
 10. [ ] An `http://` feed in the OPML loads (upgraded to https): its articles show.
 11. [ ] While the reader is open the pages do not rotate; after Close the rotation resumes.
 12. [ ] The reader left untouched closes by itself after 5 minutes, and the rotation resumes.
+
+## Page templates
+
+Tablet with the debug build, editor open on the PC. Do not Save: use Preview, then Discard.
+
+1. [ ] Add Page opens a sheet: Blank page first, then 13 templates, each with a miniature of its page.
+2. [ ] Add Page → Home, then Add Page → Kitchen: two pages named after them, each selected when added.
+3. [ ] Preview on Tablet: both pages show on the K1; the calendars ask for a link, the weather is Paris, the news widgets load articles.
+4. [ ] Discard: the tablet goes back to its saved layout (same md5 as before the check).
