@@ -1,6 +1,10 @@
 // Add Widget: a sheet with one card per widget type, each with a live miniature (the widget at its default
 // size, drawn by frame.html with the sample bridge, cropped to its cell and scaled), its name and description.
 // The miniatures are unmounted and their frames removed when the sheet closes.
+// Add Page: the same sheet with Blank page and the page templates, each a miniature of the whole page.
+
+import { icon } from '../shared/icons.js';
+import { TEMPLATES } from './templates.js';
 
 // Settings a miniature needs to show something real (the weather widget has no place by default).
 const SAMPLE_SETTINGS = { weather: { label: 'Paris', latitude: 48.85, longitude: 2.35 } };
@@ -38,7 +42,43 @@ export function miniature(ed, pv, type, w, h, settings) {
   return () => { try { iframe.contentWindow.frame.destroy(); } catch (e) { /* not loaded yet */ } iframe.remove(); };
 }
 
-export function openGallery(ed) {
+/** Mounts a miniature of a whole page (its `widgets`), the tablet's screen scaled to fit `pv`. Returns its unmount. */
+export function pageMiniature(ed, pv, widgets) {
+  const { width, height } = ed.state.device;
+  const iframe = el('iframe', 'mini');
+  iframe.tabIndex = -1;
+  iframe.title = '';
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.width = width + 'px';
+  iframe.style.height = height + 'px';
+  iframe.src = 'frame.html?mini';
+  iframe.addEventListener('load', () => {
+    iframe.contentWindow.frame.render({ widgets });
+    const k = Math.min(pv.clientWidth / width, pv.clientHeight / height);
+    const x = (pv.clientWidth - width * k) / 2;
+    const y = (pv.clientHeight - height * k) / 2;
+    iframe.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + k + ')';
+    iframe.classList.add('ready');
+  });
+  pv.appendChild(iframe);
+  return () => { try { iframe.contentWindow.frame.destroy(); } catch (e) { /* not loaded yet */ } iframe.remove(); };
+}
+
+/** A card: preview box, name, description. */
+function card(name, description, onClick) {
+  const c = el('button', 'card');
+  c.type = 'button';
+  const pv = el('div', 'pv');
+  c.append(pv, el('div', 'n', name), el('div', 'd', description || ''));
+  c.addEventListener('click', onClick);
+  return { card: c, pv };
+}
+
+/**
+ * A modal sheet titled `titleText` (one at a time): Cancel, Escape and the scrim close it, Tab stays inside,
+ * focus goes back to the opener. `fill(gallery, close, unmounts)` adds the cards once the sheet is shown.
+ */
+function openSheet(titleText, cls, fill) {
   if (document.querySelector('.sheet')) return;
   const opener = document.activeElement;
   const scrim = el('div', 'scrim');
@@ -47,12 +87,12 @@ export function openGallery(ed) {
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-labelledby', 'sheet-title');
   const header = el('header');
-  const title = el('h2', '', 'Add Widget');
+  const title = el('h2', '', titleText);
   title.id = 'sheet-title';
   const cancel = el('button', 'tb', 'Cancel');
   cancel.type = 'button';
   header.append(title, cancel);
-  const gallery = el('div', 'gallery');
+  const gallery = el('div', 'gallery' + (cls ? ' ' + cls : ''));
   sheet.append(header, gallery);
   document.body.append(scrim, sheet);
 
@@ -78,17 +118,34 @@ export function openGallery(ed) {
   scrim.addEventListener('click', close);
   cancel.addEventListener('click', close);
 
-  for (const entry of ed.state.catalog) {
-    const m = entry.manifest;
-    const card = el('button', 'card');
-    card.type = 'button';
-    const pv = el('div', 'pv');
-    card.append(pv, el('div', 'n', m.name), el('div', 'd', m.description || ''));
-    card.addEventListener('click', () => { close(); ed.addWidget(entry.type); });
-    gallery.appendChild(card);
-    const size = m.defaultSize || { w: 4, h: 2 };
-    unmounts.push(miniature(ed, pv, entry.type, size.w, size.h, Object.assign(ed.defaultSettings(m), SAMPLE_SETTINGS[entry.type])));
-  }
+  fill(gallery, close, unmounts);
   const firstCard = gallery.querySelector('.card');
   if (firstCard) firstCard.focus();
+}
+
+export function openGallery(ed) {
+  openSheet('Add Widget', '', (gallery, close, unmounts) => {
+    for (const entry of ed.state.catalog) {
+      const m = entry.manifest;
+      const { card: c, pv } = card(m.name, m.description, () => { close(); ed.addWidget(entry.type); });
+      gallery.appendChild(c);
+      const size = m.defaultSize || { w: 4, h: 2 };
+      unmounts.push(miniature(ed, pv, entry.type, size.w, size.h, Object.assign(ed.defaultSettings(m), SAMPLE_SETTINGS[entry.type])));
+    }
+  });
+}
+
+/** Add Page: Blank page, then one card per template with a miniature of the whole page. `onPick(template | null)`. */
+export function openPageSheet(ed, onPick) {
+  openSheet('Add Page', 'pages', (gallery, close, unmounts) => {
+    const blank = card('Blank page', 'Start from an empty page', () => { close(); onPick(null); });
+    blank.pv.classList.add('blank');
+    blank.pv.innerHTML = icon('plus');
+    gallery.appendChild(blank.card);
+    for (const t of TEMPLATES) {
+      const { card: c, pv } = card(t.name, t.description, () => { close(); onPick(t); });
+      gallery.appendChild(c);
+      unmounts.push(pageMiniature(ed, pv, t.widgets));
+    }
+  });
 }
