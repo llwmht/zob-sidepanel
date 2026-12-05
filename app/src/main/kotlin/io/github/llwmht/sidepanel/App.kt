@@ -52,11 +52,15 @@ class App : Application() {
     /** The `news.*` methods' own threads: slow feeds must not hold up Spotify and markets. */
     val newsBackground: ExecutorService = Executors.newFixedThreadPool(2)
 
+    /** `net.fetch`'s own threads: a slow site a widget reads must not hold up the others. */
+    val netBackground: ExecutorService = Executors.newFixedThreadPool(2)
+
     /** Where a background bridge method runs. */
     fun executorFor(method: String): ExecutorService = when {
         method.startsWith("pc.") -> pcBackground
         method.startsWith("web.") -> webBackground
         method.startsWith("news.") -> newsBackground
+        method.startsWith("net.") -> netBackground
         else -> background
     }
 
@@ -91,6 +95,7 @@ class App : Application() {
         "calendar.events" to { p -> calendars.events(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList(), p.optLong("from"), p.optLong("to")) },
         "news.items" to { p -> news.items(p.optJSONArray("feeds")?.let { a -> List(a.length()) { a.optString(it) } } ?: emptyList()) },
         "news.article" to { p -> news.article(p.optString("feed"), p.optString("id"), p.optString("link")) },
+        "net.fetch" to { p -> netFetch.fetch(p.optString("url")) },
         "web.framing" to { p ->
             val url = p.optString("url")
             require(url.startsWith("https://", true)) { "Only https pages can be shown" }
@@ -117,6 +122,11 @@ class App : Application() {
     private val webFraming = WebFraming(::headFetch, System::currentTimeMillis)
     private val calendars = Calendars(::fetchIcs, System::currentTimeMillis, Executors.newFixedThreadPool(2), log = { Log.w(TAG, it) })
     private val news = News(::fetchFeed, System::currentTimeMillis, Executors.newFixedThreadPool(2), log = { Log.w(TAG, it) })
+    private val netFetch = NetFetch(
+        resolve = { java.net.InetAddress.getAllByName(it).toList() },
+        open = { java.net.URL(it).openConnection() as java.net.HttpURLConnection },
+        log = { Log.w(TAG, it) },
+    )
     private val quotes = Quotes(UrlConnectionHttp(), System::currentTimeMillis, Executors.newFixedThreadPool(4))
 
     val batteryHistory by lazy { BatteryHistory(filesDir) { background.execute(it) } }
