@@ -123,7 +123,7 @@ public class AgentActionsTests : IDisposable
             new SessionTracker(() => DateTime.UtcNow), NoUsage(),
             new MacroStore(Path.Combine(dir, "macros.json")));
         snap.Snapshot(false);
-        var until = DateTime.UtcNow.AddSeconds(2);
+        var until = DateTime.UtcNow.AddSeconds(4); // still before the 5 s timer; a busy CI runner can take 2 s
         while (Volatile.Read(ref src.Reads) == 0 && DateTime.UtcNow < until) Thread.Sleep(10);
         Assert.Equal(1, src.Reads); // well before the 5 s timer
         snap.Snapshot(false);
