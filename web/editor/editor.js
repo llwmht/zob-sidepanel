@@ -4,10 +4,10 @@
 import { parseLayout } from '../panel/layout.js';
 import { makeWallpaper } from '../shared/wallpapers.js';
 import { icon } from '../shared/icons.js';
-import { addWidget, removeWidget, addPage, createHistory } from './model.js';
+import { addWidget, removeWidget, addPage, addPageFrom, createHistory } from './model.js';
 import { createStage } from './stage.js';
 import { drawInspector } from './inspector.js';
-import { openGallery } from './gallery.js';
+import { openGallery, openPageSheet } from './gallery.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -112,12 +112,15 @@ function drawSidebar() {
       refresh();
     }));
   });
-  const add = item('plus', 'Add Page', '', false, () => ed.change(() => {
-    addPage(state.layout);
+  const add = item('plus', 'Add Page', '', false, () => openPageSheet(ed, (tpl) => ed.change(() => {
+    if (tpl) {
+      // Settings the template leaves out start from the manifest, as for a widget added from the gallery.
+      for (const w of addPageFrom(state.layout, tpl).widgets) w.settings = Object.assign(defaultSettings(manifestOf(w.type)), w.settings);
+    } else addPage(state.layout);
     state.page = state.layout.pages.length - 1;
     state.selected = null;
     state.panel = 'page';
-  }));
+  })));
   add.classList.add('add');
   pages.appendChild(add);
 
