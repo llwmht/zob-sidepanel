@@ -1,7 +1,7 @@
 // Panel runtime: loads the layout, mounts widgets on the grid, rotates and swipes between pages.
 import { bridge } from '../shared/bridge.js';
 import { parseLayout } from './layout.js';
-import { createRotation } from './rotation.js';
+import { createRotation, ruleHolds } from './rotation.js';
 import { renderPage, loadManifests } from '../shared/render.js';
 import { isNight, burnInOffset } from './night.js';
 import { createGlassLayer } from '../shared/glass-layer.js';
@@ -12,6 +12,7 @@ import { createOverlay } from './overlay.js';
 const BANNER_MS = 30000;
 const SWIPE_PX = 60;
 const WARM_MS = 5000; // how long before automatic rotation shows a page its widgets fetch their data
+const PC_POLL_MS = 10000;
 
 function showBanner(text) {
   const b = document.getElementById('banner');
@@ -41,6 +42,21 @@ let wallpapers = null; // {look, pages, slide}: the tablet's look, each page's o
 let shownWallpaper = '';
 let fadeTimer = 0;
 const FADE_MS = 600; // matches the #glass-host transition in panel.css
+// Whether the selected computer answers, for the pages shown only then; null while not known (they show).
+let pcOnline = null;
+
+/** Keeps pcOnline fresh from the app's `pc.list`, which answers from what it knows and probes in the background. */
+function watchPc() {
+  const ask = () => {
+    if (dimmed || document.visibilityState !== 'visible') return; // nothing rotates into view: leave the computers alone
+    bridge.call('pc.list')
+      .then((list) => { pcOnline = Array.isArray(list) ? list.some((pc) => pc.selected && pc.online) : null; })
+      .catch(() => { pcOnline = null; }); // outside the app
+  };
+  ask();
+  setInterval(ask, PC_POLL_MS);
+}
+
 // Per page: callbacks widgets registered with ctx.onWarm(fn), called when the page is about to be shown.
 const warmers = [];
 
@@ -149,11 +165,12 @@ const slider = createSlider({
 // The pages a slide can bring in next, kept painted just off screen: a page never drawn takes the K1 a few hundred ms
 // to paint, which would stall the first frames of its slide.
 let pageList = [];
+let ahead = null; // the page rotation is about to show: not always a neighbour, since rotation skips pages
 function placeNear() {
   const n = pageList.length;
   const next = (currentIndex + 1) % n, prev = (currentIndex + n - 1) % n;
   pageList.forEach((el, i) => {
-    const near = n > 1 && i !== currentIndex && (i === next || i === prev);
+    const near = n > 1 && i !== currentIndex && (i === next || i === prev || i === ahead);
     el.classList.toggle('near', near);
     if (!el.classList.contains('sliding')) el.style.transform = near ? 'translateX(' + (i === next ? 100 : -100) + '%)' : '';
   });
@@ -215,7 +232,9 @@ async function start() {
     enabled: layout.rotation.enabled,
     pauseAfterTouch: layout.rotation.pauseAfterTouch,
     now: () => Date.now(),
+    visible: (i) => ruleHolds(layout.pages[i].show, new Date(), pcOnline),
   });
+  if (layout.pages.some((p) => p.show && p.show.when === 'pc')) watchPc();
   overlay = createOverlay({
     host: document.getElementById('overlay'),
     rotation,
@@ -233,7 +252,12 @@ async function start() {
     overlay.tick(); // first: a reader closed for idling releases the rotation before it ticks
     if (rotation.tick()) show(pageEls, rotation.current(), 'rotation');
     const next = rotation.upcoming(WARM_MS);
-    if (next !== warmed && next !== null) warm(next);
+    if (next !== warmed) {
+      if (next !== null) warm(next);
+      ahead = next;
+      // Not during a slide: painting a page would stall its frames, and the slide places the pages when it lands.
+      if (!slider.running()) placeNear();
+    }
     warmed = next;
   }, 1000);
   wireNight(layout.settings.night);
