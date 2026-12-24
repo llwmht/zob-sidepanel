@@ -93,7 +93,9 @@ token.
 
 **Layout model.** One JSON document: `pages[] → widgets[] {id, type, x, y, w, h, settings}` on a
 12-column grid, plus global settings (rotation interval, night schedule, theme). Stored in app
-storage, versioned with a `schema` number, exportable and importable as a file.
+storage, versioned with a `schema` number, exportable and importable as a file. A page may carry a
+`show` rule, `{when: "hours", from, to}` or `{when: "pc"}`: automatic rotation skips it outside those
+hours, or while the selected computer does not answer (spec `2026-12-24-conditional-pages-design.md`).
 
 **Widget contract.** A widget is a folder: `manifest.json` (name, default size, settings schema) and
 `widget.js`, an ES module exporting `mount(el, ctx)` and returning an `unmount` function. `ctx` gives

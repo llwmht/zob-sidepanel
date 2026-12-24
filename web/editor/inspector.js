@@ -171,10 +171,24 @@ function pagePanel(ed, root) {
     if (!name || name === ed.currentPage().id) { input.value = ed.currentPage().id; return; }
     ed.change(() => { ed.currentPage().id = name; });
   }, { maxlength: 40 }))));
-  root.appendChild(box(row('Shown for', field('number', page.duration, (v, input) => ed.edit(() => {
-    ed.currentPage().duration = Math.max(5, Math.round(Number(v)) || 30);
-    input.value = ed.currentPage().duration;
-  }), { min: 5, step: 1 }), 's')));
+  const show = page.show || {};
+  const setShow = (fn) => ed.edit(() => fn(ed.currentPage().show));
+  root.appendChild(box(
+    row('Shown for', field('number', page.duration, (v, input) => ed.edit(() => {
+      ed.currentPage().duration = Math.max(5, Math.round(Number(v)) || 30);
+      input.value = ed.currentPage().duration;
+    }), { min: 5, step: 1 }), 's'),
+    // The rule rotation checks before it shows the page (panel/rotation.js ruleHolds); none: always.
+    row('Show', choice([['', 'Always'], ['hours', 'At set hours'], ['pc', 'When the PC is on']], show.when || '',
+      (v) => ed.change(() => {
+        ed.currentPage().show = v === 'hours' ? { when: 'hours', from: '08:00', to: '18:00' } : v ? { when: v } : null;
+      }))),
+    show.when === 'hours' && row('From', field('time', show.from, (v) => { if (v) setShow((r) => { r.from = v; }); })),
+    show.when === 'hours' && row('To', field('time', show.to, (v) => { if (v) setShow((r) => { r.to = v; }); }))));
+  if (show.when) {
+    root.appendChild(caption('Rotation skips this page ' +
+      (show.when === 'hours' ? 'outside these hours' : 'while the selected computer does not answer') + '. A swipe still shows it'));
+  }
   // The page's own wallpaper, shown while it is up instead of the tablet's (and the slideshow's).
   root.appendChild(box(row('Wallpaper', choice([['', 'Same as the tablet'], ...WALLPAPER_NAMES.map((n) => [n, title(n)])],
     page.wallpaper ? page.wallpaper.name : '', (v) => ed.change(() => {

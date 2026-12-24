@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRotation } from '../../web/panel/rotation.js';
+import { createRotation, ruleHolds } from '../../web/panel/rotation.js';
 
 function setup(pages, opts = {}) {
   let t = 0;
@@ -78,4 +78,58 @@ test('hold stops tick and upcoming; release runs the page its full duration agai
   at(105); r.hold(false);
   at(114); assert.equal(r.tick(), false);
   at(115); assert.equal(r.tick(), true); assert.equal(r.current(), 1);
+});
+
+// Pages with a "Show" rule: `visible(i)` says whether page i's rule holds now.
+
+test('rotation skips the pages whose rule fails; swipes still reach every page', () => {
+  const { r, at } = setup([10, 10, 10], { visible: (i) => i !== 1 });
+  at(10); assert.equal(r.tick(), true); assert.equal(r.current(), 2);
+  at(20); assert.equal(r.tick(), true); assert.equal(r.current(), 0);
+  assert.equal(r.next(), 1);
+  assert.equal(r.next(), 2);
+  assert.equal(r.prev(), 1);
+  at(30); assert.equal(r.tick(), true); assert.equal(r.current(), 2); // a page reached by a swipe runs its duration, then rotation moves on
+});
+
+test('upcoming names the next page whose rule holds', () => {
+  const { r, at } = setup([10, 10, 10], { visible: (i) => i !== 1 });
+  at(5); assert.equal(r.upcoming(5000), 2);
+});
+
+test('a rule is read when the page is due, so a page comes back once its rule holds again', () => {
+  let on = false;
+  const { r, at } = setup([10, 10], { visible: (i) => i === 0 || on });
+  at(9); assert.equal(r.upcoming(5000), null);
+  at(10); assert.equal(r.tick(), false); assert.equal(r.current(), 0); // the only page to show runs its duration again
+  on = true;
+  at(14); assert.equal(r.upcoming(5000), null); assert.equal(r.tick(), false);
+  at(15); assert.equal(r.upcoming(5000), 1); // so the page coming back is announced ahead, like any other
+  at(20); assert.equal(r.tick(), true); assert.equal(r.current(), 1);
+});
+
+test('when no page\'s rule holds, every page rotates as if there were no rules', () => {
+  const { r, at } = setup([10, 10, 10], { visible: () => false });
+  at(5); assert.equal(r.upcoming(5000), 1);
+  at(10); assert.equal(r.tick(), true); assert.equal(r.current(), 1);
+  at(20); assert.equal(r.tick(), true); assert.equal(r.current(), 2);
+});
+
+test('ruleHolds: no rule always holds; hours follow the clock, across midnight too', () => {
+  const at = (h, m) => new Date(2026, 11, 24, h, m);
+  assert.equal(ruleHolds(null, at(3, 0), false), true);
+  const morning = { when: 'hours', from: '06:00', to: '12:00' };
+  assert.equal(ruleHolds(morning, at(5, 59), null), false);
+  assert.equal(ruleHolds(morning, at(6, 0), null), true);
+  assert.equal(ruleHolds(morning, at(12, 0), null), false);
+  const evening = { when: 'hours', from: '22:00', to: '02:00' };
+  assert.equal(ruleHolds(evening, at(1, 0), null), true);
+  assert.equal(ruleHolds(evening, at(12, 0), null), false);
+});
+
+test('ruleHolds: a computer page hides only when the computer is known not to answer', () => {
+  const d = new Date(2026, 11, 24, 12, 0);
+  assert.equal(ruleHolds({ when: 'pc' }, d, true), true);
+  assert.equal(ruleHolds({ when: 'pc' }, d, false), false);
+  assert.equal(ruleHolds({ when: 'pc' }, d, null), true); // not known (outside the app, before the first answer)
 });
