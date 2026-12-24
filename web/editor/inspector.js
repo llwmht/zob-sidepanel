@@ -1,7 +1,7 @@
 // The inspector: the selected widget's settings (from its manifest), the current page, or the tablet panel
 // chosen in the sidebar, as inset grouped rows. Field edits go through ed.edit (undo, no rebuild of the
 // inspector), structural actions through ed.change.
-import { coerceSetting, movePage, removePage } from './model.js';
+import { coerceSetting, duplicatePage, movePage, removePage } from './model.js';
 import { GLASS_PRESETS, SLIDESHOW_MINUTES } from '../shared/look.js';
 import { WALLPAPER_NAMES, makeWallpaper } from '../shared/wallpapers.js';
 import { uploadWallpaper } from './wallpaper-upload.js';
@@ -156,8 +156,18 @@ function widgetPanel(ed, root) {
     return row(spec.label, field(spec.type === 'number' ? 'number' : 'text', cur, set, attrs), spec.unit);
   });
   if (rows.length) root.appendChild(box.apply(null, rows));
+  // The other pages by index: two pages may share a name.
+  const others = state.layout.pages.map((p, i) => [String(i), p.id]).filter((o, i) => i !== state.page);
+  const moveTo = choice([['', 'Choose'], ...others], '', (v) => {
+    if (v) ed.moveSelectedTo(Number(v));
+    moveTo.value = ''; // still here when that page had no room
+    // Moved: the panel was drawn again for the same widget, and the keyboard stays on this control.
+    const again = document.getElementById(moveTo.id);
+    if (again) again.focus();
+  });
+  root.appendChild(box(action('Duplicate', () => ed.duplicateSelected()), others.length ? row('Move to page', moveTo) : null));
   root.appendChild(box(action('Remove Widget', () => ed.removeSelected(), true)));
-  root.appendChild(caption('Drag to move, drag the corner to resize, Delete removes'));
+  root.appendChild(caption('Drag to move, drag the corner to resize, Ctrl+D duplicates, Delete removes'));
 }
 
 function pagePanel(ed, root) {
@@ -184,6 +194,7 @@ function pagePanel(ed, root) {
   root.appendChild(box(
     action('Move Up', () => move(-1), false, state.page === 0),
     action('Move Down', () => move(1), false, state.page === n - 1)));
+  root.appendChild(box(action('Duplicate Page', () => ed.change(() => { duplicatePage(state.layout, state.page); state.page += 1; }))));
   root.appendChild(box(action('Remove Page', () => ed.change(() => { removePage(state.layout, state.page); }), true, n < 2)));
   root.appendChild(caption('Pages show on the tablet in this order. Click a widget to change its settings'));
 }

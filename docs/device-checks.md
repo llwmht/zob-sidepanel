@@ -376,3 +376,12 @@ Tablet with the debug build, editor open on the PC. Do not Save: use Preview, th
 2. [ ] Add Page → Home, then Add Page → Kitchen: two pages named after them, each selected when added.
 3. [ ] Preview on Tablet: both pages show on the K1; the calendars ask for a link, the weather is Paris, the news widgets load articles.
 4. [ ] Discard: the tablet goes back to its saved layout (same md5 as before the check).
+
+## Duplicate and move to page
+
+Editor open on the PC, at least two pages. Do not Save.
+
+1. [ ] Select a widget with settings (a Calendar with its link, or Markets with symbols) and press Ctrl+D: a copy appears at the first free place, selected, with the same style and settings; Ctrl+Z removes it. The browser's bookmark dialog does not open, and nothing is duplicated while a field, switch, slider or button has focus.
+2. [ ] The widget's **Duplicate** button does the same. On a page with no room left for the copy, the status says "No room on this page for a copy" and Undo has no new step.
+3. [ ] **Move to page**: pick another page; the editor shows that page with the widget selected, at the same place when it was free there, with its settings; the first page no longer has it; Ctrl+Z puts it back. A page with no room refuses ("No room on that page") and the choice goes back to "Choose".
+4. [ ] On a page with a wallpaper of its own, **Duplicate Page**: the copy comes right after it in the sidebar, selected, named after it with a 2, with the same widgets, duration and wallpaper; Ctrl+Z removes it.

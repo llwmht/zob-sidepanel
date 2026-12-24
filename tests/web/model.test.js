@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   moveWidget, resizeWidget, findFreeSpot, addWidget, removeWidget,
   addPage, addPageFrom, removePage, movePage, coerceSetting, createHistory,
+  duplicateWidget, duplicatePage, moveWidgetToPage,
 } from '../../web/editor/model.js';
 
 const w = (over = {}) => ({ id: 'a', type: 'clock', x: 2, y: 2, w: 4, h: 3, settings: {}, ...over });
@@ -150,4 +151,58 @@ test('a taken name gets 2, then 3', () => {
   const layout = { pages: [{ id: 'Weather', duration: 30, widgets: [] }] };
   assert.equal(addPageFrom(layout, TPL).id, 'Weather 2');
   assert.equal(addPageFrom(layout, TPL).id, 'Weather 3');
+});
+
+test('a duplicated widget: a new id, the first free spot, the same size and settings copied deep', () => {
+  const page = { widgets: [w({ id: 'clock-1', x: 0, y: 0, w: 6, h: 4, settings: { style: 'flip', cities: ['Paris'] } })] };
+  const copy = duplicateWidget(page, 'clock-1');
+  assert.equal(page.widgets[1], copy);
+  assert.deepEqual(copy, { id: 'clock-2', type: 'clock', x: 6, y: 0, w: 6, h: 4, settings: { style: 'flip', cities: ['Paris'] } });
+  copy.settings.cities.push('Tokyo');
+  assert.deepEqual(page.widgets[0].settings.cities, ['Paris']);
+  assert.equal(duplicateWidget(page, 'clock-1').id, 'clock-3');
+});
+
+test('a widget is not duplicated when the page has no room for it', () => {
+  const page = { widgets: [w({ x: 0, y: 0, w: 12, h: 5 })] };
+  assert.equal(duplicateWidget(page, 'a'), null);
+  assert.equal(page.widgets.length, 1);
+  assert.equal(duplicateWidget(page, 'nope'), null);
+});
+
+test('a duplicated page: right after its original, named after it, with its wallpaper and widgets copied deep', () => {
+  const wallpaper = { kind: 'generated', name: 'bloom', seed: 7 };
+  const layout = { pages: [{ id: 'Home', duration: 45, wallpaper, widgets: [w({ settings: { style: 'flip' } })] }, { id: 'Home 2', duration: 30, widgets: [] }] };
+  const copy = duplicatePage(layout, 0);
+  assert.deepEqual(layout.pages.map((p) => p.id), ['Home', 'Home 3', 'Home 2']);
+  assert.equal(layout.pages[1], copy);
+  assert.deepEqual([copy.duration, copy.wallpaper, copy.widgets], [45, wallpaper, layout.pages[0].widgets]);
+  copy.widgets[0].settings.style = 'analog';
+  copy.wallpaper.name = 'chrome';
+  assert.equal(layout.pages[0].widgets[0].settings.style, 'flip');
+  assert.equal(layout.pages[0].wallpaper.name, 'bloom');
+});
+
+test('a widget moved to another page keeps its place when it is free there, and its settings', () => {
+  const layout = { pages: [{ id: 'p1', widgets: [w({ id: 'a' }), w({ id: 'b', x: 8 })] }, { id: 'p2', widgets: [w({ id: 'c', x: 8, y: 5 })] }] };
+  const moved = moveWidgetToPage(layout, 0, 'a', 1);
+  assert.deepEqual(layout.pages.map((p) => p.widgets.map((x) => x.id)), [['b'], ['c', 'a']]);
+  assert.deepEqual(moved, w({ id: 'a' }));
+  assert.equal(layout.pages[1].widgets[1], moved);
+});
+
+test('a widget moved onto a taken place goes to the first free spot, with a new id if its own is taken there', () => {
+  const layout = { pages: [{ id: 'p1', widgets: [w({ id: 'clock-1' })] }, { id: 'p2', widgets: [w({ id: 'clock-1', x: 0, y: 0, w: 6, h: 8 })] }] };
+  const moved = moveWidgetToPage(layout, 0, 'clock-1', 1);
+  assert.deepEqual([moved.id, moved.x, moved.y, moved.w, moved.h], ['clock-2', 6, 0, 4, 3]);
+  assert.deepEqual(layout.pages.map((p) => p.widgets.length), [0, 2]);
+});
+
+test('a widget stays where it is when the other page has no room, or is the same page', () => {
+  const layout = { pages: [{ id: 'p1', widgets: [w()] }, { id: 'p2', widgets: [w({ id: 'full', x: 0, y: 0, w: 12, h: 8 })] }] };
+  const before = JSON.stringify(layout);
+  assert.equal(moveWidgetToPage(layout, 0, 'a', 1), null);
+  assert.equal(moveWidgetToPage(layout, 0, 'a', 0), null);
+  assert.equal(moveWidgetToPage(layout, 0, 'a', 5), null);
+  assert.equal(JSON.stringify(layout), before);
 });
