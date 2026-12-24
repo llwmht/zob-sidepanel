@@ -376,3 +376,14 @@ Tablet with the debug build, editor open on the PC. Do not Save: use Preview, th
 2. [ ] Add Page → Home, then Add Page → Kitchen: two pages named after them, each selected when added.
 3. [ ] Preview on Tablet: both pages show on the K1; the calendars ask for a link, the weather is Paris, the news widgets load articles.
 4. [ ] Discard: the tablet goes back to its saved layout (same md5 as before the check).
+
+## Conditional pages
+
+Tablet with the debug build, editor open on the PC, at least three pages, a paired PC running the agent. Use Preview, then Discard.
+
+1. [ ] Page 2, Show → At set hours, a window that excludes the current time, Preview: rotation goes from page 1 straight to page 3 with a smooth slide (no stall on its first frames); a swipe still reaches page 2, and the dots still count it.
+2. [ ] Change the window so that it includes the current time, Preview: page 2 is back in the rotation.
+3. [ ] A page of PC widgets, Show → When the PC is on, Preview: with the agent running the page rotates; quit the agent and within about a minute rotation skips the page; start the agent again and the page comes back.
+4. [ ] Select another paired computer that is off (Computers widget): the page is skipped; select the running one: it comes back.
+5. [ ] Every page set to a rule that fails: all the pages rotate as before.
+6. [ ] Memory after 30 minutes of rotation with a skipped page: no higher than without the rule (three pages are kept painted for 5 seconds before a skip, instead of two).
