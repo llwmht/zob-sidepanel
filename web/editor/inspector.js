@@ -161,6 +161,9 @@ function widgetPanel(ed, root) {
   const moveTo = choice([['', 'Choose'], ...others], '', (v) => {
     if (v) ed.moveSelectedTo(Number(v));
     moveTo.value = ''; // still here when that page had no room
+    // Moved: the panel was drawn again for the same widget, and the keyboard stays on this control.
+    const again = document.getElementById(moveTo.id);
+    if (again) again.focus();
   });
   root.appendChild(box(action('Duplicate', () => ed.duplicateSelected()), others.length ? row('Move to page', moveTo) : null));
   root.appendChild(box(action('Remove Widget', () => ed.removeSelected(), true)));
