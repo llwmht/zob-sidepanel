@@ -33,8 +33,8 @@ computer is off (today it shows "is offline" on every turn), or a morning page i
   no rules. Rules are read when a page is due, never on a timer of their own.
 - **Swipes** go to the neighbouring page whatever its rule; it runs its duration, then rotation moves on.
 - **The first page** shows when the panel starts, whatever its rule.
-- **Computer:** the panel asks the app's `pc.list` every 10 seconds, only when a page has the rule, and not at night or
-  with the screen off. `pc.list` answers from what the app already knows and probes a computer in the background at
+- **Computer:** the panel asks the app's `pc.list` every 10 seconds, only when a page has the rule and rotation is
+  on, and not at night or with the screen off. `pc.list` answers from what the app already knows and probes a computer in the background at
   most every 30 seconds (docs/bridge.md), so a page can come or go about a turn late. The rule holds while the
   **selected** computer is online. Until the first answer, and outside the app, the state is not known and the page
   shows; with no paired computer it is skipped.

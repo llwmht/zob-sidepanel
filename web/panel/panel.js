@@ -234,7 +234,8 @@ async function start() {
     now: () => Date.now(),
     visible: (i) => ruleHolds(layout.pages[i].show, new Date(), pcOnline),
   });
-  if (layout.pages.some((p) => p.show && p.show.when === 'pc')) watchPc();
+  // Only rotation reads the rules: with it off, or a single page, the computers are left alone.
+  if (layout.rotation.enabled && layout.pages.length > 1 && layout.pages.some((p) => p.show && p.show.when === 'pc')) watchPc();
   overlay = createOverlay({
     host: document.getElementById('overlay'),
     rotation,
