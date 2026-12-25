@@ -1,0 +1,72 @@
+// The JSON value widget without the screen: reading the number, formatting it, and asking for it gently
+// (tested in tests/web/json-value.test.js).
+
+const REFRESH_MS = 5 * 60000;
+const OFFLINE_RETRY_MS = 60000;
+const MAX_POINTS = 288; // a day of answers, one per 5 min
+
+/** The value at a dotted path ("data.0.value"; numbers index lists), undefined when absent. An empty path is the whole answer. */
+// shortcut: a key that contains a dot cannot be reached; add an escape if an API needs it.
+export function pick(json, path) {
+  let v = json;
+  for (const key of path ? path.split('.') : []) {
+    if (v === null || typeof v !== 'object' || !Object.prototype.hasOwnProperty.call(v, key)) return undefined;
+    v = v[key];
+  }
+  return v;
+}
+
+/** The number at `path` in a `net.fetch` reply; numbers sent as text ("40") count. Throws the message to show. */
+export function readNumber(reply, path) {
+  if (reply.status < 200 || reply.status > 299) throw new Error('HTTP ' + reply.status);
+  let json;
+  try { json = JSON.parse(reply.text); } catch (e) { throw new Error('The answer is not JSON'); }
+  const v = pick(json, path);
+  if (v === undefined) throw new Error('Nothing at this path');
+  const n = typeof v === 'string' && v.trim() ? Number(v) : v;
+  if (typeof n !== 'number' || !isFinite(n)) throw new Error('Not a number at this path');
+  return n;
+}
+
+/** With `decimals` when set, else at most 2, or 3 significant digits below 1 so a small number never reads 0. */
+export function formatNumber(n, decimals) {
+  let o = Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 };
+  if (typeof decimals === 'number') {
+    const d = Math.min(10, Math.max(0, Math.round(decimals)));
+    o = { minimumFractionDigits: d, maximumFractionDigits: d };
+  }
+  return n.toLocaleString('en-US', o).replace('-', '−');
+}
+
+/** 'high' at or above `high`, 'low' at or below `low`, else ''. A threshold that is not a number is not set. */
+export function levelOf(n, low, high) {
+  if (typeof high === 'number' && n >= high) return 'high';
+  return typeof low === 'number' && n <= low ? 'low' : '';
+}
+
+function messageOf(e) {
+  // Only a browser's own fetch (editor, preview) fails with a TypeError: the site refuses browsers, not the tablet.
+  if (e instanceof TypeError || e.message === 'bridge unavailable') return 'Shows on the tablet';
+  return e.message.startsWith('bridge timeout') ? 'Too slow' : e.message;
+}
+
+// By address and path, shared by every mount: a page drawn again asks nothing new and keeps its curve.
+// shortcut: in memory only, so the curve starts again with the app; store it if a longer history is wanted.
+const entries = new Map();
+
+/**
+ * Asks for the number at most every 5 minutes (a minute after "Offline") and resolves to
+ * {points, error}: the numbers read so far, the latest last, and why the last call failed ('' when it did not).
+ */
+export function load(bridge, url, path, now = Date.now()) {
+  const key = url + '\n' + path;
+  let e = entries.get(key);
+  if (!e) entries.set(key, e = { points: [], error: '', at: -Infinity, answer: null });
+  if (now - e.at < (e.error === 'Offline' ? OFFLINE_RETRY_MS : REFRESH_MS)) return e.answer;
+  e.at = now;
+  e.answer = bridge.call('net.fetch', { url }).then((reply) => {
+    e.points = e.points.concat(readNumber(reply, path)).slice(-MAX_POINTS);
+    e.error = '';
+  }).catch((err) => { e.error = messageOf(err); }).then(() => e);
+  return e.answer;
+}

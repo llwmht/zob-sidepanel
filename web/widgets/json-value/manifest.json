@@ -1,0 +1,18 @@
+{
+  "name": "JSON Value",
+  "description": "One number from any public API that answers in JSON",
+  "defaultSize": { "w": 4, "h": 2 },
+  "settings": {
+    "style": {
+      "type": "choice", "label": "Style", "default": "big", "preview": true,
+      "options": [["big", "Big"], ["chart", "Chart"], ["line", "Line"]]
+    },
+    "url": { "type": "string", "default": "", "label": "Address (public, no keys)", "placeholder": "https://" },
+    "path": { "type": "string", "default": "", "label": "Path to the number", "placeholder": "data.0.value" },
+    "label": { "type": "string", "default": "", "label": "Label (empty = the site)" },
+    "unit": { "type": "string", "default": "", "label": "Unit" },
+    "decimals": { "type": "number", "label": "Decimals (empty = automatic)" },
+    "low": { "type": "number", "label": "Blue at or below" },
+    "high": { "type": "number", "label": "Orange at or above" }
+  }
+}
