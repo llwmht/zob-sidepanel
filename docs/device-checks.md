@@ -376,3 +376,15 @@ Tablet with the debug build, editor open on the PC. Do not Save: use Preview, th
 2. [ ] Add Page → Home, then Add Page → Kitchen: two pages named after them, each selected when added.
 3. [ ] Preview on Tablet: both pages show on the K1; the calendars ask for a link, the weather is Paris, the news widgets load articles.
 4. [ ] Discard: the tablet goes back to its saved layout (same md5 as before the check).
+
+## JSON Value
+
+Tablet with the debug build, editor open on the PC and paired. The first widget to use `net.fetch`.
+
+1. [ ] Add a JSON Value widget with `https://api.github.com/repos/llwmht/zob-sidepanel`, path `stargazers_count`, label "Stars", and Save: the number shows within 5 s.
+2. [ ] An API that refuses browsers (no CORS): the editor's stage reads "Check it on the tablet", and after Save the tablet shows the number.
+3. [ ] Each of the 3 styles (Big, Chart, Line) at 2x1, 4x1, 2x2, 4x2, 4x4 and 12x8: the number never clips and reads from two metres. In Chart the curve gains a point about every 5 minutes.
+4. [ ] "Blue at or below" and "Orange at or above" around the number: it turns blue with "Low", orange with "High"; both emptied, it is white again.
+5. [ ] A wrong path: "Nothing at this path". An address that does not exist on the site: "HTTP 404". An `http://` address: "Only https". `https://192.168.1.1/`: "Private address".
+6. [ ] Wi-Fi off for more than 5 minutes: the last number stays, dimmed, with "Offline" under it (beside the label in Line, from 4 cells wide). Wi-Fi back: it refreshes within about 2 minutes.
+7. [ ] `adb logcat -s sidepanel` names the site on an error, never the path of the address.

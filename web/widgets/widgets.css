@@ -328,3 +328,16 @@
 .nr-btn { flex: 1; min-height: 9vmin; font: inherit; font-size: 3vmin; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .12); border: 0; border-radius: 2vmin; }
 .nr-main { background: #2f7bf5; }
 .nr-off { opacity: .35; }
+
+/* JSON value: --jv is the number's colour (json-value/widget.js) */
+.jv { justify-content: flex-start; gap: 0.6vmin; font-size: 2.2vmin; }
+.jv-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.jv-head { min-width: 0; }
+.jv-word { flex: none; color: var(--jv); }
+.jv-why { flex: none; max-width: 70%; } /* the label gives way first */
+.jv-num { display: flex; align-items: baseline; gap: 0.25em; margin: auto 0; min-width: 0; white-space: nowrap; }
+.jv-num .w-big { color: var(--jv); }
+.jv-chart { position: relative; flex: 1; min-height: 0; }
+.jv-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jv-line { flex-direction: row; align-items: center; justify-content: space-between; gap: 1.4vmin; }
+.jv-line .jv-num { margin: 0; flex: none; max-width: 65%; } /* the label gives way first, then the unit */
