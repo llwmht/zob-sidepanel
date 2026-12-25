@@ -63,7 +63,8 @@ export function mount(cell, ctx) {
 
     const n = data.points[data.points.length - 1], level = levelOf(n, s.low, s.high);
     root.style.setProperty('--jv', COLOURS[level]);
-    if (level && W >= 25) head.append(el('span', 'jv-word', WORDS[level]));
+    if (line && data.error && W >= 40) head.append(el('span', 'jv-ell jv-why', data.error)); // from 4 cells wide; dimmed only below
+    else if (level && W >= 25) head.append(el('span', 'jv-word', WORDS[level]));
     if (line) { root.replaceChildren(head, number(n, W * 0.55, Math.min(H * 0.8, 6))); return; }
     const chart = style === 'chart' && H >= 14;
     const room = H - 3.6 - (data.error ? 3.4 : 0); // less the title and the error line

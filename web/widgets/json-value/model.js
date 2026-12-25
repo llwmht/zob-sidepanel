@@ -35,7 +35,7 @@ export function formatNumber(n, decimals) {
     const d = Math.min(10, Math.max(0, Math.round(decimals)));
     o = { minimumFractionDigits: d, maximumFractionDigits: d };
   }
-  return n.toLocaleString('en-US', o).replace('-', '−');
+  return n.toLocaleString('en-US', o).replace(/^-(?=[0.]+$)/, '').replace('-', '−'); // -0.4 without decimals is 0, not −0
 }
 
 /** For a number too wide for its cell, so no digit is cut off: "123.46M", "8.1E20". */
@@ -57,21 +57,28 @@ function messageOf(e) {
   return e.message.startsWith('bridge timeout') ? 'Too slow' : e.message;
 }
 
-// By address and path, shared by every mount: a page drawn again asks nothing new and keeps its curve.
+// Shared by every mount: a page drawn again asks nothing new and keeps its curve.
+const replies = new Map(); // by address, so widgets that read several numbers of one answer make one call
 // shortcut: in memory only, so the curve starts again with the app; store it if a longer history is wanted.
-const entries = new Map();
+const entries = new Map(); // by address and path
 
 /**
  * Asks for the number at most every 5 minutes (a minute after "Offline") and resolves to
  * {points, error}: the numbers read so far, the latest last, and why the last call failed ('' when it did not).
  */
 export function load(bridge, url, path, now = Date.now()) {
+  let r = replies.get(url);
+  if (!r || now - r.at >= r.wait) {
+    r = { at: now, wait: REFRESH_MS, answer: bridge.call('net.fetch', { url }) };
+    r.answer.catch((err) => { if (err.message === 'Offline') r.wait = OFFLINE_RETRY_MS; });
+    replies.set(url, r);
+  }
   const key = url + '\n' + path;
   let e = entries.get(key);
-  if (!e) entries.set(key, e = { points: [], error: '', at: -Infinity, answer: null });
-  if (now - e.at < (e.error === 'Offline' ? OFFLINE_RETRY_MS : REFRESH_MS)) return e.answer;
-  e.at = now;
-  e.answer = bridge.call('net.fetch', { url }).then((reply) => {
+  if (!e) entries.set(key, e = { points: [], error: '', reply: null, answer: null });
+  if (e.reply === r) return e.answer; // this reply is already on the curve
+  e.reply = r;
+  e.answer = r.answer.then((reply) => {
     e.points = e.points.concat(readNumber(reply, path)).slice(-MAX_POINTS);
     e.error = '';
   }).catch((err) => { e.error = messageOf(err); }).then(() => e);

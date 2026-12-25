@@ -386,5 +386,5 @@ Tablet with the debug build, editor open on the PC and paired. The first widget 
 3. [ ] Each of the 3 styles (Big, Chart, Line) at 2x1, 4x1, 2x2, 4x2, 4x4 and 12x8: the number never clips and reads from two metres. In Chart the curve gains a point about every 5 minutes.
 4. [ ] "Blue at or below" and "Orange at or above" around the number: it turns blue with "Low", orange with "High"; both emptied, it is white again.
 5. [ ] A wrong path: "Nothing at this path". An address that does not exist on the site: "HTTP 404". An `http://` address: "Only https". `https://192.168.1.1/`: "Private address".
-6. [ ] Wi-Fi off for more than 5 minutes: the last number stays, dimmed, with "Offline" under it. Wi-Fi back: it refreshes within about 2 minutes.
+6. [ ] Wi-Fi off for more than 5 minutes: the last number stays, dimmed, with "Offline" under it (beside the label in Line, from 4 cells wide). Wi-Fi back: it refreshes within about 2 minutes.
 7. [ ] `adb logcat -s sidepanel` names the site on an error, never the path of the address.

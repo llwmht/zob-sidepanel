@@ -334,6 +334,7 @@
 .jv-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .jv-head { min-width: 0; }
 .jv-word { flex: none; color: var(--jv); }
+.jv-why { flex: none; max-width: 70%; } /* the label gives way first */
 .jv-num { display: flex; align-items: baseline; gap: 0.25em; margin: auto 0; min-width: 0; white-space: nowrap; }
 .jv-num .w-big { color: var(--jv); }
 .jv-chart { position: relative; flex: 1; min-height: 0; }

@@ -47,6 +47,8 @@ test('formatNumber: automatic decimals keep small numbers, set ones are kept in 
   assert.equal(formatNumber(2, 1), '2.0');
   assert.equal(formatNumber(2.6, -4), '3');
   assert.equal(formatNumber(2, 500), '2.0000000000');
+  assert.equal(formatNumber(-0.4, 0), '0');
+  assert.equal(formatNumber(-0.4, 1), '−0.4');
 });
 
 test('shortNumber stays short at any size', () => {
@@ -75,6 +77,18 @@ test('load asks at most every 5 minutes and shares its answer', async () => {
   assert.equal(b.calls.length, 1);
   assert.deepEqual((await load(b, url, '', 5 * MIN)).points, [1, 2]);
   assert.deepEqual(b.calls[0], ['net.fetch', { url }]);
+});
+
+test('load makes one call for several numbers of the same address', async () => {
+  const b = fakeBridge(ok({ a: 1, b: 2 }), new Error('Offline'), ok({ a: 3, b: 4 }));
+  const both = (now) => Promise.all(['a', 'b'].map((path) => load(b, 'https://api.example/both', path, now)
+    .then(({ points, error }) => ({ points, error }))));
+  await both(0);
+  assert.deepEqual(await both(MIN), [{ points: [1], error: '' }, { points: [2], error: '' }], 'the same reply adds no point');
+  assert.equal(b.calls.length, 1);
+  assert.deepEqual(await both(5 * MIN), [{ points: [1], error: 'Offline' }, { points: [2], error: 'Offline' }]);
+  assert.deepEqual(await both(6 * MIN), [{ points: [1, 3], error: '' }, { points: [2, 4], error: '' }]);
+  assert.equal(b.calls.length, 3);
 });
 
 test('load keeps the last number on an error; only Offline is asked again after a minute', async () => {
@@ -137,6 +151,16 @@ test('the widget shows the number, its unit and its level; settings stay text', 
     assert.match(cell.text, /Loading…/);
     await settle();
     assert.equal(cell.text, '<b>Fee|High|90|sat');
+  } finally { unmount(); }
+});
+
+test('on one line, a number that could not be refreshed says why', async () => {
+  const url = 'https://api.example/stale';
+  await load(fakeBridge(ok(7)), url, '', Date.now() - 6 * MIN);
+  const { cell, unmount } = mounted({ url, label: 'Fee', style: 'line', high: 5 }, fakeBridge(new Error('Offline')));
+  try {
+    await settle();
+    assert.equal(cell.text, 'Fee|Offline|7');
   } finally { unmount(); }
 });
 
