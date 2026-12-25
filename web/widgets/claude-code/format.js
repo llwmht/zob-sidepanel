@@ -49,3 +49,20 @@ export function limits(usage) {
     };
   });
 }
+
+/** How long each window lasts, for its pace. */
+export const WINDOW_MS = { five_hour: 5 * 3600e3, seven_day: 7 * 86400e3, seven_day_overage_included: 7 * 86400e3 };
+
+/**
+ * The pace of a limit of `limits()` over its window, or null without a reset time: the share of the time gone (0–1), the
+ * % used at the reset if it goes on like this (over 100: too fast) and the ms until 100 %; null when it cannot tell.
+ */
+export function pace(limit, durationMs, now) {
+  if (limit.resetsAt === null) return null;
+  const gone = Math.max(0, Math.min(1, 1 - (limit.resetsAt - now) / durationMs));
+  return {
+    gone,
+    projected: gone ? limit.percent / gone : null,
+    hitIn: gone && limit.percent ? (100 - limit.percent) / limit.percent * gone * durationMs : null,
+  };
+}
