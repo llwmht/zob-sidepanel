@@ -1,11 +1,11 @@
 // The Claude Code styles, ported from protos/liquid-glass/claude-code.html. Each one takes `claude` ({usage, sessions}
-// from pc.state), the body box {w, h, u} (px, u = 1vmin) and the view {now, idPrefix, stale}, and returns an HTML string
-// plus chart callbacks, as in Weather: every <div class="mk-chart" data-c="i"> is filled by the widget with
+// from pc.state), the body box {w, h, u} (px, u = 1vmin) and the view {now, idPrefix, stale, window}, and returns
+// an HTML string plus chart callbacks, as in Weather: every <div class="mk-chart" data-c="i"> is filled by the widget with
 // <svg viewBox="0 0 w h">${charts[i](w, h)}</svg> (only Timeline needs one; the others draw in vmin from the box).
 // Text is sized with textW so nothing clips from 2×1 to 12×8. Attention's glow relies on a position:relative body
 // inside the pane padding, as Weather's Hero.
 import { esc, cells, textW } from '../draw.js';
-import { limits, formatAge, formatTokens } from './format.js';
+import { limits, formatAge, formatTokens, pace, WINDOW_MS } from './format.js';
 
 const L2 = 'var(--label-2)', L3 = 'var(--label-3)', GREY = '#8e8e93';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -333,38 +333,41 @@ export const STYLES = {
     return out(c, `${gh >= 3 ? title(c, ['last hour']) : ''}${chart}`);
   },
 
-  // The current session's % used against the % of its 5 hours gone, a marker on the bar, and the pace.
+  // The % used of the chosen window (view.window, else the 5 hours) against the % of its time gone, a marker on the bar,
+  // and the pace: the limit hit too soon or, over a week, the share lost at the reset.
   budget(claude, box, view) {
-    const c = setup(claude, box, view, 'budget'), { gw, gh, W, H, L, now } = c, five = L.find((l) => l.key === 'five_hour');
-    if (!five) return noLimits(c);
-    const used = five.percent / 100, gone = five.resetsAt === null ? null : clamp(1 - (five.resetsAt - now) / (5 * 3600e3), 0, 1);
-    const hitIn = gone === null || used <= 0 ? 0 : (1 - used) / (used / (Math.max(gone, 0.01) * 300)) * 60e3;
-    const verdict = used >= 1 ? ['#ff453a', ['Limit reached']]
-      : gone === null ? null
-      : gone < 0.1 ? [L2, ['Too early to tell', 'Too early']] // a pace from the first 30 min says little
-      : used / Math.max(gone, 0.01) > 1.15 ? ['#ff9f0a', [`At this pace you hit the limit in ${leftText(hitIn)}`, `Limit in ${leftText(hitIn)}`, 'Fast pace']]
+    const c = setup(claude, box, view, 'budget'), { gw, gh, W, H, L, now } = c, key = Object.hasOwn(WINDOW_MS, view.window) ? view.window : 'five_hour';
+    const lim = L.find((l) => l.key === key);
+    if (!lim) return noLimits(c);
+    const p = pace(lim, WINDOW_MS[key], now), gone = p && p.gone, week = key !== 'five_hour', of = `of ${lim.short}`;
+    const lost = week && p && p.projected !== null ? 100 - Math.round(p.projected) : 0; // the 5 hours come back too often to say it
+    const verdict = lim.percent >= 100 ? ['#ff453a', ['Limit reached']]
+      : !p ? null
+      : gone < 0.1 ? [L2, ['Too early to tell', 'Too early']] // a pace from the first 30 min (17 h of a week) says little
+      : p.projected > 115 || lost < 0 ? ['#ff9f0a', [`At this pace you hit the limit in ${leftText(p.hitIn)}`, `Limit in ${leftText(p.hitIn)}`, 'Fast pace']]
+      : lost > 0 ? ['#30d158', [`At this pace ${lost}% is lost at reset`, `${lost}% lost at reset`, `${lost}% lost`]]
       : ['#30d158', ['On pace to last the window', 'On pace']];
     const vText = (avail, size) => (verdict ? pick(verdict[1], avail, size) : '');
-    if (verdict && isStale(c, five)) verdict[0] = L3; // an old reading: no colour
+    if (verdict && isStale(c, lim)) verdict[0] = L3; // an old reading: no colour
     const vSpan = (avail, size) => { const t = vText(avail, size); return t ? span(esc(t), size, `;font-weight:600;color:${verdict[0]}`) : ''; };
-    const pc = pctCol(c, five), fill = isStale(c, five) ? GREY : five.colour;
-    const meter = (h) => `<div style="position:relative;height:${h}vmin;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i style="position:absolute;inset:0 auto 0 0;width:${five.percent}%;background:linear-gradient(90deg,${fill}aa,${fill})"></i></div>`;
-    if (gh === 1) return out(c, line(c, [[pct(five.percent, 3.2, pc), pctW(five.percent, 3.2)], cand(['of 5 h'], 2, FAINT), ...(verdict ? [cand(verdict[1], 2.2, `;font-weight:600;color:${verdict[0]}`)] : [])]));
+    const pc = pctCol(c, lim), fill = isStale(c, lim) ? GREY : lim.colour;
+    const meter = (h) => `<div style="position:relative;height:${h}vmin;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i style="position:absolute;inset:0 auto 0 0;width:${lim.percent}%;background:linear-gradient(90deg,${fill}aa,${fill})"></i></div>`;
+    if (gh === 1) return out(c, line(c, [[pct(lim.percent, 3.2, pc), pctW(lim.percent, 3.2)], cand([of], 2, FAINT), ...(verdict ? [cand(verdict[1], 2.2, `;font-weight:600;color:${verdict[0]}`)] : [])]));
     if (gh === 2) {
-      const pw = Math.max(pctW(five.percent, 4.4), textW('of 5 h', 2)), avail = W - pw - 2.4;
-      return out(c, `<div class="mk-row" style="flex:1;gap:2.4vmin"><div style="display:flex;flex-direction:column;flex:none">${pct(five.percent, 4.4, pc)}${span('of 5 h', 2, FAINT)}</div><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.6vmin">${vSpan(avail, 2.2)}${meter(1.2)}</div></div>`);
+      const pw = Math.max(pctW(lim.percent, 4.4), textW(of, 2)), avail = W - pw - 2.4;
+      return out(c, `<div class="mk-row" style="flex:1;gap:2.4vmin"><div style="display:flex;flex-direction:column;flex:none">${pct(lim.percent, 4.4, pc)}${span(esc(of), 2, FAINT)}</div><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.6vmin">${vSpan(avail, 2.2)}${meter(1.2)}</div></div>`);
     }
-    const goneP = gone === null ? null : Math.round(gone * 100), seven = L.find((l) => l.key === 'seven_day');
-    const big = clamp(Math.min(gw >= 6 ? 8 : 6, (W * 0.5) / pctW(five.percent, 1)), 2.6, 8), bw = pctW(five.percent, big);
-    const beside = pick(goneP === null ? ['used'] : [`used, ${goneP}% of the time gone`, 'used'], W - bw - 1.4, 2.4);
+    const goneP = gone === null ? null : Math.round(gone * 100), other = L.find((l) => l.key === (key === 'seven_day' ? 'five_hour' : 'seven_day'));
+    const big = clamp(Math.min(gw >= 6 ? 8 : 6, (W * 0.5) / pctW(lim.percent, 1)), 2.6, 8), bw = pctW(lim.percent, big), name = week ? of + ' ' : '';
+    const beside = pick([...(p ? [`${name}used, ${goneP}% of the time gone`] : []), `${name}used`, ...(week ? [of, lim.short] : [])], W - bw - 1.4, 2.4);
     const mark = goneP === null ? '' : (() => {
       const lab = pick([`${goneP}% of time`, `${goneP}%`], W, 2), lw = textW(lab, 2), x = clamp(gone * W, lw / 2, W - lw / 2);
       return `<div style="position:relative;height:4.4vmin"><i style="position:absolute;left:${(gone * 100).toFixed(1)}%;top:-2.2vmin;width:2px;height:3.6vmin;background:#fff"></i>${lab ? `<span style="position:absolute;left:${x.toFixed(2)}vmin;transform:translateX(-50%);top:1.6vmin;${fs(2)};white-space:nowrap;color:${L3}">${esc(lab)}</span>` : ''}</div>`;
     })();
-    const resetT = pick(resetTexts(c, five), W * 0.55, 2), weekT = seven ? pick([`This week ${seven.percent}%`, `7 d ${seven.percent}%`], W - textW(resetT, 2) - 2.8, 2) : '';
-    return out(c, `${title(c)}<div class="mk-row" style="align-items:baseline;gap:1.4vmin;flex:none">${pct(five.percent, big, pc)}${beside ? span(esc(beside), 2.4, MUTED) : ''}</div>
+    const resetT = pick(resetTexts(c, lim), W * 0.55, 2), otherT = other ? pick([`${other.name} ${other.percent}%`, `${other.short} ${other.percent}%`], W - textW(resetT, 2) - 2.8, 2) : '';
+    return out(c, `${title(c)}<div class="mk-row" style="align-items:baseline;gap:1.4vmin;flex:none">${pct(lim.percent, big, pc)}${beside ? span(esc(beside), 2.4, MUTED) : ''}</div>
       <div style="margin-top:1.2vmin;flex:none">${meter(1.6)}${mark}</div>${vSpan(W, 2.4)}
-      <span class="mk-fill"></span><div class="mk-row" style="flex:none">${resetT ? span(esc(resetT), 2, FAINT) : ''}<span class="mk-fill"></span>${weekT ? span(esc(weekT), 2, FAINT) : ''}</div>`);
+      <span class="mk-fill"></span><div class="mk-row" style="flex:none">${resetT ? span(esc(resetT), 2, FAINT) : ''}<span class="mk-fill"></span>${otherT ? span(esc(otherT), 2, FAINT) : ''}</div>`);
   },
 
   // One line: the limits' % and a dot per session (with its name when wide).
