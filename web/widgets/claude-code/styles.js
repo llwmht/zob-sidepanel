@@ -336,12 +336,15 @@ export const STYLES = {
   // The % used of the chosen window (view.window, else the 5 hours) against the % of its time gone, a marker on the bar,
   // and the pace: the limit hit too soon or, over a week, the share lost at the reset.
   budget(claude, box, view) {
-    const c = setup(claude, box, view, 'budget'), { gw, gh, W, H, L, now } = c, key = Object.hasOwn(WINDOW_MS, view.window) ? view.window : 'five_hour';
+    const c = setup(claude, box, view, 'budget'), { gw, gh, W, H, L, now } = c, key = Object.keys(WINDOW_MS).includes(view.window) ? view.window : 'five_hour';
     const lim = L.find((l) => l.key === key);
     if (!lim) return noLimits(c);
-    const p = pace(lim, WINDOW_MS[key], now), gone = p && p.gone, week = key !== 'five_hour', of = `of ${lim.short}`;
+    const week = key !== 'five_hour', of = `of ${lim.short}`;
+    const over = week && lim.resetsAt !== null && lim.resetsAt <= now; // an old reading of a week that has reset: it says nothing of the new one
+    const p = over ? null : pace(lim, WINDOW_MS[key], now), gone = p && p.gone;
     const lost = week && p && p.projected !== null ? 100 - Math.round(p.projected) : 0; // the 5 hours come back too often to say it
-    const verdict = lim.percent >= 100 ? ['#ff453a', ['Limit reached']]
+    const verdict = over ? null
+      : lim.percent >= 100 ? ['#ff453a', ['Limit reached']]
       : !p ? null
       : gone < 0.1 ? [L2, ['Too early to tell', 'Too early']] // a pace from the first 30 min (17 h of a week) says little
       : p.projected > 115 || lost < 0 ? ['#ff9f0a', [`At this pace you hit the limit in ${leftText(p.hitIn)}`, `Limit in ${leftText(p.hitIn)}`, 'Fast pace']]

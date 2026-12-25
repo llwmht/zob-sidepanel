@@ -265,7 +265,7 @@ Claude Code styles and the Fable limit. Tablet with the debug build, editor open
 4. [ ] Stale and empty: quit the agent's probe source (switch off Refresh usage) for over 30 minutes: the % turns grey with "Updated N min ago". Close every session: the session styles say "No open sessions".
 5. [ ] Swipe to another page for a minute and back: the widget never goes blank, it shows the last data until the next answer.
 6. [ ] Editor picker: open the Claude Code inspector; the 11 thumbnails show the sample (three limits, four sessions) at once, and scrolling and picking do not lag.
-7. [ ] Budget with Budget window on This week, then on Fable, at 4x4, 2x3, 3x2 and 6x1: the % and the reset match the Claude app and, past the first 17 hours of the week, it says what is lost at the reset or when the limit is hit.
+7. [ ] Budget with Budget window on This week, then on Fable, at 4x4, 2x3, 3x2 and 6x1: the % (and the reset, at 4x4 and 2x3) match the Claude app and, past the first 17 hours of the week, it says what is lost at the reset or when the limit is hit.
 
 ## M14
 

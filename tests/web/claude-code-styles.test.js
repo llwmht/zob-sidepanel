@@ -197,3 +197,11 @@ test('Budget: an old Fable reading is grey', () => {
   assert.match(html, /Updated 40 min ago/);
   assert.doesNotMatch(html, /#bf5af2/);
 });
+
+test('Budget: a week that has reset since the reading gives no verdict and no time gone', () => {
+  for (const percent of [40, 100]) for (const size of SIZES) {
+    const html = budget('seven_day', weekAt(percent, -2), size, { ...VIEW, stale: true });
+    assert.match(html, new RegExp(`>${percent}<small`));
+    assert.doesNotMatch(html, /lost|limit|on pace|this pace|of time|of the time/i, `${percent} ${size}`);
+  }
+});
