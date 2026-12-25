@@ -3,7 +3,7 @@
 import { linePath, textW } from '../draw.js';
 import { pollWhileActive } from '../pc-shared.js';
 import { addressOf } from '../web-page/widget.js';
-import { formatNumber, levelOf, load } from './model.js';
+import { formatNumber, shortNumber, levelOf, load } from './model.js';
 
 const CHECK_MS = 30000; // how often to look whether an answer is due (model.js decides)
 const SAMPLE = [38, 41, 40, 46, 52, 49, 55, 61, 58, 64]; // miniatures ask no site
@@ -33,7 +33,8 @@ export function mount(cell, ctx) {
 
   // The number and its unit, as large as fits `w` × `h` vmin.
   const number = (n, w, h) => {
-    const num = formatNumber(n, s.decimals);
+    let num = formatNumber(n, s.decimals);
+    if (textW(num, 2) > w) num = shortNumber(n);
     const unitSize = (size) => Math.max(2, size * 0.45);
     let size = h;
     while (size > 2 && textW(num, size) + (unit ? textW(' ' + unit, unitSize(size)) : 0) > w) size -= 0.2;

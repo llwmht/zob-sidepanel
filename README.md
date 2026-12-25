@@ -132,12 +132,13 @@ article when the feed carries it, otherwise the summary and **Read on the site**
 honest notes: some sites refuse automated readers (403) and show as failing; a feed served only over http shows as
 failing too; paywalled sites show only the start of their articles.
 
-`json-value` shows one number from a public https address that answers in JSON, as a big figure, with a curve, or on one
-line. Give the address and the dotted path to the number: `data.0.value` reads `40` in `{"data": [{"value": "40"}]}`; an
-empty path takes the whole answer. Optional: a label, a unit, the decimals, and two thresholds that turn the number blue
-(low) or orange (high). It asks at most every 5 minutes, and the curve covers the time since the app started (a day at
-most). The address is stored in the layout, which a paired editor can read over plain HTTP: do not put a key or a token
-in it. Addresses on your own network are refused. An API that refuses browsers reads "Shows on the tablet" in the editor.
+`json-value` shows one number from a public https address that answers in JSON, as a big figure, with a curve, or on
+one line. Give the address and the dotted path to the number: `data.0.value` reads `40` in
+`{"data":[{"value":"40"}]}`; an empty path takes the whole answer. Optional: a label, a unit, the decimals, and two
+thresholds that turn the number blue (low) or orange (high). It asks at most every 5 minutes, and the curve holds the
+last 288 answers since the app started, read only while the page is on screen. The address is stored in the layout,
+which a paired editor can read over plain HTTP: do not put a key or a token in it. Addresses on your own network are
+refused. The editor cannot read an API that refuses browsers and says "Check it on the tablet".
 
 ## The look
 

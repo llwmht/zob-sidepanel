@@ -3,7 +3,7 @@
 
 const REFRESH_MS = 5 * 60000;
 const OFFLINE_RETRY_MS = 60000;
-const MAX_POINTS = 288; // a day of answers, one per 5 min
+const MAX_POINTS = 288; // a day of answers when the page stays on screen, longer when it does not
 
 /** The value at a dotted path ("data.0.value"; numbers index lists), undefined when absent. An empty path is the whole answer. */
 // shortcut: a key that contains a dot cannot be reached; add an escape if an API needs it.
@@ -38,6 +38,12 @@ export function formatNumber(n, decimals) {
   return n.toLocaleString('en-US', o).replace('-', '−');
 }
 
+/** For a number too wide for its cell, so no digit is cut off: "123.46M", "8.1E20". */
+export function shortNumber(n) {
+  const a = Math.abs(n), notation = a === 0 || (a >= 0.01 && a < 1e15) ? 'compact' : 'scientific';
+  return n.toLocaleString('en-US', { notation, maximumFractionDigits: 2 }).replace(/-/g, '−');
+}
+
 /** 'high' at or above `high`, 'low' at or below `low`, else ''. A threshold that is not a number is not set. */
 export function levelOf(n, low, high) {
   if (typeof high === 'number' && n >= high) return 'high';
@@ -45,8 +51,9 @@ export function levelOf(n, low, high) {
 }
 
 function messageOf(e) {
-  // Only a browser's own fetch (editor, preview) fails with a TypeError: the site refuses browsers, not the tablet.
-  if (e instanceof TypeError || e.message === 'bridge unavailable') return 'Shows on the tablet';
+  // Only a browser's own fetch (editor, preview) fails with a TypeError, and never says why: often a site that
+  // refuses browsers, which the tablet can read, but also a wrong address.
+  if (e instanceof TypeError || e.message === 'bridge unavailable') return 'Check it on the tablet';
   return e.message.startsWith('bridge timeout') ? 'Too slow' : e.message;
 }
 

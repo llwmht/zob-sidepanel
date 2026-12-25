@@ -382,7 +382,7 @@ Tablet with the debug build, editor open on the PC. Do not Save: use Preview, th
 Tablet with the debug build, editor open on the PC and paired. The first widget to use `net.fetch`.
 
 1. [ ] Add a JSON Value widget with `https://api.github.com/repos/llwmht/zob-sidepanel`, path `stargazers_count`, label "Stars", and Save: the number shows within 5 s.
-2. [ ] An API that refuses browsers (no CORS): the editor's stage reads "Shows on the tablet", and after Save the tablet shows the number.
+2. [ ] An API that refuses browsers (no CORS): the editor's stage reads "Check it on the tablet", and after Save the tablet shows the number.
 3. [ ] Each of the 3 styles (Big, Chart, Line) at 2x1, 4x1, 2x2, 4x2, 4x4 and 12x8: the number never clips and reads from two metres. In Chart the curve gains a point about every 5 minutes.
 4. [ ] "Blue at or below" and "Orange at or above" around the number: it turns blue with "Low", orange with "High"; both emptied, it is white again.
 5. [ ] A wrong path: "Nothing at this path". An address that does not exist on the site: "HTTP 404". An `http://` address: "Only https". `https://192.168.1.1/`: "Private address".

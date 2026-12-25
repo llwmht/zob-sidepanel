@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pick, readNumber, formatNumber, levelOf, load } from '../../web/widgets/json-value/model.js';
+import { pick, readNumber, formatNumber, shortNumber, levelOf, load } from '../../web/widgets/json-value/model.js';
 import { mount } from '../../web/widgets/json-value/widget.js';
 
 const MIN = 60000;
@@ -49,6 +49,14 @@ test('formatNumber: automatic decimals keep small numbers, set ones are kept in 
   assert.equal(formatNumber(2, 500), '2.0000000000');
 });
 
+test('shortNumber stays short at any size', () => {
+  assert.equal(shortNumber(123456789.12), '123.46M');
+  assert.equal(shortNumber(-8.1e20), '−8.1E20');
+  assert.equal(shortNumber(1.5e-7), '1.5E−7');
+  assert.equal(shortNumber(0.5), '0.5');
+  assert.equal(shortNumber(0), '0');
+});
+
 test('levelOf: thresholds are included, an unset one never matches', () => {
   assert.equal(levelOf(20, 20, 80), 'low');
   assert.equal(levelOf(80, 20, 80), 'high');
@@ -83,12 +91,12 @@ test('load keeps the last number on an error; only Offline is asked again after 
 });
 
 test('load words the bridge errors for the panel', async () => {
-  const cases = [['Private address', 'Private address'], ['bridge unavailable', 'Shows on the tablet'], ['bridge timeout: net.fetch', 'Too slow']];
+  const cases = [['Private address', 'Private address'], ['bridge unavailable', 'Check it on the tablet'], ['bridge timeout: net.fetch', 'Too slow']];
   for (const [message, shown] of cases) assert.equal((await load(fakeBridge(new Error(message)), 'https://e.example/' + shown, '', 0)).error, shown);
-  assert.equal((await load(fakeBridge(new TypeError('Failed to fetch')), 'https://e.example/cors', '', 0)).error, 'Shows on the tablet');
+  assert.equal((await load(fakeBridge(new TypeError('Failed to fetch')), 'https://e.example/cors', '', 0)).error, 'Check it on the tablet');
 });
 
-test('load keeps a day of points', async () => {
+test('load keeps the last 288 points', async () => {
   const b = { call: () => Promise.resolve(ok(1)) };
   let e;
   for (let i = 0; i < 300; i++) e = await load(b, 'https://api.example/day', '', i * 5 * MIN);
