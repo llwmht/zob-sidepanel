@@ -47,6 +47,17 @@ private const val EXCHANGE_MS = 15_000L // above the longest connect and read ti
 
 private val watchdog = Timer("http-deadline", true)
 
+/** Closes this connection after [ms], which ends any wait on it with an IOException. Cancel the task when done. */
+internal fun HttpURLConnection.cutAfter(ms: Long): TimerTask {
+    val c = this
+    val cut = object : TimerTask() {
+        // Nothing may escape: it would end the timer and the app.
+        override fun run() { try { c.disconnect() } catch (e: Throwable) { } }
+    }
+    watchdog.schedule(cut, ms, 1000) // again each second: the platform may retry once on a new connection
+    return cut
+}
+
 /**
  * Sends one request on this connection, reads the reply and disconnects. [connectMs] and [readMs] bound one wait each;
  * [deadlineMs] bounds the whole exchange, and a reply over [MAX_REPLY] is refused.
@@ -55,12 +66,8 @@ internal fun HttpURLConnection.exchange(
     method: String, headers: Map<String, String>, body: String?, connectMs: Int, readMs: Int, deadlineMs: Long = EXCHANGE_MS,
 ): HttpResult {
     val c = this
-    val cut = object : TimerTask() {
-        // Closing the connection ends the wait with an IOException. Nothing may escape: it would end the timer and the app.
-        override fun run() { try { c.disconnect() } catch (e: Throwable) { } }
-    }
+    val cut = cutAfter(deadlineMs)
     try {
-        watchdog.schedule(cut, deadlineMs, 1000) // again each second: the platform may retry once on a new connection
         c.connectTimeout = connectMs
         c.readTimeout = readMs
         c.requestMethod = method
