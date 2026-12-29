@@ -23,7 +23,7 @@ export function addressOf(raw) {
 
 export function mount(cell, ctx) {
   const s = ctx.settings;
-  const style = Object.hasOwn(FRAMES, s.style) ? s.style : 'bare';
+  const style = Object.prototype.hasOwnProperty.call(FRAMES, s.style) ? s.style : 'bare';
   const { kind, url, host } = addressOf(s.url);
   const opts = { host, title: typeof s.title === 'string' ? s.title.trim() : '', locked: s.locked === true, loaded: '', reload: kind === 'https' && !ctx.mini };
   const root = el('div', 'w wp'), body = el('div', 'wp-body'), holder = el('div', 'wp-page');

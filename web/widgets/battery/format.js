@@ -60,7 +60,7 @@ export function stateOf(b, now) {
   b = b || {};
   const level = Number.isFinite(+b.level) ? Math.max(0, Math.min(100, Math.round(+b.level))) : 0;
   const status = typeof b.status === 'string' ? b.status : b.charging ? 'charging' : 'discharging';
-  const src = Object.hasOwn(SRC, b.plugged) ? b.plugged : null, plugged = !!src || status === 'charging' || status === 'full';
+  const src = Object.prototype.hasOwnProperty.call(SRC, b.plugged) ? b.plugged : null, plugged = !!src || status === 'charging' || status === 'full';
   const done = (kind, words, colour = GREEN, time = '') => ({ kind, words, colour, time, level });
   if (status === 'full' || (plugged && level >= 100)) return done('full', 'Plugged in · Full');
   if (plugged) {
