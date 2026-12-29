@@ -4,7 +4,7 @@
 import { parseLayout } from '../panel/layout.js';
 import { makeWallpaper } from '../shared/wallpapers.js';
 import { icon } from '../shared/icons.js';
-import { addWidget, removeWidget, addPage, addPageFrom, createHistory } from './model.js';
+import { addWidget, removeWidget, duplicateWidget, moveWidgetToPage, addPage, addPageFrom, createHistory } from './model.js';
 import { createStage } from './stage.js';
 import { drawInspector } from './inspector.js';
 import { openGallery, openPageSheet } from './gallery.js';
@@ -167,6 +167,16 @@ function refresh() {
   drawToolbar();
 }
 
+/** A change that `fn` may refuse by returning nothing: then no undo step, and `refused` as the status. */
+function attempt(fn, refused) {
+  // Recorded only once it went through: a step pushed then dropped would cost a full history its oldest one.
+  const before = JSON.stringify(state.layout);
+  state.message = null;
+  if (!fn()) { status(refused, true); return; }
+  history.push(JSON.parse(before));
+  refresh();
+}
+
 /* ---------- the object the other modules work through ---------- */
 
 const ed = {
@@ -247,6 +257,22 @@ const ed = {
     if (!id) return;
     ed.change(() => { removeWidget(currentPage(), id); state.selected = null; state.panel = 'page'; });
   },
+  duplicateSelected() {
+    if (!state.selected) return;
+    attempt(() => {
+      const copy = duplicateWidget(currentPage(), state.selected);
+      if (copy) state.selected = copy.id;
+      return copy;
+    }, 'No room on this page for a copy');
+  },
+  /** Moves the selected widget to page `to` and shows it there. */
+  moveSelectedTo(to) {
+    attempt(() => {
+      const moved = moveWidgetToPage(state.layout, state.page, state.selected, to);
+      if (moved) { state.page = to; state.selected = moved.id; }
+      return moved;
+    }, 'No room on that page');
+  },
   defaultSettings,
   status,
 };
@@ -317,8 +343,12 @@ function wireControls() {
     if (document.querySelector('.sheet')) return; // the gallery handles its own keys
     if (typing(e.target)) return; // fields keep their own undo and Delete
     if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
-    // Delete never removes a widget while any form control (a switch, a slider, a button) has focus.
-    if (e.key === 'Delete' && state.selected && !/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) { e.preventDefault(); ed.removeSelected(); }
+    // Delete and Ctrl+D never act on a widget while any form control (a switch, a slider, a button) has focus,
+    // nor during a drag: the redraw would take away the box that holds the pointer, and the drag would never end.
+    if (!state.selected || stage.dragging() || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName)) return;
+    if (e.key === 'Delete') { e.preventDefault(); ed.removeSelected(); }
+    // preventDefault: Ctrl+D is the browser's bookmark shortcut.
+    else if (mod && !e.shiftKey && e.key.toLowerCase() === 'd') { e.preventDefault(); ed.duplicateSelected(); }
   });
   window.addEventListener('beforeunload', (e) => {
     if (JSON.stringify(state.layout) !== state.savedJson) { e.preventDefault(); e.returnValue = ''; }

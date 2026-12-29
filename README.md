@@ -99,7 +99,7 @@ The panel shows pages of widgets on a 12 x 8 grid, described by a JSON layout (f
 Edit it from a browser on the same Wi-Fi: on the device, press Back to open the app drawer, then
 **Edit from another device**. Open the address it shows on your computer and enter the code. The editor
 shows your pages with the real widgets; drag to move, drag the corner to resize, select a widget to change
-its settings, then **Preview on Tablet** or **Save** (Ctrl+S; Ctrl+Z undoes, Delete removes the selected widget). **Add Page** offers a blank page or a ready-made template (Home, My day, Weather, News, Markets, Crypto, World, Bedside, Kitchen, Photo frame, PC, Gaming setup, Spotify), which you then edit like any page. Editing turns itself off after 15 idle minutes;
+its settings, then **Preview on Tablet** or **Save** (Ctrl+S; Ctrl+Z undoes, Ctrl+D duplicates the selected widget, Delete removes it). A widget's panel also moves it to another page, and a page's panel duplicates the page. **Add Page** offers a blank page or a ready-made template (Home, My day, Weather, News, Markets, Crypto, World, Bedside, Kitchen, Photo frame, PC, Gaming setup, Spotify), which you then edit like any page. A page's **Show** setting keeps it out of the rotation outside set hours, or while your PC does not answer; a swipe still reaches it. Editing turns itself off after 15 idle minutes;
 a paired browser stays paired for 30 days. Five wrong codes lock pairing until you reopen the screen.
 
 Plain HTTP is used on the local network, so only edit on a network you trust.
@@ -165,9 +165,9 @@ while the panel sits still. Needs a WebView based on Chromium 88 or newer.
 
 An optional agent, `zob-agent.exe`, runs in the Windows tray and talks to the panel over HTTPS on your
 local network. Everything else keeps working when the PC is off. Widgets: `pc-stats` (CPU, GPU, RAM, with
-colour thresholds), `claude-code` (usage and sessions waiting for you), `pc-media` (what the PC plays, with
-volume), `macros` (buttons defined on the PC) and `computers` (switch between paired PCs). Install,
-pairing, macros and the API are in [docs/agent.md](docs/agent.md).
+colour thresholds), `claude-code` (usage, its pace over 5 hours or the week, and sessions waiting for you),
+`pc-media` (what the PC plays, with volume), `macros` (buttons defined on the PC) and `computers` (switch
+between paired PCs). Install, pairing, macros and the API are in [docs/agent.md](docs/agent.md).
 
 Pair from the panel's Settings, **Computers**, with the code shown by the agent's tray menu, **Pair a
 device...**.

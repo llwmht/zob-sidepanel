@@ -30,7 +30,7 @@ export function mount(cell, ctx) {
     if (body.parentNode !== root) root.replaceChildren(body);
     const now = Date.now();
     const box = { w: body.clientWidth, h: body.clientHeight, u: Math.min(innerWidth, innerHeight) / 100 };
-    const view = { now, idPrefix, stale: !!claude.usage && usageStale(claude.usage, now) };
+    const view = { now, idPrefix, stale: !!claude.usage && usageStale(claude.usage, now), window: ctx.settings.window };
     const { html, charts } = STYLES[style](claude, box, view);
     body.innerHTML = html;
     // Measure every chart before writing any, so the layout is computed once.

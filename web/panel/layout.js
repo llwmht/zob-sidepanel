@@ -1,4 +1,4 @@
-// Layout document: { schema: 1, rotation: {enabled, pauseAfterTouch}, pages: [{id, duration, widgets: [...]}] }.
+// Layout document: { schema: 1, rotation: {enabled, pauseAfterTouch}, pages: [{id, duration, show, widgets: [...]}] }.
 // A widget is { id, type, x, y, w, h, settings } on a 12 x 8 grid. See docs/PLAN.md, section 5.
 
 import { parseTime } from './night.js';
@@ -53,10 +53,22 @@ export function parseLayout(text) {
       duration,
       // The page's own wallpaper, shown instead of the tablet's (and the slideshow's) while the page is up.
       wallpaper: page.wallpaper ? parseWallpaper(page.wallpaper) : null,
+      show: parseShow(page.show),
       widgets: widgets.map((w) => Object.assign({}, w, { settings: w.settings || {} })),
     }));
   }
   return { layout: Object.assign({}, doc, { rotation, pages, settings: parseSettings(doc.settings) }), error: null };
+}
+
+/**
+ * A page's "Show" rule: {when: 'hours', from, to} ("HH:MM", may cross midnight) or {when: 'pc'} (while the selected
+ * computer answers). Null: always shown, also for anything malformed or equal times.
+ */
+function parseShow(s) {
+  if (!s || typeof s !== 'object') return null;
+  if (s.when === 'pc') return { when: 'pc' };
+  const from = parseTime(s.from), to = parseTime(s.to);
+  return s.when === 'hours' && from !== null && to !== null && from !== to ? { when: 'hours', from: s.from, to: s.to } : null;
 }
 
 /** Device settings; anything malformed falls back to its default instead of rejecting the layout. */

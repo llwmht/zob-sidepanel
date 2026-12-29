@@ -1,6 +1,19 @@
-// Page rotation: each page shows for its own duration; a touch pauses automatic advance.
+// Page rotation: each page shows for its own duration; a touch pauses automatic advance; pages whose "Show" rule
+// fails are skipped (spec 2026-12-24-conditional-pages).
+import { isNight } from './night.js';
 
-export function createRotation({ pages, enabled, pauseAfterTouch, now }) {
+/**
+ * Whether a page's "Show" rule (layout.js) holds: within its hours, or while the selected computer answers.
+ * `pcOnline` null: not known (outside the app, before the first answer), the page shows.
+ */
+export function ruleHolds(show, date, pcOnline) {
+  if (!show) return true;
+  if (show.when === 'hours') return isNight(date, show.from, show.to);
+  return pcOnline !== false;
+}
+
+/** `visible(i)`: whether page i's rule holds now. Only automatic rotation skips a page; next() and prev() reach all. */
+export function createRotation({ pages, enabled, pauseAfterTouch, now, visible = () => true }) {
   const count = pages.length;
   let index = 0;
   let pageStart = now();
@@ -13,6 +26,12 @@ export function createRotation({ pages, enabled, pauseAfterTouch, now }) {
     return index;
   };
 
+  /** The page rotation shows after the current one: the next whose rule holds; when no page's rule holds, the next. */
+  const following = () => {
+    for (let k = 1; k < count; k++) if (visible((index + k) % count)) return (index + k) % count;
+    return visible(index) ? index : (index + 1) % count;
+  };
+
   return {
     current: () => index,
     next: () => go(index + 1),
@@ -23,7 +42,9 @@ export function createRotation({ pages, enabled, pauseAfterTouch, now }) {
       const t = now();
       if (pausedUntil !== null && t < pausedUntil) return null;
       const endsAt = (pausedUntil ?? pageStart) + pages[index] * 1000;
-      return endsAt - t <= leadMs ? (index + 1) % count : null;
+      if (endsAt - t > leadMs) return null;
+      const next = following();
+      return next === index ? null : next;
     },
     /** While held (an overlay is open) the page never advances; on release it runs its full duration again. */
     hold(on) {
@@ -44,7 +65,9 @@ export function createRotation({ pages, enabled, pauseAfterTouch, now }) {
       }
       if (!enabled || count < 2) return false;
       if (t - pageStart < pages[index] * 1000) return false;
-      go(index + 1);
+      const next = following();
+      if (next === index) { pageStart = t; return false; } // the only page to show runs its duration again
+      go(next);
       return true;
     },
   };
