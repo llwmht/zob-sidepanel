@@ -47,7 +47,8 @@ shows your PC's stats, what it plays, your Claude Code sessions and buttons for 
 - **Connected mode.** The Windows agent adds CPU, GPU and RAM gauges, now playing with volume, Claude Code usage
   and sessions, shortcut buttons, and switching between several PCs.
 - **Old hardware welcome.** Android 7.0 with a Chromium 88+ WebView is enough. Built and tested on an NVIDIA
-  Shield Tablet K1 (2 GB of RAM).
+  Shield Tablet K1 (2 GB of RAM). **Check every widget style**, in the panel's Settings, draws them all on your device
+  and lists what fails or is slow.
 
 ## Screenshots
 
