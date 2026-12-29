@@ -35,8 +35,13 @@ class App : Application() {
         private set
     @Volatile private var lastLanRequest = 0L
 
-    /** Set by the panel activity: reloads the panel after a preview or a save. */
-    @Volatile var onPanelReload: (() -> Unit)? = null
+    /**
+     * One per open panel: each reloads its own after a preview or a save. Android can hold two, one started as the
+     * home screen and one by a plain start (the morning wake, the end of the Spotify sign-in).
+     */
+    val panelReloads = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    fun reloadPanels() = panelReloads.forEach { it() }
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -181,7 +186,7 @@ class App : Application() {
                 JSONObject().put("width", (m.widthPixels / m.density).toInt()).put("height", (m.heightPixels / m.density).toInt())
                     .put("density", m.density.toDouble()).toString()
             },
-            reloadPanel = { onPanelReload?.invoke() },
+            reloadPanel = ::reloadPanels,
             symbols = SymbolSearch(UrlConnectionHttp())::search,
         )
         // On Android 7 the system clears the default home app when a non-system home app is reported
@@ -224,7 +229,7 @@ class App : Application() {
             host = if (lanEnabled) "0.0.0.0" else "127.0.0.1",
             api = editorApi,
             wallpaper = WallpaperStore(filesDir),
-            onWallpaperChange = { onPanelReload?.invoke() },
+            onWallpaperChange = ::reloadPanels,
             spotifyCallback = spotifyAuth::complete,
             access = { r ->
                 val decision = AccessPolicy.decide(r, lanEnabled, pairing::isValid)
@@ -262,7 +267,7 @@ class App : Application() {
         val hadDraft = editorApi.draft != null
         editorApi.clearDraft()
         startServer()
-        if (hadDraft) onPanelReload?.invoke()
+        if (hadDraft) reloadPanels()
     }
 
     private val idleCheck = object : Runnable {
