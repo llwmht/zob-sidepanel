@@ -55,6 +55,8 @@ class PanelServer(
         val stream = assets.open(file) ?: return notFound()
         return newChunkedResponse(Response.Status.OK, mimeOf(file), stream).apply {
             addHeader("Cache-Control", "no-cache")
+            // Only the app's own pages (the editor's preview) show these pages in a frame.
+            addHeader("Content-Security-Policy", "frame-ancestors 'self'")
         }
     }
 

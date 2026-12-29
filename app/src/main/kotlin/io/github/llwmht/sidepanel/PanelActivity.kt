@@ -33,7 +33,8 @@ class PanelActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private val reload: () -> Unit = { handler.post { webView?.reload() } }
+    /** Starts over when the server is down: start() tries it again and says so if it still fails. */
+    private val reload: () -> Unit = { handler.post { if (app.serverError == null) webView?.reload() else recreate() } }
 
     /** Chromium major version of the system WebView, 0 when unknown. Read by the `info` bridge method. */
     var webviewMajor = 0
@@ -114,7 +115,8 @@ class PanelActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
         val dispatcher = BridgeDispatcher(deviceHandlers(this), app.backgroundHandlers(), app.background, app::executorFor)
         app.panelReloads.add(reload)
-        WebViewCompat.addWebMessageListener(view, "sidepanelNative", setOf(server.baseUrl)) { _, message, _, _, reply ->
+        WebViewCompat.addWebMessageListener(view, "sidepanelNative", setOf(server.baseUrl)) { _, message, _, isMainFrame, reply ->
+            if (!isMainFrame) return@addWebMessageListener // the panel is the page itself, never a frame in it
             // A late reply after a destroy is dropped; after a reload, bridge.js ignores its unknown id.
             dispatcher.handle(message.data) { r -> handler.post { if (webView != null) reply.postMessage(r) } }
         }

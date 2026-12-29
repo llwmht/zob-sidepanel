@@ -29,6 +29,12 @@ class BridgeDispatcherTest {
         Executor { queued += it },
     )
 
+    @Test fun outOfMemoryIsAnErrorReply() {
+        var out: String? = null
+        BridgeDispatcher(mapOf("big" to { _ -> throw OutOfMemoryError() })).handle("""{"id":7,"method":"big"}""") { out = it }
+        assertEquals("Too large", JSONObject(out!!).getString("error"))
+    }
+
     @Test fun backgroundRunsOnExecutor() {
         var out: String? = null
         bg.handle("""{"id":6,"method":"slow","params":{"v":"x"}}""") { out = it }

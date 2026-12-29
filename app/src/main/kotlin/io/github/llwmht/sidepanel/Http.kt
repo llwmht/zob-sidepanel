@@ -4,6 +4,8 @@ import android.util.Log
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Timer
+import java.util.TimerTask
 
 data class HttpResult(val status: Int, val body: String) {
     /** The body as received and its Content-Type, for binary replies (a PC's cover image); not part of equality. */
@@ -40,12 +42,25 @@ class UrlConnectionHttp(private val readMs: Int = 2500) : Http {
     }
 }
 
-/** Sends one request on this connection, reads the reply and disconnects. */
+private const val MAX_REPLY = 5 * 1024 * 1024 // above the PC agent's largest cover image, 4 MiB
+private const val EXCHANGE_MS = 15_000L // above the longest connect and read timeouts together
+
+private val watchdog = Timer("http-deadline", true)
+
+/**
+ * Sends one request on this connection, reads the reply and disconnects. [connectMs] and [readMs] bound one wait each;
+ * [deadlineMs] bounds the whole exchange, and a reply over [MAX_REPLY] is refused.
+ */
 internal fun HttpURLConnection.exchange(
-    method: String, headers: Map<String, String>, body: String?, connectMs: Int, readMs: Int,
+    method: String, headers: Map<String, String>, body: String?, connectMs: Int, readMs: Int, deadlineMs: Long = EXCHANGE_MS,
 ): HttpResult {
     val c = this
+    val cut = object : TimerTask() {
+        // Closing the connection ends the wait with an IOException. Nothing may escape: it would end the timer and the app.
+        override fun run() { try { c.disconnect() } catch (e: Exception) { } }
+    }
     try {
+        watchdog.schedule(cut, deadlineMs, 1000) // again each second: the platform may retry once on a new connection
         c.connectTimeout = connectMs
         c.readTimeout = readMs
         c.requestMethod = method
@@ -60,7 +75,8 @@ internal fun HttpURLConnection.exchange(
         }
         val status = c.responseCode
         val stream = if (status >= 400) c.errorStream else c.inputStream
-        val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+        val bytes = stream?.use { it.readNBytesUpTo(MAX_REPLY + 1) } ?: ByteArray(0)
+        if (bytes.size > MAX_REPLY) throw IOException("Reply too large")
         return HttpResult(status, bytes, c.contentType)
     } catch (e: IOException) {
         throw e
@@ -68,6 +84,7 @@ internal fun HttpURLConnection.exchange(
         // Some Android versions throw runtime exceptions for network failures.
         throw IOException(e.message, e)
     } finally {
+        cut.cancel()
         c.disconnect()
     }
 }

@@ -50,6 +50,22 @@ public class MacroTests : IDisposable
     }
 
     [Fact]
+    public void NamesStayOnOneLogLine()
+    {
+        var log = new List<string>();
+        var store = new MacroStore(File_);
+        store.Save([new("l", "Lo\nck", "lock", "lock")]);
+        var t = DateTime.UnixEpoch;
+        var r = new MacroRunner(store, new FakeActions(), () => t, log.Add);
+        r.Run("l", "Tab\r\nlet");
+        r.Run("l", "Tab\r\nlet");
+        r.Run("nope", "Tab\r\nlet");
+        Assert.Equal(3, log.Count);
+        Assert.All(log, l => Assert.DoesNotContain(l, char.IsControl));
+        Assert.Contains("Lo?ck", log[0]);
+    }
+
+    [Fact]
     public void WireListHidesPathUrlAndCombo()
     {
         var wire = Store().WireList();

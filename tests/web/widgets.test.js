@@ -37,6 +37,15 @@ for (const name of folders) {
   });
 }
 
+// Helps the review of a new widget (CONTRIBUTING.md), does not replace it: widgets reach the app through `ctx` only.
+test('widgets run plain code and use the app through ctx only', () => {
+  const banned = /shared\/bridge\.js|sidepanelNative|getLayout|\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(/;
+  for (const f of readdirSync(root, { recursive: true }).filter((n) => /\.(js|html)$/.test(n))) {
+    const hit = banned.exec(readFileSync(new URL(f.replace(/\\/g, '/'), root), 'utf8'));
+    assert.equal(hit && hit[0], null, f);
+  }
+});
+
 test('webPageSetsItsOwnGlass', () => {
   // The widget marks its cell from the chosen frame (Bare has no glass), so the manifest no longer says "glass": false.
   assert.equal(JSON.parse(readFileSync(new URL('web-page/manifest.json', root), 'utf8')).glass, undefined);

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text;
+using System.Text.Json.Nodes;
 using ZobAgent;
 
 namespace ZobAgent.Tests;
@@ -58,7 +59,8 @@ public class HookCommandTests
     {
         HttpRequestMessage? seen = null;
         string? body = null;
-        var r = RunHook(Payload, () => "sec123", new Handler(async (req, _) =>
+        var full = """{"session_id":"s1","hook_event_name":"PostToolUse","cwd":"C:\\x\\proj","prompt":"private text","tool_name":"Bash","tool_input":{"command":"ls","content":"private file"},"tool_response":{"stdout":"private output"}}""";
+        var r = RunHook(full, () => "sec123", new Handler(async (req, _) =>
         {
             seen = req;
             body = await req.Content!.ReadAsStringAsync();
@@ -68,7 +70,32 @@ public class HookCommandTests
         Assert.Equal(HttpMethod.Post, seen!.Method);
         Assert.Equal("http://127.0.0.1:8772/hook", seen.RequestUri!.ToString());
         Assert.Equal("sec123", seen.Headers.GetValues("X-Zob-Secret").Single());
-        Assert.Equal(Payload, body);
+        Assert.Equal("""{"session_id":"s1","hook_event_name":"PostToolUse","cwd":"C:\\x\\proj","tool_name":"Bash","tool_input":{"command":"ls"}}""", body);
+    }
+
+    [Theory]
+    [InlineData("hook-notification-idle.json")]
+    [InlineData("hook-permission-request.json")]
+    [InlineData("hook-post-tool-use.json")]
+    [InlineData("hook-session-end.json")]
+    public void TrimmedPayloadGivesTheSameSession(string sample)
+    {
+        static string After(string payload)
+        {
+            var t = new SessionTracker(() => DateTime.UnixEpoch);
+            t.OnEvent((JsonObject)JsonNode.Parse(payload)!);
+            return t.Sessions().ToJsonString();
+        }
+        var full = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "samples", sample));
+        Assert.Equal(After(full), After(HookCommand.Trim(full)!));
+    }
+
+    [Fact]
+    public void LongCommandIsCutAndOddPayloadsAreNotSent()
+    {
+        Assert.True(HookCommand.Trim("{\"tool_input\":{\"command\":\"" + new string('a', 100_000) + "\"}}")!.Length < 1000);
+        Assert.Null(HookCommand.Trim("[1]"));
+        Assert.Null(HookCommand.Trim("not json"));
     }
 
     [Fact]

@@ -43,6 +43,7 @@ class PanelServerTest {
         assertEquals(200, c.responseCode)
         assertTrue(c.contentType.startsWith("text/html"))
         assertEquals("<p>hi</p>", c.inputStream.bufferedReader().readText())
+        assertEquals("frame-ancestors 'self'", c.getHeaderField("Content-Security-Policy"))
     }
 
     @Test fun servesJsWithModuleMime() {
