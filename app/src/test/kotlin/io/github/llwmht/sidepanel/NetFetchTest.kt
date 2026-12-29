@@ -77,6 +77,20 @@ class NetFetchTest {
         failsWith("Only https") { net.fetch("ftp://api.example/") }
     }
 
+    @Test fun charactersBrowsersEscapeAreAccepted() {
+        reply("https://api.example/w?titles=A%7CB%20C&f=%7B%22x%22%7D", 200, "ok")
+        assertEquals("ok", net.fetch("https://api.example/w?titles=A|B C&f={\"x\"}").getString("text"))
+        reply("https://api.example/go", 302, headers = mapOf("Location" to "/w?titles=A|B C&f={\"x\"}"))
+        assertEquals("ok", net.fetch("https://api.example/go").getString("text"))
+    }
+
+    @Test fun anHttpsAddressThatCannotBeReadSaysSo() {
+        failsWith("Bad address") { net.fetch("https://api.example/100%") }
+        failsWith("Bad address") { net.fetch("https://my_host.example/") }
+        reply("https://api.example/odd", 302, headers = mapOf("Location" to "/100%"))
+        failsWith("Bad address") { net.fetch("https://api.example/odd") }
+    }
+
     @Test fun privateHostsAreRefused() {
         dns["mixed.example"] = listOf(ip("8.8.8.8"), ip("10.0.0.1"))
         failsWith("Private address") { net.fetch("https://mixed.example/") }

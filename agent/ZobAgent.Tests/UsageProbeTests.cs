@@ -44,8 +44,27 @@ public class UsageProbeTests
         Assert.Equal(["fable", "haiku", "haiku", "haiku", "fable"], Models(true, 5));
 
     [Fact]
-    public void HaikuRightAfterAFailedFableAttempt() =>
-        Assert.Equal(["fable", "haiku", "fable", "haiku"], Models(false, 4, failAt: 1)); // no Fable reading yet, so Fable again after one Haiku
+    public void FableWaitsTwoHoursAfterAMissToo()
+    {
+        Assert.Equal(["fable", "haiku", "haiku", "haiku", "fable"], Models(false, 5)); // answers without a Fable window
+        Assert.Equal(["fable", "haiku", "haiku", "haiku", "fable"], Models(false, 5, failAt: 1));
+    }
+
+    [Fact]
+    public void FailuresInARowSpaceTheProbes()
+    {
+        var fail = true;
+        var at = new List<double>();
+        var start = now;
+        var p = Make((_, _) => { at.Add((now - start).TotalHours); return Task.FromResult(fail ? "" : Sample); });
+        for (; now < start.AddHours(12); now = now.AddMinutes(30)) p.MaybeRun(true, now);
+        Assert.Equal([0, 0.5, 1, 2, 4, 8], at);
+        fail = false;
+        p.MaybeRun(true, now); // 12 h: works again
+        now = now.AddMinutes(30);
+        p.MaybeRun(true, now);
+        Assert.Equal([12, 12.5], at.Skip(6));
+    }
 
     [Fact]
     public void ParsesRateLimitEvent()
