@@ -245,7 +245,7 @@ docs/superpowers/specs/2026-12-04-m20-news-design.md.
   brings their own. The loopback redirect on the device is checked first in M5 (fallback: a custom-scheme
   redirect caught by the app).
 - **Launcher lock-out.** A crash loop in a home app can make a device hard to use. Mitigation: the app
-  drawer is native, not a widget, and a safe mode skips the web layer when the previous start never
+  drawer is native, not a widget, and a safe mode skips the web layer when the last two starts never
   became healthy. On Android 7 a home app reported as crashed can lose its "default home" status, so
   the app ends its own process instead of letting the system report the crash.
 - **Screen-off without root** depends on a permission the user must grant; otherwise night mode only dims.

@@ -69,10 +69,13 @@ class NightController(private val context: Context) {
         if (enabled && mode == "off" && schedule.isNight(System.currentTimeMillis())) turnScreenOff()
     }
 
+    /**
+     * The hour is checked again: an alarm set while the clock was wrong (a flat battery) fires as soon as the network
+     * corrects it, at any time of day.
+     */
     fun onAlarm(nightStarts: Boolean) {
-        if (enabled && mode == "off") {
-            if (nightStarts) turnScreenOff() else wakeScreen()
-        }
+        if (nightStarts) screenOffIfNight()
+        else if (enabled && mode == "off" && !schedule.isNight(System.currentTimeMillis())) wakeScreen()
         reschedule()
     }
 

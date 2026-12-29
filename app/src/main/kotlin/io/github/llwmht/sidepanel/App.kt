@@ -164,11 +164,11 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("start", Context.MODE_PRIVATE)
-        startGuard = StartGuard(object : FlagStore {
-            override var pending: Boolean
-                get() = prefs.getBoolean("pending", false)
-                // commit(), not apply(): the flag must be on disk before a crash can kill the process.
-                set(value) { prefs.edit().putBoolean("pending", value).commit() }
+        startGuard = StartGuard(object : CountStore {
+            override var unfinished: Int
+                get() = prefs.getInt("unfinished", 0)
+                // commit(), not apply(): the count must be on disk before a crash can kill the process.
+                set(value) { prefs.edit().putInt("unfinished", value).commit() }
         })
         val access = getSharedPreferences("access", Context.MODE_PRIVATE)
         val random = SecureRandom()

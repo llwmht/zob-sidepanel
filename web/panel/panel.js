@@ -302,6 +302,13 @@ function wireNight(night) {
   const wake = () => { if (nightNow()) { awakeUntil = Date.now() + AWAKE_MS; update(); } };
   document.addEventListener('pointerdown', wake);
   window.addEventListener('sidepanel:touch', wake);
+  // The screen came back on during the night with no touch (the power button, the charger): in "off" mode the app turns
+  // it off again after a minute. A touch meanwhile wakes the panel, which asks by itself when it dims again.
+  let offTimer = 0;
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(offTimer);
+    if (document.visibilityState === 'visible' && dimmed) offTimer = setTimeout(() => { if (dimmed) bridge.call('nightScreenOff').catch(() => {}); }, AWAKE_MS);
+  });
   update();
   setInterval(update, 5000);
 }

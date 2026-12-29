@@ -1,6 +1,7 @@
 package io.github.llwmht.sidepanel
 
 import java.io.File
+import java.io.FileOutputStream
 
 /** The user's layout, kept as `layout.json` in app storage. The panel validates it. */
 class LayoutStore(private val dir: File) {
@@ -15,11 +16,11 @@ class LayoutStore(private val dir: File) {
         }
     }
 
-    /** Replaces the layout. Written to a temporary file first so a crash never leaves half a file. */
+    /** Replaces the layout. Written to a temporary file first, on disk before the rename, so neither a crash nor a power cut leaves half a file. */
     @Synchronized fun write(text: String) {
         dir.mkdirs()
         val tmp = File(dir, "layout.json.tmp")
-        tmp.writeText(text)
+        FileOutputStream(tmp).use { it.write(text.toByteArray()); it.fd.sync() }
         val target = File(dir, "layout.json")
         if (!tmp.renameTo(target)) {
             target.delete()
