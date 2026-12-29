@@ -18,7 +18,7 @@ Thanks for helping! The easiest way in is a **new widget**: a folder of plain Ja
 1. Fork the repository and copy [docs/widget-template/](docs/widget-template/) to `web/widgets/<your-widget>/`.
 2. Write it, following [docs/widgets.md](docs/widgets.md), and look at it without a tablet:
    `python -m http.server --directory web`, then `http://localhost:8000/dev/preview.html?type=<your-widget>`.
-3. Add a test in `tests/web/` and run `node --test tests/web/`.
+3. Add its folder name to `web/dev/widget-list.js`, a test in `tests/web/`, and run `node --test tests/web/`.
 4. Open a pull request with a screenshot of the preview. Not sure where to start? Open a **Widget idea** issue first.
 
 Widgets ship in the next release once merged.
