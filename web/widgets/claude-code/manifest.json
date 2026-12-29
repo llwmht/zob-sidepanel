@@ -6,6 +6,10 @@
     "style": {
       "type": "choice", "label": "Style", "default": "overview", "preview": true,
       "options": [["overview", "Overview"], ["gauges", "Gauges"], ["sessions", "Sessions"], ["attention", "Attention"], ["timeline", "Timeline"], ["budget", "Budget"], ["compact", "Compact"], ["board", "Board"], ["rings", "Rings"], ["ringsOnly", "Rings only"], ["dials", "Dials"]]
+    },
+    "window": {
+      "type": "choice", "label": "Budget window", "default": "five_hour",
+      "options": [["five_hour", "Current session (5 h)"], ["seven_day", "This week"], ["seven_day_overage_included", "Fable"]]
     }
   }
 }
