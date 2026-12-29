@@ -184,7 +184,7 @@ class SettingsActivity : Activity() {
             addView(label("Draws every widget style with sample data and lists what does not work on this device. Takes a few minutes.", 14f, Color.GRAY))
             addView(Button(context).apply {
                 text = "Check every widget style"
-                setOnClickListener { startActivity(Intent(context, PanelActivity::class.java).putExtra(PanelActivity.EXTRA_SELF_TEST, true)) }
+                setOnClickListener { startActivity(PanelActivity.open(context).putExtra(PanelActivity.EXTRA_SELF_TEST, true)) }
             })
         }) })
     }

@@ -3,7 +3,9 @@ package io.github.llwmht.sidepanel
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -249,5 +251,18 @@ class PanelActivity : Activity() {
         /** Opens the page that draws every widget style with sample data (web/dev/selftest.html). */
         const val EXTRA_SELF_TEST = "selfTest"
         private const val SELF_TEST_PATH = "/dev/selftest.html"
+
+        /**
+         * Opens the panel. As the home app it asks for "home", like the Home button: Android 7 keeps the home panel
+         * apart from one opened by name, and would leave a second panel running behind the first.
+         */
+        fun open(context: Context): Intent {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val isHome = context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName == context.packageName
+            // By package, not by class: Android 7 does not treat an intent that names a class as "home".
+            val intent = if (isHome) home.setPackage(context.packageName) else Intent(context, PanelActivity::class.java)
+            return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 }

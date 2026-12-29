@@ -202,7 +202,7 @@ class App : Application() {
             { n -> ByteArray(n).also { random.nextBytes(it) } },
             System::currentTimeMillis,
             // Back to the panel after the browser sign-in (Android 10+ may block this; the page says to go back).
-            onConnected = { main.post { startActivity(Intent(this, PanelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            onConnected = { main.post { startActivity(PanelActivity.open(this)) } },
         )
         night = NightController(this)
         night.reschedule()
