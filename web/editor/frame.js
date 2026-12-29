@@ -6,6 +6,7 @@ import { createGlassLayer } from '../shared/glass-layer.js';
 import { sampleBridge } from './sample-bridge.js';
 
 const mini = location.search.indexOf('mini') >= 0;
+const sample = mini || location.search.indexOf('sample') >= 0; // sample data only, no network: thumbnails and the style gallery
 if (mini) document.documentElement.classList.add('mini');
 
 const pageEl = document.querySelector('.page');
@@ -15,7 +16,7 @@ let glass = null;
 let lookKey = '';
 let queued = false;
 
-const makeCtx = (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge: sampleBridge, active: () => true, mini });
+const makeCtx = (w) => ({ settings: w.settings, fetch: (url, opts) => fetch(url, opts), bridge: sampleBridge, active: () => true, mini: sample });
 
 function loadWallpaperImage() {
   return new Promise((resolve) => {
