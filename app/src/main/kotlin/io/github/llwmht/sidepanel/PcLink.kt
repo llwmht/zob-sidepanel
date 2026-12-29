@@ -47,9 +47,9 @@ class PcLink(
     @Volatile private var claudeAt = -CLAUDE_MS
 
     /**
-     * `[{id, name, online, selected, cpu?, ram?, playing?, seenAt?, error?}]`; from the latest answer, no network on
-     * this thread: `cpu`, `ram`, `playing` while online (see [summaryOf]), `seenAt` once it answered, `error` when
-     * offline for a reason other than the network. PCs not asked for 30 s are probed on [background], one after another,
+     * `[{id, name, online, selected, version?, cpu?, ram?, playing?, seenAt?, error?}]`; from the latest answer, no
+     * network on this thread: `version`, `cpu`, `ram`, `playing` while online (see [summaryOf]), `seenAt` once it answered,
+     * `error` when offline for a reason other than the network. PCs not asked for 30 s are probed on [background], one after another,
      * so later calls see them.
      */
     fun list(): JSONArray {
@@ -212,11 +212,12 @@ class PcLink(
 
     internal companion object {
         /**
-         * `{cpu?, ram?, playing?}` from a `/state` body: CPU load and RAM use as rounded %, `playing: {title, artist}`
-         * while media plays with a title. A missing or unknown part is absent.
+         * `{version?, cpu?, ram?, playing?}` from a `/state` body: the agent's version, CPU load and RAM use as rounded %,
+         * `playing: {title, artist}` while media plays with a title. A missing or unknown part is absent.
          */
         fun summaryOf(state: JSONObject): JSONObject {
             val o = JSONObject()
+            state.optJSONObject("agent")?.optString("version")?.takeIf { it.isNotEmpty() }?.let { o.put("version", it) }
             val stats = state.optJSONObject("stats")
             stats?.optJSONObject("cpu")?.takeIf { !it.isNull("load") }?.let { o.put("cpu", Math.round(it.optDouble("load")).toInt()) }
             stats?.optJSONObject("ram")?.let {
