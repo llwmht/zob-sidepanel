@@ -43,6 +43,11 @@ fun isPublicAddress(a: InetAddress): Boolean {
     }
 }
 
+/** [url] with the characters browsers escape by themselves escaped, which [URI] refuses as they are. */
+private fun escaped(url: String) = buildString {
+    for (c in url) if (c in " \"<>^`{|}") append("%%%02X".format(c.code)) else append(c)
+}
+
 /**
  * `net.fetch`: a GET to a public https address for widgets, which browsers cannot reach because of CORS.
  * Every host on the way (redirects included) must resolve to public addresses only. Logs name the host, never the path.
@@ -54,13 +59,14 @@ class NetFetch(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     fun fetch(url: String): JSONObject {
-        var next = url.trim()
+        var next = escaped(url.trim())
         val deadline = now() + NET_DEADLINE_MS
         val left = { (deadline - now()).toInt() }
         for (hop in 0..NET_MAX_REDIRECTS) {
-            val u = try { URI(next) } catch (e: URISyntaxException) { throw NetException("Only https") }
+            if (!next.startsWith("https://", true)) throw NetException("Only https")
+            val u = try { URI(next) } catch (e: URISyntaxException) { throw NetException("Bad address") }
             val host = u.host
-            if (!"https".equals(u.scheme, true) || host.isNullOrEmpty()) throw NetException("Only https")
+            if (host.isNullOrEmpty()) throw NetException("Bad address")
             checkPublic(host)
             if (left() <= 0) throw fail(host, "Too slow")
             val c = try { open(next) } catch (e: IOException) { throw fail(host, "Offline") }
@@ -75,7 +81,7 @@ class NetFetch(
                 val code = c.responseCode
                 val location = if (code in 300..399) c.getHeaderField("Location") else null
                 if (location != null) {
-                    next = u.resolve(location).toString()
+                    next = u.resolve(escaped(location)).toString()
                     continue
                 }
                 val stream = if (code >= 400) c.errorStream else c.inputStream
@@ -88,7 +94,7 @@ class NetFetch(
             } catch (e: IOException) {
                 throw fail(host, if (left() <= 0) "Too slow" else "Offline")
             } catch (e: IllegalArgumentException) {
-                throw fail(host, "Only https")
+                throw fail(host, "Bad address")
             } finally {
                 cut.cancel()
                 c.disconnect()

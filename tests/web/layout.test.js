@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseLayout, GRID } from '../../web/panel/layout.js';
+import { parseLayout, readStored, GRID } from '../../web/panel/layout.js';
 import { DEFAULT_LOOK } from '../../web/shared/look.js';
 
 const widget = (over = {}) => ({ id: 'w1', type: 'clock', x: 0, y: 0, w: 4, h: 2, ...over });
@@ -158,4 +158,16 @@ test('a page keeps its Show rule; none or a malformed one is null (always shown)
   assert.equal(parseLayout(doc([{ id: 'p1', widgets: [widget()] }])).layout.pages[0].show, null);
   for (const bad of [null, 'pc', 7, {}, { when: 'always' }, { when: 'moon' }, { when: 'hours' }, { when: 'hours', from: '6:00', to: '12:00' },
     { when: 'hours', from: '06:00', to: '25:00' }, { when: 'hours', from: '08:00', to: '08:00' }]) assert.equal(show(bad), null, JSON.stringify(bad));
+});
+
+test('readStored: the saved text, null without one, asked again when the app is slow', async () => {
+  const answers = (...list) => { const calls = []; return { calls, call: async (m) => { calls.push(m); const a = list.shift(); if (a instanceof Error) throw a; return a; } }; };
+  const slow = new Error('bridge timeout: getLayout');
+  const ok = answers('{}'), none = answers(null), late = answers(slow, slow, '{}'), dead = answers(slow, slow, slow, '{}'), outside = answers(new Error('bridge unavailable'), '{}');
+  assert.equal(await readStored(ok.call), '{}');
+  assert.equal(await readStored(none.call), null);
+  assert.equal(await readStored(late.call), '{}');
+  await assert.rejects(readStored(dead.call), /bridge timeout/);
+  assert.equal(await readStored(outside.call), null);
+  assert.deepEqual([ok, none, late, dead, outside].map((a) => a.calls.length), [1, 1, 3, 3, 1]);
 });

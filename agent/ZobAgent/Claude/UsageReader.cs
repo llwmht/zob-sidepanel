@@ -43,7 +43,10 @@ public class UsageReader(string path, Func<DateTime> now)
     {
         if (n is not JsonValue v) return null;
         if (v.TryGetValue<double>(out var d))
-            return d > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((long)(d > 1e12 ? d : d * 1000)).UtcDateTime : null;
+        {
+            var ms = d > 1e12 ? d : d * 1000;
+            return ms > 0 && ms < 253402300800000 /* year 10000: DateTimeOffset throws */ ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms).UtcDateTime : null;
+        }
         return v.TryGetValue<string>(out var s) && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t)
             ? t.UtcDateTime : null;
     }

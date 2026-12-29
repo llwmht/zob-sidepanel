@@ -35,6 +35,21 @@ public class UsageReaderTests
         File.Delete(p);
     }
 
+    [Theory]
+    [InlineData("1.76e15")] // microseconds
+    [InlineData("9e11")] // too large as seconds
+    [InlineData("1e300")]
+    public void UsageIgnoresADateOutOfRange(string date)
+    {
+        var p = Path.GetTempFileName();
+        File.WriteAllText(p, """{"updated_at":DATE,"five_hour":{"used_percentage":5,"resets_at":DATE}}""".Replace("DATE", date));
+        var u = new UsageReader(p, () => DateTime.UtcNow).Usage()!;
+        Assert.Equal(5, (int)u["fiveHour"]!["percent"]!);
+        Assert.Null(u["fiveHour"]!["resetsAt"]);
+        Assert.False((bool)u["stale"]!); // the file's own time instead
+        File.Delete(p);
+    }
+
     [Fact]
     public void UsageMissingFileIsNull() =>
         Assert.Null(new UsageReader(Path.Combine(Path.GetTempPath(), "nope-" + Guid.NewGuid() + ".json"), () => Updated).Usage());

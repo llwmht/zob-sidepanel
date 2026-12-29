@@ -176,9 +176,9 @@ claude.exe -p ok --output-format stream-json --verbose --model haiku --setting-s
 
 - `-p ok --output-format stream-json --verbose`: one JSON object per line, among them the
   `rate_limit_event` (stream-json needs `--verbose` with `-p`).
-- `--model haiku`: the cheapest request. Fable (`--model claude-fable-5-2`) runs instead when there is no Fable
-  reading yet (so the first probe after a start) or the last one is 2 hours old or more, and never twice in a row
-  after a Fable attempt that failed; only a Fable request reports the Fable window (`seven_day_overage_included`).
+- `--model haiku`: the cheapest request. Fable (`--model claude-fable-5-2`) runs instead for the first
+  probe after a start and when the last Fable attempt, answered or not, is 2 hours old or more; only a Fable
+  request reports the Fable window (`seven_day_overage_included`).
   The last Fable window is kept and added to every other percentage reading (Haiku probe and claude-hud file; the
   hud file's `windows` are built from its two limits) with its own `updatedAt`, `stale: true` once 4 hours old or
   past its `resetsAt`, dropped after 24 hours.
@@ -190,7 +190,8 @@ claude.exe -p ok --output-format stream-json --verbose --model haiku --setting-s
 It runs in `%TEMP%\zob-agent-probe` (empty, a fixed name so Claude Code's per-folder leftover is one
 folder), with `claude.exe` from `PATH`, else `%USERPROFILE%\.local\bin\claude.exe`. It runs only when the
 switch is on, a tablet has asked for `/state?claude=1` (a Claude Code widget on screen) in the last
-2 minutes, no run is in flight, and the last attempt is at least 30 minutes old. The tablet does not poll
+2 minutes, no run is in flight, and the last attempt is at least 30 minutes old (1 hour after
+3 failures in a row, then 2, then 4 at most, until one works or the agent restarts). The tablet does not poll
 at night, so the probe does not run then. Timeout 60 s. A non-elevated agent starts it directly with no
 window and kills it on timeout. An elevated agent starts it as the logged-in user through Explorer,
 hidden, as `cmd.exe /c` with the output sent to `usage-probe.jsonl` in the data folder (deleted after

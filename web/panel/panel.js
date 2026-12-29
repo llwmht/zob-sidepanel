@@ -1,6 +1,6 @@
 // Panel runtime: loads the layout, mounts widgets on the grid, rotates and swipes between pages.
 import { bridge } from '../shared/bridge.js';
-import { parseLayout } from './layout.js';
+import { parseLayout, readStored } from './layout.js';
 import { createRotation, ruleHolds } from './rotation.js';
 import { renderPage, loadManifests } from '../shared/render.js';
 import { isNight, burnInOffset } from './night.js';
@@ -21,16 +21,17 @@ function showBanner(text) {
   setTimeout(() => { b.hidden = true; }, BANNER_MS);
 }
 
+/** {layout, own}: `own` is false for the default layout, whose settings are not the owner's. */
 async function loadLayout() {
   let stored = null;
-  try { stored = await bridge.call('getLayout'); } catch (e) { /* outside the app or no bridge: use the default */ }
+  try { stored = await readStored(bridge.call); } catch (e) { showBanner('Layout not loaded: ' + e.message + '. Showing the default layout'); }
   if (typeof stored === 'string') {
     const parsed = parseLayout(stored);
-    if (parsed.layout) return parsed.layout;
+    if (parsed.layout) return { layout: parsed.layout, own: true };
     showBanner('Layout ignored: ' + parsed.error + '. Showing the default layout');
   }
   const fallback = parseLayout(await (await fetch('default-layout.json')).text());
-  return fallback.layout;
+  return { layout: fallback.layout, own: false };
 }
 
 // Read by widgets through ctx.active(): polling widgets only refresh while they can be seen.
@@ -212,7 +213,7 @@ function wireSwipes(rotation, pageEls) {
 }
 
 async function start() {
-  const layout = await loadLayout();
+  const { layout, own } = await loadLayout();
   // Known before the first draw, so a widget whose manifest turns glass off never shows a pane for a moment. The Web
   // page is not one: it switches its glass from its frame when it mounts (its module can load after the first draw), so a
   // Bare page can show a pane for a moment.
@@ -261,6 +262,8 @@ async function start() {
     }
     warmed = next;
   }, 1000);
+  // The app remembers the schedule: the default layout must not turn the owner's off.
+  if (own) bridge.call('setNight', layout.settings.night).catch(() => { /* outside the app: dim only */ });
   wireNight(layout.settings.night);
   if (layout.settings.burnInGuard) wireBurnInGuard();
 }
@@ -274,7 +277,6 @@ const pad = (n) => String(n).padStart(2, '0');
  * for a minute. The schedule is also sent to the app, which turns the screen off in "off" mode.
  */
 function wireNight(night) {
-  bridge.call('setNight', night).catch(() => { /* outside the app: dim only */ });
   const nightEl = document.getElementById('night');
   const clock = document.getElementById('night-clock');
   const nightNow = () => night.enabled && isNight(new Date(), night.from, night.to);
