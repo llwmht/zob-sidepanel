@@ -19,6 +19,7 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
+  <a href="https://llwmht.github.io/zob-sidepanel/">Every style, live</a> ·
   <a href="#the-editor">Editor</a> ·
   <a href="#install-a-release">Install</a> ·
   <a href="#connected-mode-windows-pc">PC agent</a> ·
@@ -50,7 +51,8 @@ shows your PC's stats, what it plays, your Claude Code sessions and buttons for 
 
 ## Screenshots
 
-Rendered from the app's page templates with its sample data, at the tablet's 1920 × 1200.
+Rendered from the app's page templates with its sample data, at the tablet's 1920 × 1200. See
+[every widget style in your browser](https://llwmht.github.io/zob-sidepanel/), drawn live.
 
 <table>
   <tr>
