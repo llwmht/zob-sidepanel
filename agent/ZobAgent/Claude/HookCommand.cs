@@ -1,9 +1,11 @@
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace ZobAgent;
 
-/// <summary>`zob-agent.exe hook`: forwards one Claude Code hook payload to the running agent. Never fails, never prints.</summary>
+/// <summary>`zob-agent.exe hook`: forwards what the agent needs of one Claude Code hook payload to it. Never fails, never prints.</summary>
 public static class HookCommand
 {
     public const string Url = "http://127.0.0.1:8772/hook";
@@ -41,11 +43,37 @@ public static class HookCommand
         },
     };
 
+    // What SessionTracker reads. Prompts and tool output stay in this process.
+    static readonly string[] Fields = ["session_id", "hook_event_name", "notification_type", "cwd", "tool_name"], InputFields = ["command", "file_path", "url"];
+    const int MaxInput = 500; // the panel shows the first 120 characters
+
+    /// <summary>The payload with only the fields the agent uses; null when it is not a JSON object.</summary>
+    public static string? Trim(string payload)
+    {
+        try
+        {
+            using var d = JsonDocument.Parse(payload);
+            if (d.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var o = Pick(d.RootElement, Fields, int.MaxValue);
+            if (d.RootElement.TryGetProperty("tool_input", out var i) && i.ValueKind == JsonValueKind.Object) o["tool_input"] = Pick(i, InputFields, MaxInput);
+            return o.ToJsonString();
+        }
+        catch (JsonException) { return null; }
+    }
+
+    static JsonObject Pick(JsonElement from, string[] names, int max)
+    {
+        var o = new JsonObject();
+        foreach (var n in names)
+            if (from.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { } s) o[n] = s.Length > max ? s[..max] : s;
+        return o;
+    }
+
     static async Task Post(TextReader stdin, Func<string?> readSecret, HttpMessageHandler handler, CancellationToken ct)
     {
         try
         {
-            var body = await stdin.ReadToEndAsync(ct);
+            if (Trim(await stdin.ReadToEndAsync(ct)) is not { } body) return;
             if (readSecret() is not { Length: > 0 } secret) return;
             using var http = new HttpClient(handler, disposeHandler: false) { Timeout = Budget };
             using var req = new HttpRequestMessage(HttpMethod.Post, Url) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

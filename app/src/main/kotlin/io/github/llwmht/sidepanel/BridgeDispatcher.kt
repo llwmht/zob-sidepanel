@@ -36,6 +36,8 @@ class BridgeDispatcher(
             reply(id, "result", if (result == null || result == Unit) JSONObject.NULL else JSONObject.wrap(result))
         } catch (e: Exception) {
             reply(id, "error", e.message ?: e.javaClass.simpleName)
+        } catch (e: OutOfMemoryError) {
+            reply(id, "error", "Too large") // one answer too big for the heap must not end the app
         }
 
     private fun reply(id: Any, key: String, value: Any?): String =

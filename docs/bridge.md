@@ -1,9 +1,9 @@
 # Native bridge
 
 Web code in the panel talks to the Android shell through a message channel injected by
-`WebViewCompat.addWebMessageListener` under the name `sidepanelNative`. It is injected only into
-frames whose origin is the panel's own (`http://127.0.0.1:8770`), so pages shown inside a widget
-can never reach it. Use it through `web/shared/bridge.js`:
+`WebViewCompat.addWebMessageListener` under the name `sidepanelNative`. It is injected only for the
+panel's own origin (`http://127.0.0.1:8770`) and answers only the main frame, so pages shown inside a
+widget can never reach it. Use it through `web/shared/bridge.js`:
 
 ```js
 import { bridge } from '../shared/bridge.js';

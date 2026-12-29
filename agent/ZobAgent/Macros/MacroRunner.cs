@@ -23,32 +23,34 @@ public class MacroRunner(MacroStore store, IWindowsActions actions, Func<DateTim
     readonly object gate = new();
     DateTime? lastRun;
 
-    // The id is tablet text (up to the 4 KB body): keep log lines short and on one line.
+    // The id and the device name are tablet text, the macro name is typed: keep log lines short and on one line.
     static string Clean(string s) => new(s.Take(64).Select(c => char.IsControl(c) ? '?' : c).ToArray());
 
     public ActionResult Run(string id, string deviceName)
     {
+        deviceName = Clean(deviceName);
         var m = store.List().FirstOrDefault(x => x.Id == id);
         if (m == null)
         {
             log($"{now():o} refused unknown macro id \"{Clean(id)}\" from {deviceName}");
             return new(false, "Unknown macro");
         }
+        var name = Clean(m.Name ?? ""); // the file may be hand-edited
         lock (gate)
         {
             if (lastRun is { } t && now() - t < MinGap)
             {
-                log($"{now():o} refused \"{m.Name}\" from {deviceName}: too fast");
+                log($"{now():o} refused \"{name}\" from {deviceName}: too fast");
                 return new(false, "Too fast");
             }
             lastRun = now();
         }
         if (MacroStore.Validate(m) is { } invalid) // the file may be hand-edited, or the program removed since
         {
-            log($"{now():o} refused \"{m.Name}\" from {deviceName}: {invalid}");
+            log($"{now():o} refused \"{name}\" from {deviceName}: {invalid}");
             return new(false, "Invalid macro");
         }
-        log($"{now():o} run \"{m.Name}\" ({m.Kind}) from {deviceName}");
+        log($"{now():o} run \"{name}\" ({m.Kind}) from {deviceName}");
         try
         {
             switch (m.Kind)
@@ -67,7 +69,7 @@ public class MacroRunner(MacroStore store, IWindowsActions actions, Func<DateTim
             }
             return new(true);
         }
-        catch (InvalidOperationException e) { log($"{now():o} \"{m.Name}\" failed: {e.Message}"); return new(false, e.Message); }
-        catch (Exception e) { log($"{now():o} \"{m.Name}\" failed: {e}"); return new(false, "Failed"); }
+        catch (InvalidOperationException e) { log($"{now():o} \"{name}\" failed: {e.Message}"); return new(false, e.Message); }
+        catch (Exception e) { log($"{now():o} \"{name}\" failed: {e}"); return new(false, "Failed"); }
     }
 }

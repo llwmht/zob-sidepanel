@@ -221,6 +221,10 @@ class App : Application() {
         startServer()
     }
 
+    /** Why the last [startServer] failed, null when the server runs. */
+    var serverError: String? = null
+        private set
+
     /** (Re)starts the panel server; null on success, otherwise a one-line reason. */
     fun startServer(): String? {
         server?.stop()
@@ -241,7 +245,8 @@ class App : Application() {
             },
         )
         server = s
-        return s.startOrError()
+        serverError = s.startOrError()
+        return serverError
     }
 
     /**
@@ -256,7 +261,7 @@ class App : Application() {
         main.postDelayed(idleCheck, IDLE_CHECK_MS)
         if (lanEnabled) return null
         lanEnabled = true
-        return startServer()
+        return startServer()?.also { reloadPanels() }
     }
 
     /** Back to loopback only; drops the code and any unsaved preview. */
@@ -266,8 +271,7 @@ class App : Application() {
         main.removeCallbacks(idleCheck)
         val hadDraft = editorApi.draft != null
         editorApi.clearDraft()
-        startServer()
-        if (hadDraft) reloadPanels()
+        if (startServer() != null || hadDraft) reloadPanels()
     }
 
     private val idleCheck = object : Runnable {

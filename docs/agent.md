@@ -143,9 +143,9 @@ by that command, so **Remove hooks** takes out only them. **Install Claude Code 
 agent is installed at that path. To remove the agent, choose **Remove hooks** first, then delete it:
 otherwise every Claude Code event runs a missing file.
 
-`zob-agent.exe hook` reads the payload from stdin, posts it to the running agent on `127.0.0.1:8772/hook`
-(secret in `hook.secret`, 1 s budget), prints nothing and always exits 0, also when the agent is not
-running. Hook bodies up to 16 MB are accepted (tool output can be large).
+`zob-agent.exe hook` reads the payload from stdin and posts the few fields used below (never prompts or tool
+output) to the running agent on `127.0.0.1:8772/hook` (secret in `hook.secret`, 1 s budget), prints nothing and
+always exits 0, also when the agent is not running.
 
 States: `UserPromptSubmit`, `PreToolUse`, `PostToolUse` mean working; `PermissionRequest` and a
 `permission_prompt` notification mean permission (with the tool name and the first 120 characters of the
