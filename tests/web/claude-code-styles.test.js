@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { STYLES, STYLE_NAMES } from '../../web/widgets/claude-code/styles.js';
-import { limits } from '../../web/widgets/claude-code/format.js';
+import { limits, WINDOW_MS } from '../../web/widgets/claude-code/format.js';
 import { boxFor } from '../../web/widgets/draw.js';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
@@ -153,5 +153,55 @@ test('prototype-chain keys and states do not throw', () => {
   for (const name of STYLE_NAMES) {
     const out = STYLES[name]({ usage: USAGE.three, sessions }, boxFor(4, 3), VIEW);
     clean(out, name);
+  }
+});
+
+const budget = (window, usage = USAGE.three, size = [12, 8], view = VIEW) => STYLES.budget({ usage, sessions: [] }, boxFor(...size), { ...view, window }).html;
+const FABLE = 'seven_day_overage_included';
+const weekAt = (percent, hoursLeft) => ({ ...USAGE.two, sevenDay: { percent, resetsAt: iso(NOW + hoursLeft * 60 * MIN) } });
+
+test('Budget: the window setting offers every window with a pace, 5 h by default', async () => {
+  const { settings } = JSON.parse(await readFile(new URL('../../web/widgets/claude-code/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(settings.window.options.map(([v]) => v), Object.keys(WINDOW_MS));
+  assert.equal(settings.window.default, 'five_hour');
+  for (const bad of [undefined, 'nope', 'constructor']) assert.equal(budget(bad), budget('five_hour'));
+});
+
+test('Budget: every window renders clean at every size', () => {
+  for (const w of Object.keys(WINDOW_MS)) for (const size of SIZES) for (const [u, usage] of Object.entries(USAGE)) {
+    clean({ html: budget(w, usage, size), charts: [] }, `${w} ${size} ${u}`);
+  }
+});
+
+test('Budget: the week and Fable show what is lost at the reset', () => {
+  assert.match(budget('seven_day'), /of 7 d used, 68% of the time gone[\s\S]*At this pace 44% is lost at reset[\s\S]*Current session 62%/);
+  assert.match(budget(FABLE), /of Fable used, 56% of the time gone[\s\S]*At this pace 89% is lost at reset[\s\S]*This week 38%/);
+  assert.match(budget('seven_day', USAGE.three, [3, 2]), /of 7 d/);
+  assert.doesNotMatch(budget('five_hour'), /lost/);
+});
+
+test('Budget: the week too fast, just right, too early, used up, without Fable', () => {
+  assert.match(budget('seven_day', weekAt(80, 84)), /you hit the limit in 21 h 00/);
+  assert.match(budget('seven_day', weekAt(55, 84)), /you hit the limit in 2 d 20 h/); // 10 % too fast is most of a day early
+  assert.match(budget('seven_day', weekAt(50, 84)), /On pace to last the window/);
+  assert.match(budget('seven_day', weekAt(5, 160)), /Too early to tell/);
+  assert.match(budget('seven_day', weekAt(100, 84)), /Limit reached/);
+  assert.match(budget('seven_day', weekAt(0, 84)), /At this pace 100% is lost at reset/);
+  assert.match(budget(FABLE, USAGE.two), /No usage yet/);
+});
+
+test('Budget: an old Fable reading is grey', () => {
+  const windows = W3.map((w) => (w.key === FABLE ? { ...w, stale: true } : w));
+  const html = budget(FABLE, { ...USAGE.three, windows });
+  assert.match(html, /color:var\(--label-3\)">At this pace/);
+  assert.match(html, /Updated 40 min ago/);
+  assert.doesNotMatch(html, /#bf5af2/);
+});
+
+test('Budget: a week that has reset since the reading gives no verdict and no time gone', () => {
+  for (const percent of [40, 100]) for (const size of SIZES) {
+    const html = budget('seven_day', weekAt(percent, -2), size, { ...VIEW, stale: true });
+    assert.match(html, new RegExp(`>${percent}<small`));
+    assert.doesNotMatch(html, /lost|limit|on pace|this pace|of time|of the time/i, `${percent} ${size}`);
   }
 });
