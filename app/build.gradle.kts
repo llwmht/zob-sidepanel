@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.llwmht.sidepanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.10.0"
+        versionCode = 16
+        versionName = "1.10.1"
     }
 
     signingConfigs {
