@@ -384,7 +384,7 @@ Tablet with the debug build, editor open on the PC, at least three pages, a pair
 
 1. [ ] Page 2, Show → At set hours, a window that excludes the current time, Preview: rotation goes from page 1 straight to page 3 with a smooth slide (no stall on its first frames); a swipe still reaches page 2, and the dots still count it.
 2. [ ] Change the window so that it includes the current time, Preview: page 2 is back in the rotation.
-3. [ ] A page of PC widgets, Show → When the PC is on, Preview: with the agent running the page rotates; quit the agent and within about a minute rotation skips the page; start the agent again and the page comes back.
+3. [ ] A page of PC widgets, Show → PC is on, Preview: with the agent running the page rotates; quit the agent and within about a minute rotation skips the page; start the agent again and the page comes back.
 4. [ ] Select another paired computer that is off (Computers widget): the page is skipped; select the running one: it comes back.
 5. [ ] Every page set to a rule that fails: all the pages rotate as before.
 6. [ ] Memory after 30 minutes of rotation with a skipped page: no higher than without the rule (three pages are kept painted for 5 seconds before a skip, instead of two).

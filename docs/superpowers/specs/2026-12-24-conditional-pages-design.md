@@ -41,8 +41,7 @@ computer is off (today it shows "is offline" on every turn), or a morning page i
 - **Slide:** the panel keeps the two neighbours of the current page painted off screen. The page rotation is about to
   show (5 seconds ahead, when its widgets are warmed) is now painted too, since it may not be a neighbour: three pages
   at most, for 5 seconds.
-- **Editor:** the page panel gains a **Show** row under "Shown for": Always, At set hours (with From and To), When
-  the PC is on.
+- **Editor:** the page panel gains a **Show** row under "Shown for": Always, At set hours (with From and To), PC is on.
 
 ## Calls made (owner may override)
 

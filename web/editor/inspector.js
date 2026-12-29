@@ -179,7 +179,7 @@ function pagePanel(ed, root) {
       input.value = ed.currentPage().duration;
     }), { min: 5, step: 1 }), 's'),
     // The rule rotation checks before it shows the page (panel/rotation.js ruleHolds); none: always.
-    row('Show', choice([['', 'Always'], ['hours', 'At set hours'], ['pc', 'When the PC is on']], show.when || '',
+    row('Show', choice([['', 'Always'], ['hours', 'At set hours'], ['pc', 'PC is on']], show.when || '',
       (v) => ed.change(() => {
         ed.currentPage().show = v === 'hours' ? { when: 'hours', from: '08:00', to: '18:00' } : v ? { when: v } : null;
       }))),
