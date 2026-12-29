@@ -64,6 +64,7 @@ class NetFetch(
             checkPublic(host)
             if (left() <= 0) throw fail(host, "Too slow")
             val c = try { open(next) } catch (e: IOException) { throw fail(host, "Offline") }
+            val cut = c.cutAfter(left().coerceAtLeast(1).toLong()) // headers sent a byte at a time pass the read timeout
             try {
                 c.requestMethod = "GET"
                 c.useCaches = false
@@ -85,10 +86,11 @@ class NetFetch(
             } catch (e: java.net.SocketTimeoutException) {
                 throw fail(host, "Too slow")
             } catch (e: IOException) {
-                throw fail(host, "Offline")
+                throw fail(host, if (left() <= 0) "Too slow" else "Offline")
             } catch (e: IllegalArgumentException) {
                 throw fail(host, "Only https")
             } finally {
+                cut.cancel()
                 c.disconnect()
             }
         }

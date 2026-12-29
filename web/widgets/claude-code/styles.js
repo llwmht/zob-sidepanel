@@ -90,7 +90,7 @@ const pctW = (p, size) => textW(String(p), Math.max(2, size)) + textW('%', Math.
 // The largest size up to `max` at which the % fits `avail` vmin; 0 when not even 2vmin does.
 const pctFit = (p, avail, max) => { let s = Math.max(2, max); while (s > 2 && pctW(p, s) > avail) s -= 0.2; return pctW(p, s) <= avail ? s : 0; };
 
-const isStale = (c, l) => c.stale || l.stale;
+const isStale = (c, l) => c.stale || l.stale || (l.resetsAt !== null && l.resetsAt <= c.now); // or its window has reset since
 const pctCol = (c, l) => (isStale(c, l) ? L3 : l.percent >= 75 ? l.colour : '#fff');
 const arcCol = (c, l) => (isStale(c, l) ? GREY : l.colour); // bars, rings and dials
 // The reset in words, long to short: "Resets in 1 h 48" (or "1 h 48 left"), or "Updated 40 min ago" when stale.
@@ -340,7 +340,7 @@ export const STYLES = {
     const lim = L.find((l) => l.key === key);
     if (!lim) return noLimits(c);
     const week = key !== 'five_hour', of = `of ${lim.short}`;
-    const over = week && lim.resetsAt !== null && lim.resetsAt <= now; // an old reading of a week that has reset: it says nothing of the new one
+    const over = lim.resetsAt !== null && lim.resetsAt <= now; // an old reading of a window that has reset: it says nothing of the new one
     const p = over ? null : pace(lim, WINDOW_MS[key], now), gone = p && p.gone;
     const lost = week && p && p.projected !== null ? 100 - Math.round(p.projected) : 0; // the 5 hours come back too often to say it
     const verdict = over ? null
@@ -369,7 +369,7 @@ export const STYLES = {
     })();
     const resetT = pick(resetTexts(c, lim), W * 0.55, 2), otherT = other ? pick([`${other.name} ${other.percent}%`, `${other.short} ${other.percent}%`], W - textW(resetT, 2) - 2.8, 2) : '';
     return out(c, `${title(c)}<div class="mk-row" style="align-items:baseline;gap:1.4vmin;flex:none">${pct(lim.percent, big, pc)}${beside ? span(esc(beside), 2.4, MUTED) : ''}</div>
-      <div style="margin-top:1.2vmin;flex:none">${meter(1.6)}${mark}</div>${vSpan(W, 2.4)}
+      <div style="margin-top:1.2vmin;flex:none">${meter(1.6)}${mark}</div>${vSpan(W, gw <= 2 ? 2.2 : 2.4)}
       <span class="mk-fill"></span><div class="mk-row" style="flex:none">${resetT ? span(esc(resetT), 2, FAINT) : ''}<span class="mk-fill"></span>${otherT ? span(esc(otherT), 2, FAINT) : ''}</div>`);
   },
 

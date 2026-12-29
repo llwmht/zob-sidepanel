@@ -33,7 +33,8 @@ A message that is not JSON or has no `id` or `method` gets `{"id": null, "error"
 Methods marked "background" make network calls: the app answers them from a background thread, so
 replies may arrive in a different order than the calls. The `pc.*` methods have their own threads, so a
 computer that stops answering does not delay the others. The 5-second timeout still applies; the app's
-own network timeouts are shorter.
+own network timeouts are shorter. A background call that waited 5 seconds in the app's queue
+is dropped with `Too busy`, so an action does not run after the page reported a failure.
 
 ## The wallpaper
 

@@ -125,6 +125,22 @@ class NetFetchTest {
         failsWith("Private address") { net.fetch("https://user@127.0.0.1/") }
     }
 
+    @Test fun slowHeadersAreCutOffAtTheDeadline() {
+        val closed = java.util.concurrent.CountDownLatch(1)
+        replies["https://api.example/headers"] = {
+            clock = 4_400 // 100 ms left when the connection opens
+            object : FakeConn("https://api.example/headers", 200) {
+                override fun disconnect() { closed.countDown() }
+                override fun getResponseCode(): Int {
+                    if (!closed.await(3, java.util.concurrent.TimeUnit.SECONDS)) return 200
+                    clock += 1000
+                    throw java.io.IOException("closed")
+                }
+            }
+        }
+        failsWith("Too slow") { net.fetch("https://api.example/headers") }
+    }
+
     @Test fun aDrippingSiteIsCutOffAtTheDeadline() {
         replies["https://api.example/drip"] = {
             object : FakeConn("https://api.example/drip", 200) {

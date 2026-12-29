@@ -47,7 +47,8 @@ shows your PC's stats, what it plays, your Claude Code sessions and buttons for 
 - **Connected mode.** The Windows agent adds CPU, GPU and RAM gauges, now playing with volume, Claude Code usage
   and sessions, shortcut buttons, and switching between several PCs.
 - **Old hardware welcome.** Android 7.0 with a Chromium 88+ WebView is enough. Built and tested on an NVIDIA
-  Shield Tablet K1 (2 GB of RAM).
+  Shield Tablet K1 (2 GB of RAM). **Check every widget style**, in the panel's Settings, draws them all on your device
+  and lists what fails or is slow.
 
 ## Screenshots
 
@@ -138,8 +139,8 @@ failing too; paywalled sites show only the start of their articles.
 one line. Give the address and the dotted path to the number: `data.0.value` reads `40` in
 `{"data":[{"value":"40"}]}`; an empty path takes the whole answer. Optional: a label, a unit, the decimals, and two
 thresholds that turn the number blue (low) or orange (high). It asks at most every 5 minutes, once for all the
-widgets on the same address, and the curve holds the last 288 answers since the app started, read only while the page
-is on screen. The address is stored in the layout,
+widgets on the same address, and the curve holds the last 288 answers since the panel loaded (it starts again with the app
+and after a Save or a Preview), read only while the page is on screen. The address is stored in the layout,
 which a paired editor can read over plain HTTP: do not put a key or a token in it. Addresses on your own network are
 refused. The editor cannot read an API that refuses browsers and says "Check it on the tablet".
 

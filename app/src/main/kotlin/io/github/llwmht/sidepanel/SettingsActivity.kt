@@ -240,7 +240,7 @@ class SettingsActivity : Activity() {
     /** Asks for the code shown on the PC and pairs; the dialog stays open with the reason when it fails. */
     private fun pairDialog(address: String, port: Int, title: String) {
         val code = EditText(this).apply {
-            hint = "Code shown on the computer, e.g. K7QF3-MZP9T-4XWBN"
+            hint = "Code shown on the computer, e.g. K7QF3-MZP2T-4XWBN"
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }

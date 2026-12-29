@@ -59,7 +59,7 @@ function messageOf(e) {
 
 // Shared by every mount: a page drawn again asks nothing new and keeps its curve.
 const replies = new Map(); // by address, so widgets that read several numbers of one answer make one call
-// shortcut: in memory only, so the curve starts again with the app; store it if a longer history is wanted.
+// shortcut: in memory only, so the curve starts again when the panel loads (the app starting, a Save or a Preview); store it if a longer history is wanted.
 const entries = new Map(); // by address and path
 
 /**

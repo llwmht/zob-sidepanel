@@ -47,7 +47,8 @@ class PanelActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { openDrawer() }
         }
-        start()
+        // Asked for by Settings when no panel was there to receive it; a recreate comes back to the panel.
+        start(selfTest = savedInstanceState == null && intent.getBooleanExtra(EXTRA_SELF_TEST, false))
     }
 
     /**
@@ -65,7 +66,7 @@ class PanelActivity : Activity() {
         }
     }
 
-    private fun start() {
+    private fun start(selfTest: Boolean) {
         if (app.startGuard.begin()) return showFallback("safe", null)
         app.startServer()?.let { return showFallback("server", it) }
         val server = app.server ?: return showFallback("server", "no server")
@@ -84,14 +85,14 @@ class PanelActivity : Activity() {
         webView = view
         watchNetwork()
         setContentView(view)
-        view.loadUrl(server.baseUrl + "/panel/")
+        view.loadUrl(server.baseUrl + if (selfTest) SELF_TEST_PATH else "/panel/")
         maybeCrashForTest(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // From Settings. A crash or a recreate during the check comes back to the panel, not to the check.
-        if (intent.getBooleanExtra(EXTRA_SELF_TEST, false)) app.server?.let { webView?.loadUrl(it.baseUrl + "/dev/selftest.html") }
+        // From Settings, with the panel already running.
+        if (intent.getBooleanExtra(EXTRA_SELF_TEST, false)) app.server?.let { webView?.loadUrl(it.baseUrl + SELF_TEST_PATH) }
         // As the home app the activity is usually already running, so the test hook must work here too.
         maybeCrashForTest(intent)
     }
@@ -247,5 +248,6 @@ class PanelActivity : Activity() {
 
         /** Opens the page that draws every widget style with sample data (web/dev/selftest.html). */
         const val EXTRA_SELF_TEST = "selfTest"
+        private const val SELF_TEST_PATH = "/dev/selftest.html"
     }
 }

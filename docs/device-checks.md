@@ -419,6 +419,7 @@ Tablet with the debug build. For checks 2 and 3, the device-administrator permis
 2. [ ] During the night window, screen off: press the power button and touch nothing. The dimmed clock shows, and the screen goes off again after about a minute. Press it again and touch the screen: the panel shows, then the screen goes off after about a minute.
 3. [ ] At the start of the window the screen still goes off, and at its end it still comes back on.
 4. [ ] Save a change in the editor and cut the power at once (a tablet without a working battery): the layout is still there after the restart.
+5. [ ] During the night window, wake the tablet, touch the panel, open the drawer and stay there two minutes: the screen stays on. Back on the panel, touch nothing: it goes off after about a minute.
 
 ## Limits between the panel, the network and the PC agent
 
@@ -434,3 +435,4 @@ Tablet with the new app, PC with the new agent.
 
 1. [ ] Settings, "Check every widget style": the styles go by one after another, then the report shows how many failed or were slow. Note both numbers and the time here.
 2. [ ] "Back to the panel": the panel is back on its own layout and turns its pages. Left on the report, it comes back by itself after 10 minutes.
+3. [ ] The same button with another app opened between the panel and Settings, and with the panel as the home app: the check starts, not the ordinary panel.

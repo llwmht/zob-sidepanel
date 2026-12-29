@@ -53,18 +53,20 @@ export function mount(cell, ctx) {
   message('Loading…');
   let stop = () => {};
   const poll = async () => {
+    let answer;
     try {
-      const answer = await ctx.bridge.call('pc.list');
-      if (dead) return;
+      answer = await ctx.bridge.call('pc.list');
       if (!Array.isArray(answer)) throw new Error('pc.list gave no list'); // a bridge error: "Computers unavailable"
-      list = answer;
-      render();
     } catch (e) {
       if (dead) return;
       list = null;
       if (isBridgeUnavailable(e)) { stop(); message('Computers show on the tablet'); return; } // a desktop browser: no app
       message('Computers unavailable');
+      return;
     }
+    if (dead) return;
+    list = answer;
+    render();
   };
   stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
 
