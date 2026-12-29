@@ -33,6 +33,7 @@ class PanelActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val reload: () -> Unit = { handler.post { webView?.reload() } }
 
     /** Chromium major version of the system WebView, 0 when unknown. Read by the `info` bridge method. */
     var webviewMajor = 0
@@ -112,7 +113,7 @@ class PanelActivity : Activity() {
         // cookies, sites that keep a session in a cookie would log out (they work top-level in a browser).
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
         val dispatcher = BridgeDispatcher(deviceHandlers(this), app.backgroundHandlers(), app.background, app::executorFor)
-        app.onPanelReload = { handler.post { webView?.reload() } }
+        app.panelReloads.add(reload)
         WebViewCompat.addWebMessageListener(view, "sidepanelNative", setOf(server.baseUrl)) { _, message, _, _, reply ->
             // A late reply after a destroy is dropped; after a reload, bridge.js ignores its unknown id.
             dispatcher.handle(message.data) { r -> handler.post { if (webView != null) reply.postMessage(r) } }
@@ -229,7 +230,7 @@ class PanelActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         // An orderly destroy (recreate, config change) before the healthy mark is not a failed start.
         app.startGuard.stopOrderly()
-        app.onPanelReload = null
+        app.panelReloads.remove(reload)
         networkCallback?.let { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
         networkCallback = null
         webView?.destroy()

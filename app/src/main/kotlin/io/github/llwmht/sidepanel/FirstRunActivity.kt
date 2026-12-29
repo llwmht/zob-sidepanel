@@ -37,7 +37,7 @@ class FirstRunActivity : Activity() {
                     setOnClickListener {
                         LayoutStore(filesDir).write(text)
                         markDone(context)
-                        app.onPanelReload?.invoke()
+                        app.reloadPanels()
                         finish()
                     }
                 })
