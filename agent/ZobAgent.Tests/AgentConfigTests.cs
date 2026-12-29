@@ -31,6 +31,17 @@ public class AgentConfigTests
     }
 
     [Fact]
+    public void AFailedSaveKeepsTheOldFile()
+    {
+        var dir = TempDir();
+        var first = AgentConfig.LoadOrCreate(dir);
+        Assert.Equal(["config.json"], Directory.GetFileSystemEntries(dir).Select(Path.GetFileName));
+        Directory.CreateDirectory(Path.Combine(dir, "config.json.tmp")); // the new file cannot be written
+        Assert.ThrowsAny<Exception>(() => (first with { PcName = "Desk" }).Save(dir));
+        Assert.Equal(first, AgentConfig.LoadOrCreate(dir));
+    }
+
+    [Fact]
     public void OldConfigWithoutUsageProbeLoadsWithProbeOn()
     {
         var dir = TempDir();

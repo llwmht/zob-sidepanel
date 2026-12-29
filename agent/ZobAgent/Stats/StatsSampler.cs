@@ -42,7 +42,8 @@ public class StatsSampler(IStatsSource source, Func<DateTime> now, bool? isAdmin
         if (list.Count > Points) list.RemoveAt(0);
     }
 
-    static JsonNode? Num(double? v) => v is { } d ? JsonValue.Create(Math.Round(d, 1)) : null;
+    // A sensor can read NaN or infinity, which JSON cannot carry: unknown, like a missing one.
+    static JsonNode? Num(double? v) => v is { } d && double.IsFinite(d) ? JsonValue.Create(Math.Round(d, 1)) : null;
     static JsonArray Arr(List<double?> l) => new(l.Select(Num).ToArray());
 
     public JsonObject Json()

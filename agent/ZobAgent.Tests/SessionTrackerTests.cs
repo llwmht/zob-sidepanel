@@ -109,6 +109,22 @@ public class SessionTrackerTests
     }
 
     [Fact]
+    public void PermissionWaitStaysTwelveHours()
+    {
+        var t = Make();
+        t.OnEvent(Ev("PermissionRequest", tool: "Bash", input: new { command = "ls" }));
+        clock = clock.AddHours(12).AddSeconds(-1);
+        Assert.Equal("permission", (string?)Assert.Single(t.Sessions())!["state"]);
+        clock = clock.AddSeconds(1);
+        Assert.Empty(t.Sessions());
+        // Once answered, the usual 30 minutes apply again.
+        t.OnEvent(Ev("PermissionRequest", tool: "Bash", input: new { command = "ls" }));
+        t.OnEvent(Ev("PostToolUse"));
+        clock = clock.AddMinutes(30);
+        Assert.Empty(t.Sessions());
+    }
+
+    [Fact]
     public void ProjectFromWindowsPathWithTrailingSlash()
     {
         var t = Make();

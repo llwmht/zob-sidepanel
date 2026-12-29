@@ -150,8 +150,8 @@ running. Hook bodies up to 16 MB are accepted (tool output can be large).
 States: `UserPromptSubmit`, `PreToolUse`, `PostToolUse` mean working; `PermissionRequest` and a
 `permission_prompt` notification mean permission (with the tool name and the first 120 characters of the
 command or file path); `Stop` and an `idle_prompt` notification mean waiting; `SessionEnd` removes the
-session. The project is the last folder name of `cwd`. A session with no event for 30 minutes drops off,
-and an agent restart starts with an empty list.
+session. The project is the last folder name of `cwd`. A session with no event for 30 minutes drops off
+(12 hours while it waits for a permission), and an agent restart starts with an empty list.
 
 ## Usage
 
@@ -164,7 +164,7 @@ Three sources, best first:
 3. **Local token count**, when neither gives a fresh percentage: the widget shows token counts for this PC
    instead of percentages.
 
-A probe result is fresh for 30 minutes, the file for 10. When nothing is fresh and there are no token
+A probe result is fresh for 45 minutes, the file for 10. When nothing is fresh and there are no token
 counts, the newer stale percentage is shown greyed with its age (`stale: true`).
 
 ### Probe

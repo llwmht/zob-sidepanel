@@ -80,6 +80,19 @@ public class StatsSamplerNewFieldsTests
     }
 
     [Fact]
+    public void NotANumberIsNullAndTheAnswerStillSerializes()
+    {
+        var j = JsonOf(new(double.NaN, double.PositiveInfinity, null, "GTX", 5, double.NegativeInfinity, 8, 16, false, [double.NaN, 12], double.NaN));
+        Assert.Null(j["cpu"]!["load"]);
+        Assert.Null(j["cpu"]!["tempC"]);
+        Assert.Null(j["cpu"]!["clockGHz"]);
+        Assert.Null(j["gpu"]!["tempC"]);
+        Assert.Null(j["history"]!["cpuLoad"]![0]);
+        Assert.Equal(12.0, (double)j["cpu"]!["cores"]![1]!);
+        Assert.Contains("\"load\":null", j.ToJsonString());
+    }
+
+    [Fact]
     public void JsonHasNewFields()
     {
         var j = JsonOf(new(10, 50, 20, "GTX", 5, 40, 8, 16, false,

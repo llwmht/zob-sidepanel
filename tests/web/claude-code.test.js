@@ -14,8 +14,8 @@ test('ages', () => {
 test('usageStale per source', () => {
   assert.equal(usageStale({ source: 'hud', updatedAt: ago(60) }, NOW), false);
   assert.equal(usageStale({ source: 'hud', updatedAt: ago(700) }, NOW), true);
-  assert.equal(usageStale({ source: 'probe', updatedAt: ago(700) }, NOW), false);
-  assert.equal(usageStale({ source: 'probe', updatedAt: ago(1900) }, NOW), true);
+  assert.equal(usageStale({ source: 'probe', updatedAt: ago(2700) }, NOW), false);
+  assert.equal(usageStale({ source: 'probe', updatedAt: ago(2701) }, NOW), true);
   assert.equal(usageStale({ source: 'tokens', updatedAt: ago(99999) }, NOW), false);
   assert.equal(usageStale({ source: 'hud', updatedAt: ago(1), stale: true }, NOW), true);
 });

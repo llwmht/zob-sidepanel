@@ -1,7 +1,7 @@
 // Pure helpers for the Claude Code widget (tested in tests/web/claude-code.test.js).
 // Times from the agent are ISO 8601 UTC strings; they are shown in the tablet's local time.
 
-const STALE_MS = { probe: 30 * 60 * 1000, hud: 10 * 60 * 1000 }; // tokens: counted locally, never stale
+const STALE_MS = { probe: 45 * 60 * 1000, hud: 10 * 60 * 1000 }; // tokens: counted locally, never stale
 
 /** Milliseconds → "<1 min", "3 min", "2 h". */
 export function formatAge(ms) {
@@ -10,7 +10,7 @@ export function formatAge(ms) {
   return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h';
 }
 
-/** Stale when the agent says so, or the probe answer is over 30 min old, or the claude-hud file over 10 min. */
+/** Stale when the agent says so, or the probe answer is over 45 min old, or the claude-hud file over 10 min. */
 export function usageStale(usage, now) {
   return usage.stale === true || now - Date.parse(usage.updatedAt) > (Object.prototype.hasOwnProperty.call(STALE_MS, usage.source) ? STALE_MS[usage.source] : Infinity);
 }
