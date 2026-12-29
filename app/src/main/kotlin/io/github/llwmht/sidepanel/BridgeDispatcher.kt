@@ -7,6 +7,7 @@ import java.util.concurrent.Executor
  * Turns one bridge request into one reply. Wire format: see docs/bridge.md.
  * [handlers] run on the caller's thread (the UI thread); [background] handlers (network calls) run on
  * [executorFor] of their method, [executor] by default.
+ * A background call still queued when the page has given up on it is dropped: a macro must not run after its button failed.
  * Never throws: bad input and failing handlers become error replies.
  */
 class BridgeDispatcher(
@@ -14,6 +15,7 @@ class BridgeDispatcher(
     private val background: Map<String, (JSONObject) -> Any?> = emptyMap(),
     private val executor: Executor = Executor { it.run() },
     private val executorFor: (method: String) -> Executor = { executor },
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
 
     fun handle(message: String?, reply: (String) -> Unit) {
@@ -26,7 +28,10 @@ class BridgeDispatcher(
         val params = req.optJSONObject("params") ?: JSONObject()
         handlers[method]?.let { return reply(run(id, it, params)) }
         val slow = background[method] ?: return reply(reply(id, "error", "unknown method: $method"))
-        executorFor(method).execute { reply(run(id, slow, params)) }
+        val queuedAt = now()
+        executorFor(method).execute {
+            reply(if (now() - queuedAt >= PAGE_TIMEOUT_MS) reply(id, "error", "Too busy") else run(id, slow, params))
+        }
     }
 
     private fun run(id: Any, handler: (JSONObject) -> Any?, params: JSONObject): String =
@@ -43,6 +48,8 @@ class BridgeDispatcher(
     private fun reply(id: Any, key: String, value: Any?): String =
         JSONObject().put("id", id).put(key, value ?: JSONObject.NULL).toString()
 }
+
+private const val PAGE_TIMEOUT_MS = 5000L // TIMEOUT_MS in web/shared/bridge.js
 
 /** -1 keeps the system brightness; other values are clamped to 0..255 and scaled to 0..1. */
 fun clampBrightness(level: Int): Float = if (level == -1) -1f else level.coerceIn(0, 255) / 255f

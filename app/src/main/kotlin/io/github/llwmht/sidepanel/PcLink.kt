@@ -62,7 +62,7 @@ class PcLink(
             }
         }
         // Caught here: no bridge call wraps a probe, and an uncaught exception ends the app (App.onCreate).
-        if (due.isNotEmpty()) background.execute { due.forEach { try { state(it) } catch (e: Exception) {} } }
+        if (due.isNotEmpty()) background.execute { due.forEach { try { state(it) } catch (e: Exception) {} catch (e: OutOfMemoryError) {} } }
         return JSONArray(pcs.map { pc ->
             val l = links[pc.id]
             // One snapshot under the lock record() writes with, so online, result and the rest agree.

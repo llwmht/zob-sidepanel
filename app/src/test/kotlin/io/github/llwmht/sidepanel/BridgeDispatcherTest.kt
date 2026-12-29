@@ -52,6 +52,22 @@ class BridgeDispatcherTest {
         assertEquals(7, r.getInt("id")); assertEquals("offline", r.getString("error"))
     }
 
+    @Test fun aCallThePageGaveUpOnNeverRuns() {
+        var clock = 0L
+        var runs = 0
+        val d = BridgeDispatcher(emptyMap(), mapOf("act" to { _ -> runs++; 1 }), Executor { queued += it }, now = { clock })
+        var out: String? = null
+        d.handle("""{"id":1,"method":"act"}""") { out = it }
+        d.handle("""{"id":2,"method":"act"}""") { out = it }
+        clock = 4999
+        queued[0].run()
+        assertEquals(1, JSONObject(out!!).getInt("result"))
+        clock = 5000
+        queued[1].run()
+        assertEquals("Too busy", JSONObject(out!!).getString("error"))
+        assertEquals(1, runs)
+    }
+
     @Test fun methodRunsOnItsOwnExecutor() {
         val other = mutableListOf<Runnable>()
         val d = BridgeDispatcher(emptyMap(), mapOf("pc.state" to { _ -> 1 }, "slow" to { _ -> 2 }), Executor { queued += it },
