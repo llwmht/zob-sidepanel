@@ -294,7 +294,8 @@ function wireNight(night) {
       if (!want) { redrawGlass(); shown(); }
       bridge.call('setBrightness', { level: want ? 1 : -1 }).catch(() => {});
       // In "off" mode the app also turns the screen off (it checks the mode and its permission itself).
-      if (want) bridge.call('nightScreenOff').catch(() => {});
+      // Not from behind the drawer or another app: someone is using the tablet there.
+      if (want && document.visibilityState === 'visible') bridge.call('nightScreenOff').catch(() => {});
     }
     if (want) clock.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
   };

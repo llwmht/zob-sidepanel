@@ -42,16 +42,16 @@ export function mount(cell, ctx) {
 
   message('Loading…');
   const poll = async () => {
-    try {
-      const b = await ctx.bridge.call('battery');
-      if (dead) return;
-      battery = b;
-      render();
-    } catch (e) {
+    let b;
+    try { b = await ctx.bridge.call('battery'); } catch (e) {
       if (dead) return;
       battery = null;
       message('Battery unavailable');
+      return;
     }
+    if (dead) return;
+    battery = b;
+    render();
   };
   const stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
   return () => { dead = true; stop(); cancelAnimationFrame(frame); ro.disconnect(); };

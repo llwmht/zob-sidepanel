@@ -86,14 +86,13 @@ export function mount(cell, ctx) {
   message('Loading…');
   let stop = () => {};
   const poll = async () => {
-    try {
-      const s = await ctx.bridge.call('pc.state');
-      if (!dead) show(s);
-    } catch (e) {
+    let s;
+    try { s = await ctx.bridge.call('pc.state'); } catch (e) {
       if (dead) return;
       if (isBridgeUnavailable(e)) { stop(); message('Shortcuts show on the tablet'); return; } // a desktop browser: no app
-      show({ online: false, error: 'PC unavailable' });
+      s = { online: false, error: 'PC unavailable' };
     }
+    if (!dead) show(s);
   };
   stop = ctx.mini ? (poll(), () => {}) : pollWhileActive(ctx, POLL_MS, poll); // editor thumbnails draw once
 

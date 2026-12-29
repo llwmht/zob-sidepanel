@@ -48,7 +48,7 @@ kept awake. The chart history is 60 points, one per 5 seconds, and fills from th
 
 ## Pairing
 
-1. Tray, **Pair a device…** shows a code like `K7QF3-MZP9T-4XWBN` for 2 minutes. The first two
+1. Tray, **Pair a device…** shows a code like `K7QF3-MZP2T-4XWBN` for 2 minutes. The first two
    groups are the first 10 base32 characters of `SHA-256(certificate DER ‖ nonce)`, with a fresh 16-byte nonce
    for the window. The last group is random, and only the PC's screen shows it.
 2. On the tablet, Settings, **Computers** lists agents found by mDNS (`_zobsidepanel._tcp`, TXT `name`,

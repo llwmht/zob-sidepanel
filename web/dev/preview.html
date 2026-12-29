@@ -15,6 +15,7 @@
     .box { position: relative; width: 100%; max-width: 480px; aspect-ratio: 480 / 300; overflow: hidden; border-radius: 12px; background: #000; }
     .box iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; visibility: hidden; }
     .box iframe.ready { visibility: visible; }
+    a .box iframe { pointer-events: none; } /* a click on the picture follows the link */
     figcaption { margin-top: 6px; color: var(--label-2); }
     .bad { color: #ff6b6b; }
   </style>

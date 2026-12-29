@@ -205,3 +205,27 @@ test('Budget: a week that has reset since the reading gives no verdict and no ti
     assert.doesNotMatch(html, /lost|limit|on pace|this pace|of time|of the time/i, `${percent} ${size}`);
   }
 });
+
+test('a window that has reset since a still-fresh reading is drawn as old, with no verdict', () => {
+  // Read 30 min ago (fresh for a probe), the 5 hours reset 8 min ago.
+  const past = { ...USAGE.three, updatedAt: iso(NOW - 30 * MIN), fiveHour: { percent: 100, resetsAt: iso(NOW - 8 * MIN) },
+    windows: [{ key: 'five_hour', percent: 100, resetsAt: iso(NOW - 8 * MIN) }, W3[1]] };
+  for (const size of SIZES) assert.doesNotMatch(budget('five_hour', past, size), /limit reached|of time|of the time|Resets in 0 min/i, `${size}`);
+  assert.match(budget('five_hour', past), /color:var\(--label-3\)[^>]*>100<[\s\S]*Updated 30 min ago/);
+  const overview = STYLES.overview({ usage: past, sessions: [] }, boxFor(4, 4), VIEW).html;
+  assert.match(overview, /Updated 30 min ago[\s\S]*Resets in 2 d 5 h/); // the week has not reset: still current
+  assert.doesNotMatch(overview, /Resets in 0 min/);
+});
+
+test('no limit style draws a reset window in red or with "0 min"', () => {
+  const past = { ...USAGE.two, updatedAt: iso(NOW - 20 * MIN), fiveHour: { percent: 100, resetsAt: iso(NOW - MIN) }, sevenDay: { percent: 90, resetsAt: iso(NOW - MIN) } };
+  for (const s of ['overview', 'gauges', 'rings', 'dials']) {
+    assert.doesNotMatch(STYLES[s]({ usage: past, sessions: [] }, boxFor(8, 4), VIEW).html, /#ff453a|Resets in 0 min|0 min left/, s);
+  }
+});
+
+test('a 2 wide Budget still says when the weekly limit is hit', () => {
+  const at = (percent) => ({ ...USAGE.two, sevenDay: { percent, resetsAt: iso(NOW + 84 * 60 * MIN) } });
+  assert.match(budget('seven_day', at(80), [2, 3]), /Limit in 21 h 00/);
+  assert.match(budget('seven_day', at(55), [2, 3]), /Limit in 2 d 20 h/);
+});
