@@ -16,8 +16,8 @@ const STATE = {
   working: ['#30d158', 'Working', 'WORKING', 'Working'],
 };
 const RANK = { permission: 0, waiting: 1 }; // any other state counts as working
-const stateOf = (s) => (Object.hasOwn(STATE, s.state) && STATE[s.state]) || STATE.working;
-const rank = (s) => (Object.hasOwn(RANK, s.state) ? RANK[s.state] : 2);
+const stateOf = (s) => (Object.prototype.hasOwnProperty.call(STATE, s.state) && STATE[s.state]) || STATE.working;
+const rank = (s) => (Object.prototype.hasOwnProperty.call(RANK, s.state) ? RANK[s.state] : 2);
 const waits = (s) => rank(s) < 2;
 const TITLE_H = 3.7; // the title row and its margin, in vmin
 

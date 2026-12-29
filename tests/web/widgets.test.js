@@ -42,3 +42,10 @@ test('webPageSetsItsOwnGlass', () => {
   assert.equal(JSON.parse(readFileSync(new URL('web-page/manifest.json', root), 'utf8')).glass, undefined);
   assert.equal(JSON.parse(readFileSync(new URL('clock/manifest.json', root), 'utf8')).glass, undefined);
 });
+
+test('no Object.hasOwn: the README promises Chromium 88, which came before it (93)', () => {
+  const web = new URL('../../web/', import.meta.url);
+  const files = readdirSync(web, { recursive: true }).filter((f) => /\.(js|html)$/.test(f));
+  assert.ok(files.length > 50, `${files.length} files read`);
+  assert.deepEqual(files.filter((f) => readFileSync(new URL(f, web), 'utf8').includes('Object.hasOwn(')), []);
+});

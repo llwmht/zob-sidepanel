@@ -29,7 +29,7 @@ const UNKNOWN = kind('Apps', '#8e8e93', '');
 
 /** A macro's group, colour and words; the mic macro is red "Muted" when the mic is muted. */
 export function kindOf(m, muted = false) {
-  const k = m && Object.hasOwn(KINDS, m.kind) ? KINDS[m.kind] : UNKNOWN;
+  const k = m && Object.prototype.hasOwnProperty.call(KINDS, m.kind) ? KINDS[m.kind] : UNKNOWN;
   return m && m.kind === 'micToggle' && muted ? kind(k.group, '#ff453a', 'Muted') : { ...k };
 }
 

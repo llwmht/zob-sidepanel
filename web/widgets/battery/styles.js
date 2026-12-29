@@ -176,7 +176,7 @@ export const STYLES = {
     const c = setup(b, box, view), { W, H } = c, k = c.st.kind;
     b = b || {};
     const health = typeof b.health === 'string' && b.health ? b.health.replace(/\b\w/g, (x) => x.toUpperCase()) : '—';
-    const rows = [['Level', `${c.st.level}%`, c.st.colour], ['Power', Object.hasOwn(SRC, b.plugged) ? SRC[b.plugged] : k === 'battery' ? 'Battery' : 'Plugged in'], ['Status', STATUS[k]],
+    const rows = [['Level', `${c.st.level}%`, c.st.colour], ['Power', Object.prototype.hasOwnProperty.call(SRC, b.plugged) ? SRC[b.plugged] : k === 'battery' ? 'Battery' : 'Plugged in'], ['Status', STATUS[k]],
       [k === 'charging' ? 'Full in' : 'Time left', c.time[1] || '—'], ['Temperature', Number.isFinite(b.temperature) ? `${b.temperature.toFixed(1)} °C` : '—'],
       ['Health', health, health === '—' || health === 'Good' ? '' : ORANGE]];
     const per = Math.max(1, Math.floor((H + 0.6) / 4.4)), cols = W > 52 && rows.length > per ? 2 : 1, shown = rows.slice(0, per * cols);
