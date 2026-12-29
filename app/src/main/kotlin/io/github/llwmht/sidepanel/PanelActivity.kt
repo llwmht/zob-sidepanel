@@ -154,7 +154,7 @@ class PanelActivity : Activity() {
         // Server and WebView problems are handled states, not failed starts.
         if (reason != "safe") app.startGuard.confirmHealthy()
         val message = when (reason) {
-            "safe" -> "The panel did not start properly last time, so it was skipped."
+            "safe" -> "The panel did not start properly the last two times, so it was skipped."
             "server" -> "The panel server could not start: $detail"
             else -> "This device's WebView cannot run the panel ($detail).\n" +
                 "Update Chrome or Android System WebView (version ${WebViewCheck.MIN_CHROMIUM} or newer)."

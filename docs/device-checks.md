@@ -31,6 +31,7 @@ Run on 2026-11-25 (Shield K1, Android 7.0, WebView 101): all passed.
 9. [x] Crash path (debug build): `adb shell am start -n io.github.llwmht.sidepanel/.PanelActivity --ez crash true`;
    the process is gone within about two seconds. Launch again: "The panel did not start properly last
    time, so it was skipped." "Try again": the panel loads and stays.
+   (Since "Always on" below, it takes two such starts in a row.)
 10. [x] `adb logcat -d | Select-String sidepanel` shows no exception other than the one forced in check 9.
 
 ## M1 — home app (Task 8)
@@ -409,3 +410,12 @@ Tablet with the debug build, editor open on the PC and paired. The first widget 
 5. [ ] A wrong path: "Nothing at this path". An address that does not exist on the site: "HTTP 404". An `http://` address: "Only https". `https://192.168.1.1/`: "Private address".
 6. [ ] Wi-Fi off for more than 5 minutes: the last number stays, dimmed, with "Offline" under it (beside the label in Line, from 4 cells wide). Wi-Fi back: it refreshes within about 2 minutes.
 7. [ ] `adb logcat -s sidepanel` names the site on an error, never the path of the address.
+
+## Always on
+
+Tablet with the debug build. For checks 2 and 3, the device-administrator permission and night mode "off" with a window around the current time.
+
+1. [ ] Force-stop the app, run M0 check 9 once and launch again: the panel loads. Force-stop, run check 9 twice in a row and launch again: "The panel did not start properly the last two times, so it was skipped." "Try again": the panel loads and stays.
+2. [ ] During the night window, screen off: press the power button and touch nothing. The dimmed clock shows, and the screen goes off again after about a minute. Press it again and touch the screen: the panel shows, then the screen goes off after about a minute.
+3. [ ] At the start of the window the screen still goes off, and at its end it still comes back on.
+4. [ ] Save a change in the editor and cut the power at once (a tablet without a working battery): the layout is still there after the restart.
