@@ -20,6 +20,19 @@ function checkWidget(w) {
   return null;
 }
 
+/**
+ * The saved layout's text through `call` (the bridge's), null when there is none or no app. The app can be too busy to
+ * answer in time right after a start: asked three times, then it throws.
+ */
+export async function readStored(call) {
+  for (let tries = 1; ; tries++) {
+    try { return await call('getLayout'); } catch (e) {
+      if (e.message === 'bridge unavailable') return null; // outside the app
+      if (tries === 3) throw e;
+    }
+  }
+}
+
 /** Parses and checks a layout. Returns { layout, error }; layout is null whenever error is set. */
 export function parseLayout(text) {
   let doc;

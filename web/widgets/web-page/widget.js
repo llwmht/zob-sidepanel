@@ -21,6 +21,19 @@ export function addressOf(raw) {
   return kind ? { kind, url: u.href, host: u.host } : { kind: 'none', url: '', host: '' };
 }
 
+/**
+ * Calls `reload` every `minutes` while the page is on screen. One that falls due while it is not waits until it is about
+ * to be. 0 = never. Returns a stop function.
+ */
+export function autoReload(ctx, minutes, reload) {
+  if (!(minutes > 0)) return () => {};
+  let due = false;
+  const catchUp = () => { if (due) { due = false; reload(); } };
+  const timer = setInterval(() => { due = true; if (ctx.active()) catchUp(); }, minutes * 60000);
+  const off = [ctx.onWarm?.(catchUp), ctx.onShow?.(catchUp)];
+  return () => { clearInterval(timer); off.forEach((f) => f?.()); };
+}
+
 export function mount(cell, ctx) {
   const s = ctx.settings;
   const style = Object.prototype.hasOwnProperty.call(FRAMES, s.style) ? s.style : 'bare';
@@ -111,11 +124,10 @@ export function mount(cell, ctx) {
   draw();
   check(false);
   body.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) reload(true); });
-  const minutes = Number(s.reloadMinutes) || 0;
-  const timer = minutes > 0 ? setInterval(() => reload(false), minutes * 60000) : null;
+  const stopReload = autoReload(ctx, Number(s.reloadMinutes) || 0, () => reload(false));
   // A load that failed while offline leaves an error page in the frame: reload when the network is back.
   let retry = 0;
   const onOnline = () => { clearTimeout(retry); retry = setTimeout(() => reload(false), RETRY_MS); };
   window.addEventListener('online', onOnline);
-  return () => { stop(); if (timer) clearInterval(timer); clearTimeout(retry); window.removeEventListener('online', onOnline); };
+  return () => { stop(); stopReload(); clearTimeout(retry); window.removeEventListener('online', onOnline); };
 }

@@ -437,3 +437,9 @@ Tablet with the new app, PC with the new agent.
 2. [ ] "Back to the panel": the panel is back on its own layout and turns its pages. Left on the report, it comes back by itself after 10 minutes.
 3. [ ] The same button with another app opened between the panel and Settings, and with the panel as the home app: the check starts, not the ordinary panel.
 4. [ ] With the panel as the home app (Android 7), after "Back to the panel": `adb shell "dumpsys activity activities | grep PanelActivity"` names one `ActivityRecord` for the panel, not two. The same after a Spotify sign-in from Settings, and at the end of a night "off" window with another app in front.
+
+## Small faults
+
+1. [ ] A Web page with "Reload every" 1 min, on a page that takes turns with others, Browser style: "Loaded" shows the time of the current turn, not a minute counted while the page was hidden, and the page does not flash white when it comes in.
+2. [ ] JSON Value with an address that has a `|` or a space in its query: the number shows, as in the browser.
+3. [ ] After an update, night mode still starts and ends at its hours.
