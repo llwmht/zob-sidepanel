@@ -159,6 +159,21 @@ class PcLinkTest {
     }
 
     @Test
+    fun anotherPcAtTheOldAddressResolvesToo() {
+        pair()
+        http.respond = { r -> if ("192.168.1.10" in r.url) throw PcException(PinnedHttp.PAIR_AGAIN) else HttpResult(200, snapshot) }
+        // Nothing new known yet: the message, and a short mDNS run.
+        assertEquals("Pair again (Settings)", link.state().getString("error"))
+        assertEquals(1, bursts)
+        resolved = { "192.168.1.20" }
+        t = 5000
+        link.state()
+        assertEquals("192.168.1.20", store.list().single().address)
+        assertTrue(link.state().getBoolean("online"))
+        assertEquals(1, bursts)
+    }
+
+    @Test
     fun readTimeoutResolvesToo() {
         pair()
         resolved = { "192.168.1.20" }

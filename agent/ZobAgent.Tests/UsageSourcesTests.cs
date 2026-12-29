@@ -37,7 +37,7 @@ public class UsageSourcesTests : IDisposable
     {
         WriteTokens();
         probe.MaybeRun(true, now);
-        now = now.AddMinutes(30);
+        now = now.AddMinutes(45);
         var s = Make();
         for (var i = 0; i < 2; i++) // the cached probe result is copied, not moved, into each answer
         {
@@ -45,7 +45,7 @@ public class UsageSourcesTests : IDisposable
             Assert.Equal("probe", (string?)u["source"]);
             Assert.Equal(3, (int)u["fiveHour"]!["percent"]!);
             Assert.Equal(17, (int)u["sevenDay"]!["percent"]!);
-            Assert.Equal(now.AddMinutes(-30).ToString("o"), (string?)u["updatedAt"]);
+            Assert.Equal(now.AddMinutes(-45).ToString("o"), (string?)u["updatedAt"]);
             Assert.False((bool)u["stale"]!);
         }
     }
@@ -133,7 +133,7 @@ public class UsageSourcesTests : IDisposable
     {
         WriteTokens();
         probe.MaybeRun(true, now);
-        now = now.AddMinutes(31);
+        now = now.AddMinutes(46);
         var s = Make();
         Assert.Equal("probe", (string?)s.Usage()!["source"]); // the first count runs in the background: stale probe meanwhile
         var until = DateTime.UtcNow.AddSeconds(5);
@@ -151,7 +151,7 @@ public class UsageSourcesTests : IDisposable
     {
         probe.MaybeRun(true, now);
         WriteHud(now.AddMinutes(-1));
-        now = now.AddMinutes(31);
+        now = now.AddMinutes(46);
         var u = Make().Usage()!;
         Assert.Equal("probe", (string?)u["source"]);
         Assert.True((bool)u["stale"]!);
