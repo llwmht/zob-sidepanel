@@ -120,7 +120,7 @@ public class LanServerTests : IDisposable
     {
         var code = window.Open(cert.RawData);
         var nonce = Convert.FromBase64String((string)(await http.GetFromJsonAsync<JsonObject>("/pair"))!["nonce"]!);
-        Assert.Equal(code, PairingCode.Compute(cert.RawData, nonce));
+        Assert.StartsWith(PairingCode.Compute(cert.RawData, nonce) + "-", code);
         var r = await http.PostAsync("/pair", Json($"{{\"code\":\"{code}\",\"deviceName\":\"Tab\"}}"));
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var o = JsonNode.Parse(await r.Content.ReadAsStringAsync())!;
@@ -133,6 +133,20 @@ public class LanServerTests : IDisposable
         Assert.EndsWith("pairing: paired Tab from 127.0.0.1", line);
         Assert.DoesNotContain(code, line);
         Assert.DoesNotContain((string)o["token"]!, line);
+    }
+
+    [Fact]
+    public async Task PairNeedsTheWholeCode()
+    {
+        var code = window.Open(cert.RawData);
+        var answer = (await http.GetFromJsonAsync<JsonObject>("/pair"))!;
+        Assert.Equal("nonce", Assert.Single(answer).Key); // the last group is never sent
+        var part = PairingCode.Compute(cert.RawData, Convert.FromBase64String((string)answer["nonce"]!));
+        var r = await http.PostAsync("/pair", Json($"{{\"code\":\"{part}\",\"deviceName\":\"Tab\"}}"));
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Empty(devices.List());
+        r = await http.PostAsync("/pair", Json($"{{\"code\":\"{code}\",\"deviceName\":\"Tab\"}}"));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
     }
 
     [Fact]

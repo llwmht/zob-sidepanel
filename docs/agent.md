@@ -47,17 +47,22 @@ kept awake. The chart history is 60 points, one per 5 seconds, and fills from th
 
 ## Pairing
 
-1. Tray, **Pair a device…** shows a code like `K7QF3-MZP9T` for 2 minutes. It is the first 10 base32
-   characters of `SHA-256(certificate DER ‖ nonce)`, with a fresh 16-byte nonce for the window.
+1. Tray, **Pair a device…** shows a code like `K7QF3-MZP9T-4XWBN` for 2 minutes. The first two
+   groups are the first 10 base32 characters of `SHA-256(certificate DER ‖ nonce)`, with a fresh 16-byte nonce
+   for the window. The last group is random, and only the PC's screen shows it.
 2. On the tablet, Settings, **Computers** lists agents found by mDNS (`_zobsidepanel._tcp`, TXT `name`,
    `id`, `v=1`). Pick the PC and type the code. If mDNS fails on your network, **Pair by address**
    (`192.168.1.10` or `192.168.1.10:8771`).
-3. The tablet fetches the nonce, computes the code from the certificate it actually received and compares
-   it with what you typed: a mismatch means it is not talking to that PC, and it stops. Then it sends the
-   code; the agent answers with a random 32-byte token and keeps only its SHA-256.
+3. The tablet fetches the nonce, computes the first two groups from the certificate it actually received
+   and compares them with what you typed: a mismatch means it is not talking to that PC, and it stops. Then it
+   sends the whole code over a connection pinned to that certificate; the agent answers with a random
+   32-byte token and keeps only its SHA-256.
 4. The tablet stores the PC's id, name, address, certificate fingerprint (SHA-256 of the DER) and the token
    (encrypted with the Android Keystore). Later requests pin the fingerprint and send
    `Authorization: Bearer <token>`.
+
+The 15-character code needs both sides up to date: with an older app or agent (10 characters), update it before
+pairing. Tablets already paired stay paired.
 
 Five wrong codes close the window. **Forget** on the tablet removes the PC there; **Revoke** on the agent's
 settings page removes a tablet there (it then shows "Pair again (Settings)"). Tray, **Reset pairing…** makes
@@ -230,7 +235,8 @@ but never the code or token, device revokes, probe failures; one old file `agent
 - LAN: TLS with a pinned certificate, a bearer token per tablet (hashed on the PC), strict small bodies,
   rate-limited macros from a closed list, defined on the PC only.
 - Settings page, hook endpoint and quit endpoint listen on `127.0.0.1` only, each behind its own secret.
-- Pairing: the code is shown only on the PC and bound to its certificate; 2 minutes, 5 tries.
+- Pairing: the code is bound to the PC's certificate and ends with 5 random characters shown only on the PC;
+  2 minutes, 5 tries.
 
 ## Known limits
 

@@ -7,7 +7,8 @@ public static class PairingCode
 {
     const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-    // RFC 4648 base32 of SHA-256(certDer || nonce), first 10 chars, shown XXXXX-XXXXX.
+    // First two groups of the code, which bind it to the certificate: RFC 4648 base32 of
+    // SHA-256(certDer || nonce), first 10 chars, XXXXX-XXXXX.
     public static string Compute(byte[] certDer, byte[] nonce)
     {
         var hash = SHA256.HashData([.. certDer, .. nonce]);
@@ -21,6 +22,9 @@ public static class PairingCode
         }
         return sb.ToString();
     }
+
+    /// <summary>Last group of the code, one character per random byte. Shown on the PC only: no route returns it.</summary>
+    public static string RandomGroup(byte[] random) => string.Concat(random.Select(b => Alphabet[b & 31]));
 
     static string Normalize(string s) => s.Replace("-", "").Replace(" ", "").ToUpperInvariant();
 

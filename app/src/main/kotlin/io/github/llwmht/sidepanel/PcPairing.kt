@@ -10,7 +10,10 @@ private const val BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 fun sha256Hex(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-/** RFC 4648 base32 of SHA-256(certDer || nonce), first 10 characters, shown XXXXX-XXXXX (same as the agent). */
+/**
+ * The part of the code that names the certificate: RFC 4648 base32 of SHA-256(certDer || nonce), first 10
+ * characters, XXXXX-XXXXX (same as the agent). The code ends with 5 random ones that only the PC's screen shows.
+ */
 fun pairingCode(certDer: ByteArray, nonce: ByteArray): String {
     val h = MessageDigest.getInstance("SHA-256").digest(certDer + nonce)
     val sb = StringBuilder(11)
@@ -36,17 +39,17 @@ class PcPairing(private val httpFor: (String?) -> PinnedHttp) {
         val host = if (':' in address) "[$address]" else address
         val url = "https://$host:$port/pair"
 
-        // Step 3: any certificate for this one request; the code proves it is the PC showing it.
+        // Step 3: any certificate for this one request; the first 10 characters prove it is the PC showing them.
         val open = httpFor(null)
         val r = open.get(url)
         if (r.status == 404) throw PcException(CLOSED)
         val cert = open.lastCertDer
         val nonce = try { Base64.decode(JSONObject(r.body).getString("nonce")) } catch (e: Exception) { null }
         if (r.status != 200 || cert == null || nonce == null) throw PcException(UNEXPECTED)
-        val code = pairingCode(cert, nonce)
-        if (!codeMatches(code, typedCode)) throw PcException("This is not the computer showing the code")
+        val code = normalize(typedCode)
+        if (!codeMatches(pairingCode(cert, nonce), code.take(10))) throw PcException("This is not the computer showing the code")
 
-        // Step 4: the code goes only to that same certificate.
+        // Step 4: the whole code goes only to that same certificate.
         val fingerprint = sha256Hex(cert)
         val name = deviceName.trim().take(64).ifEmpty { "Tablet" }
         val body = JSONObject().put("code", code).put("deviceName", name).toString()

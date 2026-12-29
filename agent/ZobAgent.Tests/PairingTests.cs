@@ -24,6 +24,23 @@ public class PairingTests
     }
 
     [Fact]
+    public void CodeIsTheCertificatePartThenARandomGroup()
+    {
+        var w = Window(() => DateTime.UtcNow);
+        var code = w.Open(Cert);
+        Assert.Matches("^[A-Z2-7]{5}-[A-Z2-7]{5}-[A-Z2-7]{5}$", code);
+        Assert.StartsWith(PairingCode.Compute(Cert, w.Nonce!) + "-", code);
+        Assert.Equal("AB7A7", PairingCode.RandomGroup([0, 1, 31, 32, 255]));
+        // Same certificate and nonce: only the last group differs.
+        byte fill = 0;
+        var fixedNonce = new PairingWindow(() => DateTime.UtcNow, n => n == 16 ? new byte[16] : Enumerable.Repeat(fill++, n).ToArray());
+        var (a, b) = (fixedNonce.Open(Cert), fixedNonce.Open(Cert));
+        Assert.Equal(a[..12], b[..12]);
+        Assert.EndsWith("-AAAAA", a);
+        Assert.EndsWith("-BBBBB", b);
+    }
+
+    [Fact]
     public void WindowExpiresAfterTwoMinutes()
     {
         var t = DateTime.UtcNow;
