@@ -192,6 +192,7 @@ class SettingsActivity : Activity() {
         seen.clear()
         foundList.removeAllViews()
         showPcs()
+        pcList.postDelayed({ showPcs() }, 3000) // the first call asked the computers; their answers are in by then
         app.pcDiscovery.start(::onFound)
     }
 
@@ -208,17 +209,18 @@ class SettingsActivity : Activity() {
         showPcs()
     }
 
-    /** Paired PCs; online from the panel's last poll, or seen by discovery while this screen is open. */
+    /** Paired PCs and their agent's version; online from the last poll, or seen by discovery while this screen is open. */
     private fun showPcs() {
         val polled = app.pcLink.list().let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-            .filter { it.optBoolean("online") }.map { it.optString("id") }.toSet()
+            .filter { it.optBoolean("online") }.associate { it.optString("id") to it.optString("version") }
         pcList.removeAllViews()
         val pcs = app.pcStore.list()
         if (pcs.isEmpty()) pcList.addView(TextView(this).apply { text = "No computer paired."; setTextColor(Color.GRAY) })
         for (pc in pcs) pcList.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(context).apply {
-                text = "${pc.name}: " + if (pc.id in polled || pc.id in seen) "online" else "offline"
+                text = "${pc.name}: " + (if (pc.id in polled || pc.id in seen) "online" else "offline") +
+                    (polled[pc.id]?.takeIf { it.isNotEmpty() }?.let { " · agent $it" } ?: "")
                 textSize = 16f
                 setTextColor(Color.WHITE)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))

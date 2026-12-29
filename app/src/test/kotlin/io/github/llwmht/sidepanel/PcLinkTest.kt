@@ -325,12 +325,13 @@ class PcLinkTest {
         assertTrue(queued.isEmpty())
     }
 
-    private val full = """{"stats":{"cpu":{"load":22.6},"ram":{"usedGB":15.7,"totalGB":32}},
+    private val full = """{"agent":{"id":"a1","name":"Desk","version":"1.9.0"},"stats":{"cpu":{"load":22.6},"ram":{"usedGB":15.7,"totalGB":32}},
         "media":{"title":"Song","artist":"Band","playing":true}}"""
 
     @Test
     fun summaryOfFullState() {
         val s = PcLink.summaryOf(JSONObject(full))
+        assertEquals("1.9.0", s.getString("version"))
         assertEquals(23, s.getInt("cpu"))
         assertEquals(49, s.getInt("ram"))
         assertEquals("Song", s.getJSONObject("playing").getString("title"))

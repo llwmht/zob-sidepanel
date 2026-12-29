@@ -28,7 +28,8 @@ Windows**, **Install** (only while not installed), **Reset pairing…**, **Quit*
 **Start with Windows** in the tray turns that task off or on again. To update, run the newer exe and choose
 **Install** again: it asks the running copy to quit (loopback `POST /control/quit` with the secret in
 `control.secret`), replaces the file, refreshes the rule and task, and restarts. Without the install step
-the firewall may block the tablet; the tray says so.
+the firewall may block the tablet; the tray says so. The tablet shows the version of each agent that answers, in
+**Settings > Computers**.
 
 ## Administrator rights and PawnIO
 

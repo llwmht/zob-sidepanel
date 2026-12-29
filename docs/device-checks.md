@@ -428,3 +428,4 @@ Tablet with the new app, PC with the new agent.
 2. [ ] The editor opened from the PC shows its preview, and "Stop editing" brings the panel back.
 3. [ ] The cover image of what the PC plays still shows.
 4. [ ] The Claude Code widget follows a session: working, permission (with the command), waiting.
+5. [ ] Settings > Computers shows "online · agent" and the version of the release for a PC that answers, within 3 seconds; a PC that is off shows "offline" without a version.
