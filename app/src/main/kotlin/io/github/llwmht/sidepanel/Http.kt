@@ -57,7 +57,7 @@ internal fun HttpURLConnection.exchange(
     val c = this
     val cut = object : TimerTask() {
         // Closing the connection ends the wait with an IOException. Nothing may escape: it would end the timer and the app.
-        override fun run() { try { c.disconnect() } catch (e: Exception) { } }
+        override fun run() { try { c.disconnect() } catch (e: Throwable) { } }
     }
     try {
         watchdog.schedule(cut, deadlineMs, 1000) // again each second: the platform may retry once on a new connection

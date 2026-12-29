@@ -35,7 +35,7 @@ public class MacroRunner(MacroStore store, IWindowsActions actions, Func<DateTim
             log($"{now():o} refused unknown macro id \"{Clean(id)}\" from {deviceName}");
             return new(false, "Unknown macro");
         }
-        var name = Clean(m.Name);
+        var name = Clean(m.Name ?? ""); // the file may be hand-edited
         lock (gate)
         {
             if (lastRun is { } t && now() - t < MinGap)

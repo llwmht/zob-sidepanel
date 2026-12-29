@@ -419,3 +419,12 @@ Tablet with the debug build. For checks 2 and 3, the device-administrator permis
 2. [ ] During the night window, screen off: press the power button and touch nothing. The dimmed clock shows, and the screen goes off again after about a minute. Press it again and touch the screen: the panel shows, then the screen goes off after about a minute.
 3. [ ] At the start of the window the screen still goes off, and at its end it still comes back on.
 4. [ ] Save a change in the editor and cut the power at once (a tablet without a working battery): the layout is still there after the restart.
+
+## Limits between the panel, the network and the PC agent
+
+Tablet with the new app, PC with the new agent.
+
+1. [ ] The panel loads with its own layout, and Spotify, quotes and PC widgets answer.
+2. [ ] The editor opened from the PC shows its preview, and "Stop editing" brings the panel back.
+3. [ ] The cover image of what the PC plays still shows.
+4. [ ] The Claude Code widget follows a session: working, permission (with the command), waiting.
