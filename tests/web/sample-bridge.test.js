@@ -21,6 +21,7 @@ test('sampleBridgeAnswersEveryWidgetCall', async () => {
   for (const p of files('web/widgets').filter((f) => f.endsWith('.js'))) {
     for (const m of readFileSync(p, 'utf8').matchAll(/bridge\.call\(\s*['"]([^'"]+)['"]/g)) names.add(m[1]);
   }
+  names.delete('net.fetch'); // it needs a url and reaches the network: tested below with a fake fetch
   assert.ok(names.has('pc.state') && names.has('battery') && names.has('markets.quotes'));
   for (const name of names) {
     await assert.doesNotReject(sampleBridge.call(name, { symbols: ['AAPL'], v: 'a1', id: 'x', type: 'macro' }), name);

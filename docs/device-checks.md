@@ -397,3 +397,15 @@ Editor open on the PC, at least two pages. Do not Save.
 2. [ ] The widget's **Duplicate** button does the same. On a page with no room left for the copy, the status says "No room on this page for a copy" and Undo has no new step.
 3. [ ] **Move to page**: pick another page; the editor shows that page with the widget selected, at the same place when it was free there, with its settings; the first page no longer has it; Ctrl+Z puts it back. A page with no room refuses ("No room on that page") and the choice goes back to "Choose".
 4. [ ] On a page with a wallpaper of its own, **Duplicate Page**: the copy comes right after it in the sidebar, selected, named after it with a 2, with the same widgets, duration and wallpaper; Ctrl+Z removes it.
+
+## JSON Value
+
+Tablet with the debug build, editor open on the PC and paired. The first widget to use `net.fetch`.
+
+1. [ ] Add a JSON Value widget with `https://api.github.com/repos/llwmht/zob-sidepanel`, path `stargazers_count`, label "Stars", and Save: the number shows within 5 s.
+2. [ ] An API that refuses browsers (no CORS): the editor's stage reads "Check it on the tablet", and after Save the tablet shows the number.
+3. [ ] Each of the 3 styles (Big, Chart, Line) at 2x1, 4x1, 2x2, 4x2, 4x4 and 12x8: the number never clips and reads from two metres. In Chart the curve gains a point about every 5 minutes.
+4. [ ] "Blue at or below" and "Orange at or above" around the number: it turns blue with "Low", orange with "High"; both emptied, it is white again.
+5. [ ] A wrong path: "Nothing at this path". An address that does not exist on the site: "HTTP 404". An `http://` address: "Only https". `https://192.168.1.1/`: "Private address".
+6. [ ] Wi-Fi off for more than 5 minutes: the last number stays, dimmed, with "Offline" under it (beside the label in Line, from 4 cells wide). Wi-Fi back: it refreshes within about 2 minutes.
+7. [ ] `adb logcat -s sidepanel` names the site on an error, never the path of the address.
