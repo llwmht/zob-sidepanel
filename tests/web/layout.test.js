@@ -150,3 +150,12 @@ test('a page keeps its own wallpaper, parsed like the look\'s; none is null', ()
   delete doc.pages[0].wallpaper;
   assert.equal(parseLayout(JSON.stringify(doc)).layout.pages[0].wallpaper, null);
 });
+
+test('a page keeps its Show rule; none or a malformed one is null (always shown)', () => {
+  const show = (s) => parseLayout(doc([{ id: 'p1', widgets: [widget()], show: s }])).layout.pages[0].show;
+  assert.deepEqual(show({ when: 'hours', from: '06:00', to: '12:00', extra: 1 }), { when: 'hours', from: '06:00', to: '12:00' });
+  assert.deepEqual(show({ when: 'pc' }), { when: 'pc' });
+  assert.equal(parseLayout(doc([{ id: 'p1', widgets: [widget()] }])).layout.pages[0].show, null);
+  for (const bad of [null, 'pc', 7, {}, { when: 'always' }, { when: 'moon' }, { when: 'hours' }, { when: 'hours', from: '6:00', to: '12:00' },
+    { when: 'hours', from: '06:00', to: '25:00' }, { when: 'hours', from: '08:00', to: '08:00' }]) assert.equal(show(bad), null, JSON.stringify(bad));
+});
