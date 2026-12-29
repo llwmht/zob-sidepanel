@@ -388,3 +388,12 @@ Tablet with the debug build, editor open on the PC, at least three pages, a pair
 4. [ ] Select another paired computer that is off (Computers widget): the page is skipped; select the running one: it comes back.
 5. [ ] Every page set to a rule that fails: all the pages rotate as before.
 6. [ ] Memory after 30 minutes of rotation with a skipped page: no higher than without the rule (three pages are kept painted for 5 seconds before a skip, instead of two).
+
+## Duplicate and move to page
+
+Editor open on the PC, at least two pages. Do not Save.
+
+1. [ ] Select a widget with settings (a Calendar with its link, or Markets with symbols) and press Ctrl+D: a copy appears at the first free place, selected, with the same style and settings; Ctrl+Z removes it. The browser's bookmark dialog does not open, and nothing is duplicated while a field, switch, slider or button has focus.
+2. [ ] The widget's **Duplicate** button does the same. On a page with no room left for the copy, the status says "No room on this page for a copy" and Undo has no new step.
+3. [ ] **Move to page**: pick another page; the editor shows that page with the widget selected, at the same place when it was free there, with its settings; the first page no longer has it; Ctrl+Z puts it back. A page with no room refuses ("No room on that page") and the choice goes back to "Choose".
+4. [ ] On a page with a wallpaper of its own, **Duplicate Page**: the copy comes right after it in the sidebar, selected, named after it with a 2, with the same widgets, duration and wallpaper; Ctrl+Z removes it.
