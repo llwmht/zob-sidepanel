@@ -25,7 +25,7 @@ public class PairingWindow(Func<DateTime> now, Func<int, byte[]> random)
         lock (gate)
         {
             nonce = random(16);
-            expected = PairingCode.Compute(certDer, nonce);
+            expected = $"{PairingCode.Compute(certDer, nonce)}-{PairingCode.RandomGroup(random(5))}";
             deadline = now() + Lifetime;
             wrong = 0;
             return expected;

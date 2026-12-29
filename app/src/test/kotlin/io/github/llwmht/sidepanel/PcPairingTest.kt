@@ -45,7 +45,7 @@ class PcPairingTest {
     fun pairingStopsWhenCertDoesNotMatchCode() {
         http.then(200, """{"nonce":"bm9uY2U="}""")
         assertFails("This is not the computer showing the code") {
-            pairing(peer = "other cert".toByteArray()).pair("192.168.1.10", 8771, "JEVVE-GNDPL", "Tablet")
+            pairing(peer = "other cert".toByteArray()).pair("192.168.1.10", 8771, "JEVVE-GNDPL-4XWBN", "Tablet")
         }
         assertEquals(listOf("GET"), http.requests.map { it.method })
     }
@@ -53,7 +53,7 @@ class PcPairingTest {
     @Test
     fun pairsOverAConnectionPinnedToTheReceivedCertificate() {
         http.then(200, """{"nonce":"bm9uY2U="}""").then(200, """{"token":"t0k","agentId":"a1","name":"Desk"}""")
-        val (pc, token) = pairing().pair("192.168.1.10", 8771, "jevve gndpl", "Tablet")
+        val (pc, token) = pairing().pair("192.168.1.10", 8771, "jevve gndpl 4xwbn", "Tablet")
         val fp = sha256Hex(cert)
         assertEquals(PairedPc("a1", "Desk", "192.168.1.10", 8771, fp), pc)
         assertEquals("t0k", token)
@@ -63,16 +63,16 @@ class PcPairingTest {
         assertEquals("POST", post.method)
         assertEquals(fp, post.headers["pin"])
         val body = JSONObject(post.body!!)
-        assertEquals("JEVVE-GNDPL", body.getString("code"))
+        assertEquals("JEVVEGNDPL4XWBN", body.getString("code"))
         assertEquals("Tablet", body.getString("deviceName"))
     }
 
     @Test
     fun wrongCodeAndClosedWindowAreReported() {
         http.then(200, """{"nonce":"bm9uY2U="}""").then(403, """{"error":"Wrong code"}""")
-        assertFails("Wrong code") { pairing().pair("h", 8771, "JEVVE-GNDPL", "Tablet") }
+        assertFails("Wrong code") { pairing().pair("h", 8771, "JEVVE-GNDPL-4XWBN", "Tablet") }
         http.then(404)
-        assertFails(PcPairing.CLOSED) { pairing().pair("h", 8771, "JEVVE-GNDPL", "Tablet") }
+        assertFails(PcPairing.CLOSED) { pairing().pair("h", 8771, "JEVVE-GNDPL-4XWBN", "Tablet") }
     }
 
     @Test

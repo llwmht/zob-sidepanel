@@ -232,7 +232,7 @@ class SettingsActivity : Activity() {
     /** Asks for the code shown on the PC and pairs; the dialog stays open with the reason when it fails. */
     private fun pairDialog(address: String, port: Int, title: String) {
         val code = EditText(this).apply {
-            hint = "Code shown on the computer, e.g. K7QF3-MZP9T"
+            hint = "Code shown on the computer, e.g. K7QF3-MZP9T-4XWBN"
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
@@ -249,8 +249,8 @@ class SettingsActivity : Activity() {
         val pair = d.getButton(AlertDialog.BUTTON_POSITIVE)
         pair.setOnClickListener {
             val typed = code.text.toString()
-            if (!Regex("[A-Za-z2-7]{10}").matches(typed.replace("-", "").replace(" ", ""))) {
-                result.text = "Type the 10-character code shown on the computer."
+            if (!Regex("[A-Za-z2-7]{15}").matches(typed.replace("-", "").replace(" ", ""))) {
+                result.text = "Type the 15-character code shown on the computer. If it shows 10, update its agent."
                 return@setOnClickListener
             }
             pair.isEnabled = false

@@ -21,7 +21,7 @@ public sealed class PairWindow : Form
         BackColor = Color.FromArgb(17, 19, 23);
         ForeColor = Color.FromArgb(230, 232, 235);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(560, 260);
+        ClientSize = new Size(720, 260);
 
         var help = new Label
         {

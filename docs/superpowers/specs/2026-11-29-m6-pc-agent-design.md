@@ -170,6 +170,8 @@ added later if something needs sub-second updates.
 1. On the PC, tray → "Pair a device…" opens a window showing a code for 2 minutes, e.g. `K7QF3-MZP9T`.
    The code is the first 10 base32 characters (50 bits) of `SHA-256(cert DER ‖ nonce)`, where `nonce`
    is fresh random bytes for this pairing window.
+   *Since 2026-12-29 the code has a third group of 5 random characters, shown only on the PC's screen. The
+   tablet checks the first 10 in step 3 and sends all 15 in step 4.*
 2. On the tablet, Settings → "Computers" lists agents found by mDNS (and has "Add by address" for a
    network where mDNS fails). The owner picks the PC and types the code.
 3. The tablet connects over TLS accepting any certificate *for this one request*, calls `GET /pair`
