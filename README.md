@@ -156,9 +156,9 @@ while the panel sits still. Needs a WebView based on Chromium 88 or newer.
 
 An optional agent, `zob-agent.exe`, runs in the Windows tray and talks to the panel over HTTPS on your
 local network. Everything else keeps working when the PC is off. Widgets: `pc-stats` (CPU, GPU, RAM, with
-colour thresholds), `claude-code` (usage and sessions waiting for you), `pc-media` (what the PC plays, with
-volume), `macros` (buttons defined on the PC) and `computers` (switch between paired PCs). Install,
-pairing, macros and the API are in [docs/agent.md](docs/agent.md).
+colour thresholds), `claude-code` (usage, its pace over 5 hours or the week, and sessions waiting for you),
+`pc-media` (what the PC plays, with volume), `macros` (buttons defined on the PC) and `computers` (switch
+between paired PCs). Install, pairing, macros and the API are in [docs/agent.md](docs/agent.md).
 
 Pair from the panel's Settings, **Computers**, with the code shown by the agent's tray menu, **Pair a
 device...**.
