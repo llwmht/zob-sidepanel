@@ -42,7 +42,7 @@ public class UsageReaderTests
     public void UsageIgnoresADateOutOfRange(string date)
     {
         var p = Path.GetTempFileName();
-        File.WriteAllText(p, $$"""{"updated_at":{{date}},"five_hour":{"used_percentage":5,"resets_at":{{date}}}}""");
+        File.WriteAllText(p, """{"updated_at":DATE,"five_hour":{"used_percentage":5,"resets_at":DATE}}""".Replace("DATE", date));
         var u = new UsageReader(p, () => DateTime.UtcNow).Usage()!;
         Assert.Equal(5, (int)u["fiveHour"]!["percent"]!);
         Assert.Null(u["fiveHour"]!["resetsAt"]);
