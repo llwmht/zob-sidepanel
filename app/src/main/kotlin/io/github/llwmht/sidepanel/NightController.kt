@@ -91,7 +91,7 @@ class NightController(private val context: Context) {
             PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
             "sidepanel:morning",
         ).acquire(10_000)
-        context.startActivity(Intent(context, PanelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(PanelActivity.open(context))
     }
 
     private fun pending(action: String): PendingIntent = PendingIntent.getBroadcast(

@@ -436,3 +436,4 @@ Tablet with the new app, PC with the new agent.
 1. [ ] Settings, "Check every widget style": the styles go by one after another, then the report shows how many failed or were slow. Note both numbers and the time here.
 2. [ ] "Back to the panel": the panel is back on its own layout and turns its pages. Left on the report, it comes back by itself after 10 minutes.
 3. [ ] The same button with another app opened between the panel and Settings, and with the panel as the home app: the check starts, not the ordinary panel.
+4. [ ] With the panel as the home app (Android 7), after "Back to the panel": `adb shell "dumpsys activity activities | grep PanelActivity"` names one `ActivityRecord` for the panel, not two. The same after a Spotify sign-in from Settings, and at the end of a night "off" window with another app in front.
