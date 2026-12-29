@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Widget self-test</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../panel/panel.css">
+  <link rel="stylesheet" href="../widgets/widgets.css">
+  <style>
+    .page { pointer-events: none; }
+    #status { position: fixed; left: 0; right: 0; bottom: 0; padding: 1vmin 2vmin; background: #000; font-size: 2.4vmin; }
+    #report { position: fixed; inset: 0; overflow: auto; box-sizing: border-box; padding: 4vmin; background: #0b0d12; font-size: 2.8vmin; }
+    #report h1 { margin: 0 0 1vmin; font-size: 5vmin; }
+    #report a { display: inline-block; margin: 2vmin 0; padding: 2vmin 3vmin; border-radius: 2vmin; background: #2f6fed; color: #fff; text-decoration: none; }
+    #report td { padding: .8vmin 3vmin .8vmin 0; vertical-align: top; }
+    #report .error { color: #ff6b6b; }
+    #report .slow { color: #ffd166; }
+  </style>
+  <script type="module" src="selftest.js"></script>
+</head>
+<body>
+  <div id="pages"><section class="page current"></section></div>
+  <div id="status">Starting</div>
+  <div id="report" hidden>
+    <h1 id="summary"></h1>
+    <div id="device"></div>
+    <a href="../panel/">Back to the panel</a>
+    <table id="rows"></table>
+  </div>
+</body>
+</html>

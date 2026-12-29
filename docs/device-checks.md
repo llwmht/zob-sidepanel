@@ -429,3 +429,8 @@ Tablet with the new app, PC with the new agent.
 3. [ ] The cover image of what the PC plays still shows.
 4. [ ] The Claude Code widget follows a session: working, permission (with the command), waiting.
 5. [ ] Settings > Computers shows "online · agent" and the version of the release for a PC that answers, within 3 seconds; a PC that is off shows "offline" without a version.
+
+## Widget self-test
+
+1. [ ] Settings, "Check every widget style": the styles go by one after another, then the report shows how many failed or were slow. Note both numbers and the time here.
+2. [ ] "Back to the panel": the panel is back on its own layout and turns its pages. Left on the report, it comes back by itself after 10 minutes.

@@ -90,6 +90,8 @@ class PanelActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // From Settings. A crash or a recreate during the check comes back to the panel, not to the check.
+        if (intent.getBooleanExtra(EXTRA_SELF_TEST, false)) app.server?.let { webView?.loadUrl(it.baseUrl + "/dev/selftest.html") }
         // As the home app the activity is usually already running, so the test hook must work here too.
         maybeCrashForTest(intent)
     }
@@ -242,5 +244,8 @@ class PanelActivity : Activity() {
 
     companion object {
         private const val HEALTHY_AFTER_MS = 5000L
+
+        /** Opens the page that draws every widget style with sample data (web/dev/selftest.html). */
+        const val EXTRA_SELF_TEST = "selfTest"
     }
 }

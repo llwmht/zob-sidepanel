@@ -2,18 +2,11 @@
 // renderer, with the sample bridge and the default look), cropped to the widget's cell. No tablet needed:
 //   python -m http.server --directory web   then   http://localhost:8000/dev/preview.html?type=clock
 import { DEFAULT_LOOK } from '../shared/look.js';
+import { defaults } from './widget-list.js';
 
 const q = new URLSearchParams(location.search);
 const type = q.get('type') || '';
 const $ = (id) => document.getElementById(id);
-
-function defaults(manifest) {
-  const out = {};
-  for (const [key, spec] of Object.entries(manifest.settings || {})) {
-    if (spec.default !== undefined && spec.default !== null && spec.default !== '') out[key] = spec.default;
-  }
-  return out;
-}
 
 function card(label, widget) {
   const fig = document.createElement('figure');
