@@ -2,11 +2,12 @@ using System.Text.Json.Nodes;
 
 namespace ZobAgent;
 
-/// <summary>Claude Code sessions as seen through hook events; a session silent for 30 minutes drops off.</summary>
+/// <summary>Claude Code sessions as seen through hook events; a session silent for 30 minutes drops off,
+/// or for 12 hours while it waits for a permission: Claude Code sends nothing more until the user answers.</summary>
 public class SessionTracker(Func<DateTime> now)
 {
     const int MaxDetail = 120;
-    static readonly TimeSpan Silence = TimeSpan.FromMinutes(30);
+    static readonly TimeSpan Silence = TimeSpan.FromMinutes(30), PermissionSilence = TimeSpan.FromHours(12);
     static readonly string[] Order = ["permission", "waiting", "working"];
     readonly object gate = new();
     readonly Dictionary<string, Session> sessions = [];
@@ -69,7 +70,7 @@ public class SessionTracker(Func<DateTime> now)
     void Prune()
     {
         var t = now().ToUniversalTime();
-        foreach (var k in sessions.Where(kv => t - kv.Value.LastEvent >= Silence).Select(kv => kv.Key).ToList()) sessions.Remove(k);
+        foreach (var k in sessions.Where(kv => t - kv.Value.LastEvent >= (kv.Value.State == "permission" ? PermissionSilence : Silence)).Select(kv => kv.Key).ToList()) sessions.Remove(k);
     }
 
     static string? Str(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;

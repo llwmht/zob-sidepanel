@@ -7,7 +7,8 @@ namespace ZobAgent;
 /// counts, else the newer stale percentage, else null.</summary>
 public class UsageSources(UsageProbe probe, bool probeEnabled, UsageReader hud, TokenCounter tokens, Func<DateTime> now)
 {
-    static readonly TimeSpan ProbeFresh = TimeSpan.FromMinutes(30), FableStale = TimeSpan.FromHours(4), FableKept = TimeSpan.FromHours(24);
+    // Longer than the 30 min between probes: the next one starts only once the widget is back on screen, then takes a while.
+    static readonly TimeSpan ProbeFresh = TimeSpan.FromMinutes(45), FableStale = TimeSpan.FromHours(4), FableKept = TimeSpan.FromHours(24);
 
     /// <summary>Called on every /state with the last time a tablet showed the Claude Code widget.</summary>
     public void Shown(DateTime? claudeShownAt) => probe.MaybeRun(probeEnabled, claudeShownAt);

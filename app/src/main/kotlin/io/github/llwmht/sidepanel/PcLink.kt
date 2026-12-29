@@ -38,8 +38,8 @@ class PcLink(
 
     private data class Snap(val online: Boolean, val result: JSONObject?, val netFailure: Boolean, val seenAt: Long?)
 
-    /** A network failure after which [resolve] gave a new address: not cached, the next poll goes there. */
-    private class Moved(cause: IOException) : IOException(cause)
+    /** A failure after which [resolve] gave a new address: not cached, the next poll goes there. */
+    private class Moved(cause: Exception) : IOException(cause)
 
     private val links = ConcurrentHashMap<String, Link>()
 
@@ -185,7 +185,8 @@ class PcLink(
 
     /**
      * One request with the PC's token, never retried (a bridge call must end within 5 s). After a network failure,
-     * [resolve] (non-blocking) may give a new address: it is stored for the next call; otherwise [rediscover].
+     * or a refused certificate (another PC now has this address), [resolve] (non-blocking) may give a new address: it is
+     * stored for the next call; otherwise [rediscover].
      */
     private fun call(pc: PairedPc, method: String, path: String, body: String?): HttpResult {
         val token = store.token(pc.id) ?: throw PcException(PinnedHttp.PAIR_AGAIN)
@@ -193,7 +194,8 @@ class PcLink(
             (if (body != null) mapOf("Content-Type" to "application/json") else emptyMap())
         try {
             return httpFor(pc).request(method, url(pc, path), headers, body)
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            if (e !is IOException && e !is PcException) throw e
             val fresh = resolve(pc.id)?.takeIf { it != pc.address } ?: run { rediscover(); throw e }
             store.updateAddress(pc.id, fresh)
             throw Moved(e)

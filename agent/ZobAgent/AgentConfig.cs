@@ -47,6 +47,13 @@ public record AgentConfig(string AgentId, string PcName, int Port = 8771, string
     public void Save(string dir)
     {
         Directory.CreateDirectory(dir);
-        File.WriteAllText(FileIn(dir), JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        // On disk under another name first: a power cut leaves the old file or the new one, never half of one.
+        var tmp = FileIn(dir) + ".tmp";
+        using (var f = File.Create(tmp))
+        {
+            JsonSerializer.Serialize(f, this, new JsonSerializerOptions { WriteIndented = true });
+            f.Flush(true);
+        }
+        File.Move(tmp, FileIn(dir), true);
     }
 }
