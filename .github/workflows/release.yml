@@ -60,7 +60,8 @@ jobs:
       - name: Agent tests
         run: dotnet test agent/ZobAgent.sln
       - name: Publish the agent
-        run: dotnet publish agent/ZobAgent -c Release
+        run: dotnet publish agent/ZobAgent -c Release -p:Version=${GITHUB_REF_NAME#v}
+        shell: bash
       - name: Attach the agent to the release
         shell: bash
         env:
